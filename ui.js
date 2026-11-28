@@ -252,11 +252,9 @@
   function loadSave() {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return null;
-    let obj = null;
-    try { obj = JSON.parse(raw); } catch (e) { /* bozuk kayıt */ }
-    /* P142 — sürümü tutmayan (eski) kayıt hiç önerilmez: "Devam" görünmez, kayıt silinir */
-    if (!obj || obj.ver !== SAVE_VERSION) { localStorage.removeItem(SAVE_KEY); return null; }
-    return obj;
+    /* P142 — eski sürümlü kayıt burada elenmez: Game.restore onu reddeder, resumeSaveNow uyumsuz kayıt
+       akışını çalıştırır (betada log + oyuncuya "oyun güncellendi" bildirimi, ardından yeni run) */
+    try { return JSON.parse(raw); } catch (e) { return null; }
   }
   function clearSave() { localStorage.removeItem(SAVE_KEY); }
 
