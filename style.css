@@ -11732,7 +11732,7 @@ html[data-theme="kozmik"] .gm-stage .gm-meld-h { color: var(--kz-neon); text-sha
 #settingsOv .set-pane[data-pane="extra"] { gap: 6px; }
 /* denetim UI-04 + UI-11 — çizimsiz joker adı store'da / trainer'da piksel yazıya düşüp karttan taşıyordu:
    oyun ekranı ve haritadaki yazı ailesi her yerde */
-.joker-tile .jt-name { font-family: var(--gm-font); overflow-wrap: anywhere; }
+.joker-tile .jt-name { font-family: var(--gm-font); overflow-wrap: break-word; }   /* kelime ortasından bölünmesin ("Maste r"); sığmayan tek kelime yine bölünür */
 /* denetim UI-05 — sağ sütundaki Ay Kuyusu'nda durum satırı kesiliyordu ("Sonraki tur DOLUN…"): iki satıra izin */
 .gm-stage #ayWell.gm-well.aw-side .aw-status { white-space: normal; line-height: 1.25; text-overflow: clip; }
 /* denetim UI-07 — Kahin kutusundaki 🔮 piksel yazı yedeğinde ~9px çiziliyordu */

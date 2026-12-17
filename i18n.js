@@ -1147,7 +1147,7 @@
       vipLockName: 'Likidite Krizi', vipLockDesc: 'Baron bu taşı bu tur kilitledi: ne açılır ne atılır. Tur bitince serbest kalır.',
       vipCookName: 'Pişiyor', vipCookDesc: 'Lion Chef bu taşı pişiriyor: açılımda yarı puan verir ve o açılımda jokerlerin katkısı kesilir. Bir tur sonra elindeyse yanar.',
       vipBurntName: 'Yanık', vipBurntDesc: 'Yanmış taş açılamaz. Bir tur daha elinde kalırsa raunddan silinir; atabilirsin.',
-      vipBaronSub: (c) => `Kasa: ${c} coin`, vipMuted: 'Bu joker bu raund susturuldu',
+      vipBaronSub: (c) => `Kasa: ${c} coin`, vipMuted: 'Bu joker bu raund susturuldu', vipNowForm: (n) => `Form: ${n}`, vipNowMuted: 'bu tur susturuldu', vipNowProj: (p) => `Proje: ${p}`, vipNowSketch: (n) => `Eskiz ${n}`, vipNowInvest: (n) => `Yatırım ${n}`, vipNowRecipe: (n) => `Tarif ${n}`, vipNowCanvas: (n) => `Tuval ${n}`,
       vipInvest: 'Yatırım', vipInvestCost: (n) => `Bir jokerin puanını ve coinini büyüt · bu raund ${n} hak`,
       vipInvestNone: 'Yatırım yapılacak joker yok', vipInvestUsed: 'Bu raundun hakkı kullanıldı',
       vipInvestSub: (c) => `Kasa: ${c} coin · jokeri seç (seviye ve maliyet kartın altında)`,
@@ -2237,7 +2237,7 @@
       vipLockName: 'Liquidity Crisis', vipLockDesc: 'The Baron locked this tile this turn: it cannot be opened or discarded. It is freed when the turn ends.',
       vipCookName: 'Cooking', vipCookDesc: 'Lion Chef is cooking this tile: it scores half in an opening and that opening\'s joker contribution is cut. Still in hand next turn, it burns.',
       vipBurntName: 'Burnt', vipBurntDesc: 'A burnt tile cannot be opened. If it stays in hand one more turn it is removed from the round; you can discard it.',
-      vipBaronSub: (c) => `Treasury: ${c} coins`, vipMuted: 'This joker is muted this round',
+      vipBaronSub: (c) => `Treasury: ${c} coins`, vipMuted: 'This joker is muted this round', vipNowForm: (n) => `Form: ${n}`, vipNowMuted: 'muted this turn', vipNowProj: (p) => `Project: ${p}`, vipNowSketch: (n) => `Sketch ${n}`, vipNowInvest: (n) => `Invest ${n}`, vipNowRecipe: (n) => `Recipe ${n}`, vipNowCanvas: (n) => `Canvas ${n}`,
       vipInvest: 'Invest', vipInvestCost: (n) => `Grow a joker\'s points and coins · ${n} left this round`,
       vipInvestNone: 'No joker to invest in', vipInvestUsed: 'Used this round',
       vipInvestSub: (c) => `Treasury: ${c} coins · pick a joker (level and cost under the card)`,
@@ -2312,11 +2312,11 @@
   })[tr] || tr;
   const JOKER_EN = {
     /* VIP Grup — boss / ödül jokeri adları (açıklamalar jokerle birlikte) */
-    baron: { name: 'The Baron', desc: '+25 coins when gained. Interest: 50% of your treasury at round end (no cap). Each opening gets +0.25x per coin; final score ×(1 + coins/25). Everything in the store is 75% off. Click the card: Invest (once per round) and Bribe.' },
-    gameMaster: { name: 'Game Master', desc: 'Every opening\'s final score ×8. At the start of each round pick 1 of 3 Blueprints (on a normal boss round Rule Exemption is always offered). Click the card: Sketch (change 2 tiles per turn) and New Project.' },
-    lionChef: { name: 'Lion Chef', desc: 'Each normal tile used in an opening has a 50% chance to become a permanent special tile. Each special tile in an opening multiplies the final score ×4 (stacking). Click the card: Secret Recipes (1 per turn).' },
-    masterArtist: { name: 'Master Artist', desc: '8 canvas when gained, +3 each turn. 4 extra painted slots. Exhibition: an opening\'s final score × the number of jokers you own. Click the card: Atelier (draw tiles, special tiles, jokers and wands with canvas).' },
-    theVips: { name: 'The VIPs', desc: 'Each round one VIP\'s boosted form is active (Baron, Game Master, Lion Chef, Master Artist); click the card for that form\'s power. 6 rounds.' },
+    baron: { name: 'Baron', desc: 'Round-end interest: 50% of your treasury. Openings: +0.25x per coin, final score ×(1 + coins/25). Store 75% off. Click: Invest, Bribe.' },
+    gameMaster: { name: 'Game Master', desc: 'Final score ×8. Pick 1 Project at the start of each round. Click: Sketch (change the number and colour of 2 tiles per turn), New Project.' },
+    lionChef: { name: 'Lion Chef', desc: 'A normal tile in an opening has a 50% chance to become a permanent special tile. Each special tile in an opening: final score ×4. Click: Secret Recipes (1 per turn).' },
+    masterArtist: { name: 'Master Artist', desc: '+3 canvas each turn. Final score × your joker count. +4 painted slots. Click: Atelier (draw jokers, tiles and wands with canvas).' },
+    theVips: { name: 'The VIPs', desc: 'Each round one VIP\'s boosted power is active. Click: that VIP\'s power.' },
     /* Lanetli Boyut (Cursed Dimension) */
     sunger: { name: 'Sponge', desc: '+0.8x per Curse Level. Price: the Spring cannot lower your curse.' },
     lanetTaci: { name: 'Cursed Crown', desc: '+1.0x per Curse Level. Curse never drops and rises by 1 each stage.' },
@@ -2434,7 +2434,7 @@
     baron: 'Hyperinflation: high target that grows every turn from turn 2. A crisis hits each turn. No coins can be spent or earned this round.',
     gameMaster: 'The Spec Sheet: high target, half your permanent multiplier is off. A restriction each turn: a colour, a single group, two types banned or a system failure.',
     lionChef: "Hell's Kitchen: each turn some of your tiles start cooking (half points, weaker jokers). A turn later they burn; one more turn and they are gone.",
-    masterArtist: 'Unfinished Masterpiece: your tiles turn into blank canvases (6 on turn 1, then 3 each turn) and half your jokers go silent each turn. You can restore one canvas per turn.',
+    masterArtist: 'Unfinished Masterpiece: your tiles turn into blank canvases (6 on turn 1, then 3 each turn) and a third of your jokers go silent each turn. You can restore one canvas per turn.',
     ladyLuck: `Each turn she charms one joker: its points turn negative and its other effects go silent. She also steals your highest tile.`,
     orion: 'Races you: beat him and the floor by round end. Straps your strongest joker to his belt.',
     lanetliCocuk: 'Numbers hide on odd turns. At half the target 3 tiles lock. Beat the target and a wand breaks, target +20%.',

@@ -2837,6 +2837,24 @@
       const o = Game.otekiState();   // P77 · Ay Döngüsü
       out.push(t('tipNowWell', o.count, o.max, o.moon));
     }
+    /* VIP Grup — kartın anlık durumu: The VIPs'in formu, bu tur susturuldu mu, seçili Proje, kalan haklar */
+    const vk = vipKeyOf(j);
+    if (vk) {
+      if (j.key === 'theVips') out.push(t('vipNowForm', T.ev((VIP_BOSSES.find((b) => b.key === vk) || {}).name || vk)));
+      const v = s.vipRound;
+      const muted = !!(v && (v.mute || []).includes(j.id) && Game.bossOn() && s.status === 'playing');
+      if (muted) out.push(t('vipNowMuted'));
+      if (vk === 'gameMaster' && s.status === 'playing' && s.gm && s.gm.serial === s.roundSerial && s.gm.pick.length) {
+        const P = window.VIP_PROJ || {};
+        out.push(t('vipNowProj', s.gm.pick.map((k) => T.ev((P[k] || {}).tr || k)).join(', ')));
+      }
+      if (!muted && s.status === 'playing') {
+        if (vk === 'gameMaster') out.push(t('vipNowSketch', Game.gmSketchLeft()));
+        if (vk === 'baron') { const inv = Game.vipInvestInfo(); if (inv) out.push(t('vipNowInvest', inv.left)); }
+        if (vk === 'lionChef') out.push(t('vipNowRecipe', Game.chefRecipesLeft()));
+      }
+      if (vk === 'masterArtist') out.push(t('vipNowCanvas', s.canvas || 0));
+    }
     /* P54 · Bölüm 1 · Madde 1 — birikim artık kartın İÇİNDE, kendi şeridinde:
        sola etiket, sağa değer; kenar boşlukları açıklama satırlarıyla aynı.
        (P52'de metin kutunun sağ kenarına yapışık, küçük bir satırdı.) */
@@ -3757,6 +3775,8 @@
     if (avMute && (j.key === avMute || (j.fused || []).some((f) => f.key === avMute))) tile2.classList.add('av-muted');
     /* Lanetli Boyut · Sessiz raund cezası: bu raund susan lanetli eşya da aynı sönük görünümü alır */
     if (!opts.backup && gs && gs.silencedJoker === j.id && gs.status === 'playing') tile2.classList.add('av-muted');
+    /* VIP Grup — Şartname (Sistem Arızası) / Yarım Kalan Başyapıt: bu tur susan joker aynı sönük görünümde */
+    if (!opts.backup && gs && gs.vipRound && (gs.vipRound.mute || []).includes(j.id) && Game.bossOn() && gs.status === 'playing') tile2.classList.add('av-muted');
     /* P90 — finalde Orion'un kemerine taktığı joker (bu raund ona çalışır) */
     if (gs && gs.orionBeltId === j.id && Game._raceOn && Game._raceOn()) tile2.classList.add('orion-belted');
     if (!jokerSeen.has(j.id)) { jokerSeen.add(j.id); tile2.classList.add('jt-enter'); }
@@ -12987,15 +13007,17 @@
       filterLabel: (f) => (f === 'all' ? t('colAll') : T.rarity(f)),
       filterFn: (d, f) => d.rarity === f,
       /* 2026-11-16 (kullanıcı) — lanetli jokerler ayrı bölümde değil, kendi nadirliklerinde (Kumarhane jokerleri gibi) */
-      items: () => byRarity(Object.values(JOKER_DEFS).filter(d => d.rarity !== 'epic' && d.rarity !== 'final')), card: (d) => colJokerCard(d) },
+      items: () => byRarity(Object.values(JOKER_DEFS).filter(d => d.rarity !== 'epic' && d.rarity !== 'final' && d.rarity !== 'vip')), card: (d) => colJokerCard(d) },
     /* P71b (kullanıcı: "final boss jokerleri ayrı bölüm olmasın") — Boss Jokerleri
        artık iki nadirliği birlikte taşır: Hepsi / Boss / Final Boss çipleri, diğer
        joker bölümleriyle aynı filtre mantığı (d.rarity === filtre). Final boss
        jokerleri önde; açılmamışsa gri/kilitli (colFinalCard). */
-    { key: 'boss', ico: '👹', disc: 'joker', filters: ['all', 'epic', 'final'],
-      filterLabel: (f) => (f === 'epic' ? t('colF_boss') : t('colF_finalBoss')),
+    /* VIP Grup (kullanıcı 2026-12-17) — VIP jokerleri de boss ödülü: Boss sekmesinde kendi çipiyle */
+    { key: 'boss', ico: '👹', disc: 'joker', filters: ['all', 'epic', 'final', 'vip'],
+      filterLabel: (f) => (f === 'epic' ? t('colF_boss') : f === 'vip' ? T.rarity('vip') : t('colF_finalBoss')),
       items: () => [...Object.values(JOKER_DEFS).filter(d => d.rarity === 'final'),
-        ...Object.values(JOKER_DEFS).filter(d => d.rarity === 'epic')],
+        ...Object.values(JOKER_DEFS).filter(d => d.rarity === 'epic'),
+        ...Object.values(JOKER_DEFS).filter(d => d.rarity === 'vip')],
       card: (d) => (d.rarity === 'final' && !Disc.known('joker', d) ? colFinalCard(d) : colJokerCard(d)) },
     /* 2026-11-16 (kullanıcı) — lanetli değnekler Değnekler'de kendi nadirliklerinde (totem kategorisi 2026-12-04'te kalktı) */
     { key: 'consum', ico: '🪄', disc: 'consum',

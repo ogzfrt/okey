@@ -1043,7 +1043,7 @@ const VIP_BOSSES = [
   { key: 'lionChef', name: 'Lion Chef', vip: true,
     desc: 'Cehennem Mutfağı: her tur taşlarının bir kısmı pişer (yarı puan, jokerler zayıf). Bir tur sonra yanar, bir tur daha kalırsa silinir.' },
   { key: 'masterArtist', name: 'Master Artist', vip: true,
-    desc: 'Yarım Kalan Başyapıt: taşların boş tuvale döner (ilk tur 6, sonra her tur 3) ve her tur jokerlerinin yarısı susar. Her tur bir tuvali geri getirebilirsin.' },
+    desc: 'Yarım Kalan Başyapıt: taşların boş tuvale döner (ilk tur 6, sonra her tur 3) ve her tur jokerlerinin üçte biri susar. Her tur bir tuvali geri getirebilirsin.' },
 ];
 const VIP_CHANCE = 0.0025;   // uygun (final olmayan) her stage boss'u için
 /* boss tanımı: normal, VIP ya da final */
@@ -14562,13 +14562,13 @@ Object.assign(Game, {
 RARITY.vip = { tr: 'VIP', price: 0, sell: 0, discount: 0, discPrice: 0, uses: 99 };
 Object.assign(JOKER_DEFS, {
   baron: { key: 'baron', name: 'Baron', rarity: 'vip', uses: 99, runLong: true, vip: true,
-    desc: 'Alınca +25 coin. Faiz: raund sonunda kasanın %50\'si (tavansız). Her açılıma coin başına +0.25x; son puan ×(1 + coin/25). Store\'da her şey %75 indirimli. Karta tıkla: Yatırım (raundda 1) ve Rüşvet.' },
+    desc: 'Raund sonu faiz: kasanın %50\'si. Açılım: coin başına +0.25x, son puan ×(1 + coin/25). Store %75 indirimli. Tıkla: Yatırım, Rüşvet.' },
   gameMaster: { key: 'gameMaster', name: 'Game Master', rarity: 'vip', uses: 99, runLong: true, vip: true,
-    desc: 'Bütün açılımların son puanı ×8. Her raund başında 3 Proje\'den birini seçersin (normal boss raundunda Kural Dışı hep seçenek). Karta tıkla: Eskiz (turda 2 taşı değiştir) ve Yeni Proje.' },
+    desc: 'Son puan ×8. Her raund başında 1 Proje seçersin. Tıkla: Eskiz (turda 2 taşın sayısını ve rengini değiştir), Yeni Proje.' },
   lionChef: { key: 'lionChef', name: 'Lion Chef', rarity: 'vip', uses: 99, runLong: true, vip: true,
-    desc: 'Açılımda kullanılan her normal taş %50 ihtimalle kalıcı özel taşa dönüşür. Açılımdaki her özel taş son puanı ×4 yapar (çarpımsal). Karta tıkla: Gizli Tarifler (turda 1).' },
+    desc: 'Açılımdaki normal taş %50 ihtimalle kalıcı özel taş olur. Açılımdaki her özel taş: son puan ×4. Tıkla: Gizli Tarifler (turda 1).' },
   masterArtist: { key: 'masterArtist', name: 'Master Artist', rarity: 'vip', uses: 99, runLong: true, vip: true,
-    desc: 'Alınca 8 tuval, her tur +3. 4 ek çizim slotu. Sergi: açılımın son puanı × sahip olduğun joker sayısı. Karta tıkla: Atölye (tuvalle taş, özel taş, joker, değnek çiz).' },
+    desc: 'Her tur +3 tuval. Son puan × joker sayın. +4 çizim slotu. Tıkla: Atölye (tuvalle joker, taş, değnek çiz).' },
 });
 const VIP_INVEST = [
   { c: 10, k: 1.5 }, { c: 25, k: 2 }, { c: 50, k: 3 }, { c: 100, k: 5 }, { c: 250, k: 10 }, { c: 500, k: 20 },
@@ -14702,7 +14702,8 @@ Object.assign(Game, {
   },
   _gmProj(k) {
     const s = this.state;
-    return !!(s && s.gm && s.gm.serial === s.roundSerial && s.gm.pick.includes(k));
+    /* Proje, Game Master (ya da The VIPs formu) o tur çalışıyorsa işler: susturulan jokerin Projesi de o tur durur */
+    return !!(s && s.gm && s.gm.serial === s.roundSerial && s.gm.pick.includes(k) && this._vipPow('gameMaster'));
   },
   gmNeedsPick() {
     const s = this.state;
@@ -15092,7 +15093,7 @@ Object.assign(Game, {
    ========================================================================== */
 const VIPS_STORE_P = 0.01;
 JOKER_DEFS.theVips = { key: 'theVips', name: 'The VIPs', rarity: 'mythic', uses: 6, vipsCard: true,
-  desc: 'Her raund dört VIP\'den birinin güçlendirilmiş formu çalışır (Baron, Game Master, Lion Chef, Master Artist); karta tıklayınca o formun elle gücü. 6 raund.' };
+  desc: 'Her raund bir VIP\'nin güçlendirilmiş gücü açık. Tıkla: o VIP\'nin gücü.' };
 Game.vipsUnlocked = false;
 Object.assign(Game, {
   _vipsRound() {
