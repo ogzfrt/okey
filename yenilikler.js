@@ -15,6 +15,29 @@
   /* her madde: [etiket, TR başlık, TR açıklama, EN başlık, EN açıklama, ('proto' → betada gizli)] */
   const TUM_NOTLAR = [
     {
+      id: '2026-12-17', date: { tr: '17 Aralık', en: 'December 17' },
+      items: [
+        ['yeni', 'Yeni sesler', 'Oyunun bütün sesleri yenilendi: taş çekmeden coin\'e, boss\'tan mini oyunlara her olayın kendi retro sesi var. Kozmik, Kumarhane ve Lanetli Boyut\'un her birinin kendi ses teması var.',
+          'New sounds', 'Every sound in the game is new: from drawing tiles to coins, bosses and mini games, each event has its own retro sound. Cosmic, Casino and Cursed Dimension each have their own sound theme.'],
+        ['degisti', 'Lanetli durakları', 'Pınar, Adak Sunağı, olaylar ve mini oyunlar artık haritanın üstünde pencere olarak açılır. Lanet Merdiveni ve Kayıp Okey baştan tasarlandı.',
+          'Cursed stops', 'The Spring, the Offering Altar, events and mini games now open as windows over the map. Curse Ladder and Lost Okey were redesigned from scratch.'],
+        ['degisti', 'Lanetli Boyut stage sonu', 'Ödül çarkı kalktı: güçlendirmeleri her stage\'in kendi olayı verir. Lanetli Boyut\'ta açılış jokeri yok; o Kumarhane\'ye özel.',
+          'Cursed Dimension stage end', 'No more reward wheel: each stage\'s own event grants the upgrades. Cursed Dimension has no opening joker; that belongs to the Casino.'],
+        ['degisti', 'Totemler değnek oldu', 'Totem kategorisi kalktı: Kan Kadehi, Lanet Kalbi ve Ebedi Alev artık tek kullanımlık lanetli değnek.',
+          'Totems became wands', 'The Totem category is gone: Blood Chalice, Cursed Heart and Eternal Flame are now single-use cursed wands.'],
+        ['degisti', 'Çanta', 'Store\'da ve haritada değnekler ve deste jokerleri sol sütunda sekmeli tek kutuda.',
+          'Bag', 'In the store and on the map, wands and deck jokers sit in one tabbed box in the left column.'],
+        ['degisti', 'İşleme', 'Seçtiğin taşların gireceği yer tepside önceden görünür, \'+ İşle\' düğmesi kazancını yazar.',
+          'Extend', 'The spot your selected tiles will join is previewed on the tray, and the \'+ Extend\' button shows what you gain.'],
+        ['degisti', 'Yeni çizimler', 'Bütün değnekler, güçlendirmeler ve üst bilgi rozetleri artık çizimli. Eskici Rafı\'nın adı Vitrin, Uzun Soluk\'un adı Cep Saati oldu.',
+          'New art', 'All wands, upgrades and top bar badges now have art. Two upgrades were renamed: Display Case and Pocket Watch.'],
+        ['degisti', 'Bungie Gum', 'Okey ve Elma da sakıza yapışıp ele döner; yapışık taşlar birlikte kalkar.',
+          'Bungie Gum', 'The okey and the Apple also stick to the gum and return to your hand; stuck tiles lift together.'],
+        ['duzeldi', 'Kemik Hafızası', 'Eş olmayan iki taş artık geri kapanıyor.',
+          'Bone Memory', 'Two tiles that do not match now flip back face down.'],
+      ],
+    },
+    {
       id: '2026-11-28', date: { tr: '28 Kasım', en: 'November 28' },
       items: [
         ['degisti', 'Zombie', 'Zombie taşı ve her enfekte taş, her tur sağındaki ve solundaki taşa bulaşır (sahte okey dahil). Yanında taş olmayan taş kimseye bulaştıramaz.',
