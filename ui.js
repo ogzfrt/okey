@@ -49,7 +49,7 @@
      Elle yazılmış sabitlerdi ve Playtest 17 · Grup I'de Legendary 11→9,
      Mythic 17→15 olunca güncellenmedi: buton "Sat +11" yazıyor, kasaya 9
      coin giriyordu. Artık tek doğru kaynak motorun RARITY tablosudur ve
-     Sigorta Poliçesi (satış = alış fiyatı) de yansıtılır. */
+     Sigorta (satış = alış fiyatı) de yansıtılır. */
   /* PLAYTEST 25 · MADDE E10 — fiyat artık karta göre değişebiliyor
      (The World / Pinky 30 coinde kaldı, bkz. engine JOKER_PRICE_OVERRIDE).
      Bu yüzden satış fiyatı yalnız rarity'den okunamaz; motorun kendi
@@ -264,7 +264,14 @@
   const chCount = () => Game.totalStages() === Infinity ? '∞' : Game.totalStages();
   /* P71 — Kumarhane finalinde "5/5" yerine FİNAL yazılır (stage ve raund göstergeleri) */
   const stageText = (s) => Game.isFinalStage() ? t('stageFinal') : `${s.stage}/${chCount()}`;
-  const roundText = (s) => Game.isFinalStage() ? t('mapFinal') : `${s.roundInStage}/3`;
+  const roundText = (s) => {
+    /* Lanetli Run: haritadaki adım (1-3), boss raundunda BOSS */
+    if (s.lmap && Game.lanetliOn && Game.lanetliOn()) {
+      const step = s.status === 'map' ? s.lmap.row + 1 : s.lmap.row;   // sıradaki (haritada) ya da bulunulan adım, 0-2; 3 = boss
+      return step >= 3 ? t('pmBoss') : `${step + 1}/3`;
+    }
+    return Game.isFinalStage() ? t('mapFinal') : `${s.roundInStage}/3`;
+  };
 
   /* Kalıcı "TRAINER MODU" göstergesi (Grup H): trainer modunda TÜM
      ekranlarda üstte durur, oyuncu ana oyunla karıştırmasın.
@@ -351,15 +358,6 @@
 
   /* Store'u aç (Grup B/C): tam ekran sahne + 'inStore' kaydı */
   function openStore() {
-    /* LANETLİ BOYUT — Karanlık Takas (zorunlu) sunaktan ve store'dan önce */
-    if (Game.takasState && Game.takasState()) { showTakas(() => openStore()); return; }
-    /* kullanıcı 2026-10-29: Adak Sunağı boss raundunu yendikten hemen sonra KENDİLİĞİNDEN açılır, ardından store */
-    const alt = Game.altarState && Game.altarState();
-    if (alt && alt.offers.length && !alt.done && !Game.state.altar.seen) {
-      Game.state.altar.seen = true;
-      showAltar(() => openStore());
-      return;
-    }
     renderStore();
     openScene(el.storeOverlay);
     updateTrainerBadge(); // trainer çipi store sahnesinde de görünsün
@@ -384,6 +382,66 @@
     else document.documentElement.dataset.txt = String(txtSize);
   }
   applyTxtSize();
+
+  /* İŞARETLİ HARF ORTALAMASI (kullanıcı 2026-11-29: "KOLEKSİYON'un İ'si çerçeveye değiyor"; 2026-12-02: "DEĞİŞTİ"nin
+     Ş çengeli alt kenara değiyordu). Okey Pixel'de büyük harf gövdesi 0–700 birim ve satır kutusu 750/50 → gövde satırın
+     ortasında. Gövdeden taşan işaretler (yazı tipinden ölçülen): üstte Ğ Â Î Û 1000, Ö Ü İ 900, ğ â î û 800; altta
+     Ş Ç ş ç −200. Çerçeveli (zemin/kenar) tek satırlık Okey Pixel yazısı, mürekkebinin tamamı (işaretler dahil) kutuda
+     ortalansın diye (üst taşma − alt taşma) / 2 kadar kayar: üst iç pay +k, alt iç pay −k (kutu boyu değişmez); alt / üst
+     pay yetmezse, boyu sabit ve içeriği ortalı kutuda tek taraf 2k değişir. g y , gibi olağan kuyruklar sayılmaz
+     (gövdeye göre ortalama yazı geleneği). Kayma data-acc-dy'de (px, aşağı +): Unity kesim aracı aynısını uygular.
+     Metin değiştikçe (dil, sayaç) yeniden bakılır. */
+  const ACC_TOP = { 'Ğ': 1000, 'Â': 1000, 'Î': 1000, 'Û': 1000, 'Ö': 900, 'Ü': 900, 'İ': 900, 'ğ': 800, 'â': 800, 'î': 800, 'û': 800 };
+  const ACC_BOT = { 'Ş': -200, 'Ç': -200, 'ş': -200, 'ç': -200 };
+  const ACC_ANY = /[İÖÜĞÂÎÛğâîûŞÇşçiöüı]/;
+  function accShiftUnits(shown) {
+    let top = 700, bot = 0;
+    for (const ch of shown) { if (ACC_TOP[ch] > top) top = ACC_TOP[ch]; if (ACC_BOT[ch] < bot) bot = ACC_BOT[ch]; }
+    return ((top - 700) + bot) / 2;   // aşağı +
+  }
+  function accFix(e) {
+    if (!(e instanceof HTMLElement) || !e.isConnected) return;
+    const own = [...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim();
+    const had = 'accPt' in e.dataset;
+    if (!own && !had) return;
+    if (!had && !ACC_ANY.test(own)) return;
+    const c = getComputedStyle(e);
+    if (had) { e.style.paddingTop = e.dataset.accPt; e.style.paddingBottom = e.dataset.accPb; delete e.dataset.accPt; delete e.dataset.accPb; delete e.dataset.accDy; }
+    if (!own || !/Okey Pixel/.test(c.fontFamily)) return;
+    const shown = c.textTransform === 'uppercase' ? own.toLocaleUpperCase('tr') : own;
+    const u = accShiftUnits(shown);
+    if (!u) return;
+    const boxed = (c.backgroundColor !== 'rgba(0, 0, 0, 0)' && c.backgroundColor !== 'transparent') || parseFloat(c.borderTopWidth) > 0 || c.backgroundImage !== 'none';
+    if (!boxed) return;
+    const rg = document.createRange(); rg.selectNodeContents(e);
+    const lh = parseFloat(c.lineHeight) || parseFloat(c.fontSize) * 1.1;
+    if (rg.getBoundingClientRect().height > lh * 1.5) return;   // çok satırlı
+    const k = parseFloat(c.fontSize) * u / 800, pt = parseFloat(c.paddingTop), pb = parseFloat(c.paddingBottom);
+    const flexFixed = /flex|grid/.test(c.display) && c.height !== 'auto';
+    e.dataset.accPt = e.style.paddingTop; e.dataset.accPb = e.style.paddingBottom;
+    if (k > 0 && pb >= k) { e.style.paddingTop = (pt + k) + 'px'; e.style.paddingBottom = (pb - k) + 'px'; }
+    else if (k < 0 && pt >= -k) { e.style.paddingTop = (pt + k) + 'px'; e.style.paddingBottom = (pb - k) + 'px'; }
+    else if (flexFixed && k > 0) e.style.paddingTop = (pt + 2 * k) + 'px';
+    else if (flexFixed && k < 0) e.style.paddingBottom = (pb - 2 * k) + 'px';
+    else { delete e.dataset.accPt; delete e.dataset.accPb; return; }
+    e.dataset.accDy = String(Math.round(k * 100) / 100);
+  }
+  let accQ = new Set(), accRaf = 0;
+  function accQueue(n) {
+    if (!n) return;
+    const e = n.nodeType === 3 ? n.parentElement : n;
+    if (e) accQ.add(e);
+    if (!accRaf) accRaf = requestAnimationFrame(() => {
+      accRaf = 0;
+      const q = accQ; accQ = new Set();
+      for (const e of q) { accFix(e); if (e.querySelectorAll) e.querySelectorAll('*').forEach(accFix); }
+    });
+  }
+  new MutationObserver((ms) => { for (const m of ms) { if (m.type === 'characterData') accQueue(m.target); else { accQueue(m.target); m.addedNodes.forEach(accQueue); } } })
+    .observe(document.documentElement, { subtree: true, childList: true, characterData: true });
+  if (document.body) accQueue(document.body); else document.addEventListener('DOMContentLoaded', () => accQueue(document.body));
+  document.fonts && document.fonts.ready.then(() => accQueue(document.body));
+
   /* P142 (kullanıcı 2026-11-27: "şu tarz ekranda çıkan bildirgeler sakın bir daha çıkmasın") — bilgi /
      onay bildirimleri (good) ekrana basılmaz; yalnız bir hamlenin NEDEN yapılamadığını söyleyen hata
      satırları kalır. Bilginin kendisi ekranda zaten kendi yerinde görünür (rozet, kart, sayaç). */
@@ -691,14 +749,14 @@
      Tek genel mekanizma: hangi joker/değnek/boss dönüştürürse dönüştürsün
      çalışır; Figma'dan yeni dönüşüm çizimi gelince ayrıca kod gerekmez.
      ============================================================ */
-  const TILE_ID_CLS = /^(red|blue|yellow|black|okey|fake-okey|face-down|deck-joker|apple-tile|pinky-okey|sp-.+|moon-tile|moon-full|stoned|ghost-tile|ff-mark|bm-(?!done$).+|src-.+|fossil-tile|kabus-tile|anom-tile|sentinel-tile|rot-\d|cocuk-lock)$/;
+  const TILE_ID_CLS = /^(red|blue|yellow|black|okey|fake-okey|face-down|deck-joker|pinky-okey|sp-.+|moon-tile|moon-full|stoned|ff-mark|bm-(?!done$).+|src-.+|ta-(?!art$).+|fossil-tile|kabus-tile|anom-tile|sentinel-tile|rot-\d|cocuk-lock)$/;
   const tileSig = (d) => [...d.classList].filter((c) => TILE_ID_CLS.test(c)).sort().join(' ')
     + '|' + ((d.querySelector('.num') || {}).textContent || '');
   // dönüşümün kaynağı: önce taşın kendi kökeni, yoksa yeni sınıftan tahmin
   const XF_ORIGIN = { pinky: 'pinkyWarrior' };
   const XF_SRC = [[/stoned/, 'medusa'], [/pinky-okey/, 'pinkyWarrior'], [/sp-ayTasi|moon-/, 'otekiDunya'], [/ff-mark|bm-bff/, 'freedom'],
     [/bm-(zinf|binf)/, 'zombie'], [/sewn/, 'terziIgne'], [/glitch|bm-gl/, 'dervish'], [/anom-tile/, 'anomali'], [/fossil-tile/, 'fosil'],
-    [/src-alien/, 'uzayli'], [/apple-tile/, 'yasakElma'], [/face-down/, 'ucKagitci']];
+    [/src-alien/, 'uzayli'], [/ta-elma/, 'yasakElma'], [/face-down/, 'ucKagitci']];
   function xfSource(d, oldSig, newSig) {
     if (d.dataset.origin) return XF_ORIGIN[d.dataset.origin] || d.dataset.origin;
     const was = oldSig.split('|')[0].split(' ');
@@ -746,7 +804,7 @@
           { transform: `translate(calc(-50% + ${Math.cos(ang) * dist}px), calc(-50% + ${Math.sin(ang) * dist}px)) scale(.4)`, opacity: 0 }],
           { duration: 460 * K, easing: 'cubic-bezier(.2,.7,.4,1)' }).onfinish = () => p.remove();
       }
-      if (i < 4) { beep(1320, .05, 'triangle', .04); beep(1760, .07, 'triangle', .035, .05); }
+      if (i === 0) (src === 'zombie' ? SFX.zombie : SFX.transform)();
       // dönüştüren joker kartı panelde bir kez sıçrar
       const card = src && document.querySelector(`#jokerSlots .joker-tile.jk-${src}`);
       if (card && !card.dataset.xfBump) {
@@ -782,7 +840,7 @@
       const step = Math.min(85, 1650 / Math.max(1, tiles.length)) * k;
       tiles.forEach((d, i) => dealFx.set(d.dataset.id, { t0: now, delay: i * step, dur: TILE_FLY * k }));
       /* her taş oturduğunda kısa bir "tık" — beep'in `when` parametresiyle tek seferde planlanır */
-      tiles.forEach((_, i) => beep(1500 + (i % 5) * 90, .018, 'square', .022, (i * step + TILE_FLY * k * .85) / 1000));
+      tiles.forEach((_, i) => setTimeout(() => SFX.deal(), i * step + TILE_FLY * k * .85));
     }
     // çekilen taşlar (atış, joker, değnek …) — newTileIds render'dan ~600 ms sonra temizlenir
     let n = 0;
@@ -943,7 +1001,6 @@
         { transform: 'translateY(0) rotate(-1.2deg)' },
       ], { duration: 1700 * k, delay: 520 * k, iterations: Infinity, easing: 'ease-in-out' });
       SFX.draw();
-      beep(110, .18, 'triangle', .09, .32 * k); beep(220, .08, 'square', .03, .32 * k);   // iniş vuruşu
       setTimeout(() => {
         try { mid(); } catch (e) { console.error('splash: ekran geçişi', e); }
         setTimeout(() => {
@@ -952,10 +1009,9 @@
           const wipe = { duration: 720 * k, easing: 'cubic-bezier(.6,0,.35,1)', fill: 'forwards' };
           cover.animate([{ clipPath: poly(0) }, { clipPath: poly(130) }], wipe);
           band.animate([{ clipPath: poly(-4) }, { clipPath: poly(126) }], wipe);
-          beep(330, .2, 'triangle', .05); beep(495, .18, 'triangle', .04, .09);
+          SFX.burn();
           setTimeout(() => {   // yanma, silme kenarı taşın üstünden geçerken başlar
             const t0 = performance.now(), dur = 860 * k;
-            beep(180, .3, 'sawtooth', .025);
             const tick = () => {
               burn = Math.min(1.1, ((performance.now() - t0) / dur) * 1.1);
               if (burn < 1.1) requestAnimationFrame(tick);
@@ -1213,7 +1269,7 @@
       PFX.play('collectBurst', target);   // P126 · B — slota iniş
       target.animate([{ transform: 'scale(1.18)' }, { transform: 'scale(.95)', offset: .6 }, { transform: 'scale(1)' }],
         { duration: 240 * fxK(), easing: 'ease-out' });
-      beep(990, .04, 'square', .05); beep(1320, .05, 'triangle', .04, .04);
+      SFX.slotIn();
     };
     a.onfinish = land;
     setTimeout(land, ms + 400);   // sekme arka plandayken bile kopya takılı kalmasın
@@ -1446,7 +1502,7 @@
       a.onfinish = () => {
         c.remove();
         if (i === n - 1) PFX.play('collectBurst', toEl, { dy: 92 });   // P126 · B — $ kutusunun altında, koyu zeminde (krem kutu üstünde kayboluyordu)
-        beep(1245 + (i % 4) * 80, .035, 'square', .04);
+        SFX.coinFlow();
         toEl.animate([{ transform: 'scale(1.12)' }, { transform: 'scale(1)' }], { duration: 140 * K });
       };
     }
@@ -1473,7 +1529,7 @@
   }
 
   /* P122 · B — RAUND SONU FİŞİ (Balatro "cash out" yapısı, bizim fişimizle): satırlar sırayla kayar,
-     her tutar sayar, toplamdan cüzdana coin'ler akar, cüzdan sayacı eski değerden tırmanır.
+     her tutar sayar, cüzdan sayacı eski değerden tırmanır.
      Düğme beklemez — oyuncu istediği an geçer. */
   function cashOutFx(root, total) {
     if (fxOff() || !root) return;
@@ -1493,15 +1549,15 @@
           const t0 = performance.now(), dur = 240 * K;
           const step = (now) => { const p = Math.min(1, (now - t0) / dur); b.textContent = pre + Math.round(n * p); if (p < 1) requestAnimationFrame(step); };
           requestAnimationFrame(step);
-          beep(880 + i * 90, .05, 'square', .05);
+          SFX.coinFlow();
         }, at);
       }
       at += 170 * K;
     });
     if (wallet && total > 0) wallet.textContent = t('rwWallet', Game.state.coins - total);   // sayım başlamadan eski cüzdan
+    /* kullanıcı 2026-12-02: toplamdan cüzdana uçan coin'ler kaldırıldı — cüzdan yalnız sayarak tırmanır */
     if (wallet && tot && total > 0) setTimeout(() => {
-      coinFly(tot.getBoundingClientRect(), wallet, Math.min(10, Math.ceil(total / 2)));
-      const s = Game.state, to = s.coins, from = to - total, t0 = performance.now() + 380 * K, dur = 600 * K;
+      const s = Game.state, to = s.coins, from = to - total, t0 = performance.now(), dur = 600 * K;
       const step = (now) => { const p = Math.max(0, Math.min(1, (now - t0) / dur)); wallet.textContent = t('rwWallet', Math.round(from + (to - from) * p)); if (p < 1) requestAnimationFrame(step); };
       requestAnimationFrame(step);
     }, at + 120 * K);
@@ -1684,6 +1740,10 @@
           ghostK = g.k;
           document.body.appendChild(ghost);
           d.classList.add('drag-src');
+          /* Bungie Gum: taş yerinden kalkınca sakızlar ayrılır — kendi ve soldaki komşusunun ara parçası hemen kalkar
+             (yeni yerinde yan yana gelirse bırakınca yeniden çizilir) */
+          document.querySelectorAll(`#rack .gum-layer > .gum-ara[data-a="${d.dataset.id}"], #rack .gum-layer > .gum-ara[data-b="${d.dataset.id}"]`)
+            .forEach((e) => e.remove());
           marker = document.createElement('div');
           // GRUP J (P20): serbest düzende işaretçi hücre değil ARA ÇİZGİSİDİR
           marker.className = freeRack() ? 'drop-gap' : 'drop-cell';
@@ -1771,17 +1831,57 @@
     return d;
   }
 
-  /* PLAYTEST 14 · GRUP C — taş üstü sürekli efekt işareti.
-     Taşın dikdörtgen konturuna oturan ince çerçeve + kontur boyunca dönen
-     tek bir ışık. Efektin taşın dışına taşmaması istendiği için eski
-     `box-shadow` glow'u bırakıldı; bu eleman `inset` gölge kullanır.
-     `kind`: 'hipno' | 'bungie' (renkleri CSS'te). */
-  function fxOrbit(kind) {
-    const w = document.createElement('span');
-    w.className = 'tile-fx fx-' + kind;
-    w.setAttribute('aria-hidden', 'true');
-    w.appendChild(document.createElement('i'));
-    return w;
+  /* efektli taş çizimleri: işaret ailesi → çizim (style.css .ta-*) */
+  const TA_BOSS = { sewn: 'dikili', inf: 'zombie', glitch: 'glitch' };
+  const TA_SRC = { alien: 'uzayliKopya', plague: 'hasta', revived: 'diriltilmis', stitched: 'ucube' };
+  /* Bungie Gum — yan yana iki sakızlı taş: soldakine ara parça (Figma sakız_ara) eklenir, iki sakız tek parça gibi durur.
+     Ara parça Figma'da sol taşın sağ kenarından 13 px içeride başlar, sağ taşın 15 px içinde biter; arası ıstakanın boşluğu. */
+  /* Ara parçalar taşın İÇİNDE değil, ıstakanın üstündeki ayrı katmanda (.gum-layer): taşın seçim konturu (filter)
+     ara parçayı sarmasın, sağ komşunun sakızı onu örtmesin. Yalnız biri seçili (kalkmış) çift ayrılmış sayılır, ara
+     parça çizilmez; ikisi birden seçiliyse ara parça onlarla birlikte kalkar. */
+  /* Bungie Gum: sakızla yapışık taşlar üstüne gelince birlikte kalkar — yalnız üzerindeki taş kalkıyordu, aradaki sakız
+     parçası yerinde kalıp kopuk görünüyordu (kullanıcı 2026-12-16). Zincir ara parçalardan (data-a / data-b) bulunur. */
+  function gumHover(on, t) {
+    el.rack.querySelectorAll('.gum-hov').forEach((e) => e.classList.remove('gum-hov'));
+    if (!on || !t || t.classList.contains('selected')) return;
+    const bs = [...el.rack.querySelectorAll(':scope > .gum-layer > .gum-ara:not(.lifted)')];
+    const ids = new Set([t.dataset.id]);
+    for (let grew = true; grew;) {
+      grew = false;
+      for (const br of bs) if (ids.has(br.dataset.a) !== ids.has(br.dataset.b)) { ids.add(br.dataset.a); ids.add(br.dataset.b); grew = true; }
+    }
+    if (ids.size < 2) return;
+    for (const br of bs) if (ids.has(br.dataset.a)) br.classList.add('gum-hov');
+    el.rack.querySelectorAll('.tile.gum').forEach((x) => { if (ids.has(x.dataset.id)) x.classList.add('gum-hov'); });
+  }
+  function gumBridges(row) {
+    const host = el.rack;
+    if (!host._gumHov) {
+      host._gumHov = true;
+      host.addEventListener('mouseover', (e) => { const t = e.target.closest('.tile.gum'); if (t && !t.contains(e.relatedTarget)) gumHover(true, t); });
+      host.addEventListener('mouseout', (e) => { const t = e.target.closest('.tile.gum'); if (t && !t.contains(e.relatedTarget)) gumHover(false); });
+    }
+    let layer = host.querySelector(':scope > .gum-layer');
+    if (row === el.rackRow1 && layer) { layer.remove(); layer = null; }
+    if (!layer) { layer = document.createElement('div'); layer.className = 'gum-layer'; layer.setAttribute('aria-hidden', 'true'); host.appendChild(layer); }
+    const ts = [...row.children];
+    /* satırın ıstakaya göre yeri (sahne ölçeği düşülür); taşın satır içindeki yeri offset'ten: üzerine gelme / seçim
+       kalkışı (transform) hesabı bozmaz */
+    const hr = host.getBoundingClientRect(), rr = row.getBoundingClientRect(), k = (hr.width / host.offsetWidth) || 1;
+    const rx = (rr.left - hr.left) / k - host.clientLeft + row.clientLeft, ry = (rr.top - hr.top) / k - host.clientTop + row.clientTop;
+    for (let i = 0; i + 1 < ts.length; i++) {
+      const a = ts[i], b = ts[i + 1];
+      if (!a.classList.contains('gum') || !b.classList.contains('gum')) continue;
+      const sa = a.classList.contains('selected'), sb = b.classList.contains('selected');
+      if (sa !== sb) continue;
+      const gap = b.offsetLeft - (a.offsetLeft + a.offsetWidth);
+      const br = document.createElement('span'); br.className = 'gum-ara' + (sa ? ' lifted' : '');
+      br.dataset.a = a.dataset.id; br.dataset.b = b.dataset.id;
+      br.style.setProperty('--gum-gap', Math.max(0, gap) + 'px');
+      br.style.setProperty('--gx', (rx + a.offsetLeft) + 'px');
+      br.style.setProperty('--gy', (ry + a.offsetTop) + 'px');
+      layer.appendChild(br);
+    }
   }
 
   function tileEl(tile, interactive = true) {
@@ -1795,17 +1895,15 @@
          ayrı bir şablondur — emoji + ad basıyordu. Çizim varsa taşın
          TAMAMINI kaplar (varlık zaten kendi çerçevesini taşır, tıpkı
          özel taşlarda olduğu gibi), ad yazılmaz; kimlik çizimde, ad ve
-         açıklama ipucunda. Çizimi olmayan deste jokeri emoji + ad
-         düzeninde kalır. */
+         açıklama ipucunda. Her deste jokerinin çizimi var. */
       const djArt = JOKER_ART.has(tile.jokerTile);
       // P49 · Grup A — uyanmış The Misunderstood taşı V1 yerine Figma V2 çizimiyle gelir
       const djV2 = tile.jokerTile === 'misunderstood'
         && Game.state.deckJokers.some(x => x.key === 'misunderstood' && x.awakened);
       d.className = 'tile deck-joker' + (djArt ? ' has-art jk-' + tile.jokerTile : '') + (djV2 ? ' misu-v2' : '');
       d.dataset.id = tile.id;
-      d.innerHTML = djArt
-        ? '<div class="dj-art"></div>'
-        : `<div class="dj-icon">${def?.icon || '◈'}</div><div class="dj-name">${T.name({ key: tile.jokerTile, name: tile.jname })}</div>`;
+      d.innerHTML = djArt ? '<div class="dj-art"></div>'
+        : `<div class="dj-name">${T.name({ key: tile.jokerTile, name: tile.jname })}</div>`;
       if (interactive) {
         if (selection.has(tile.id)) d.classList.add('selected');
         if (newTileIds.has(tile.id)) d.classList.add('new');
@@ -1834,6 +1932,20 @@
       }
       return d;
     }
+    /* LANETLİ RUN — Lanet Taşı: sayısız taş; gruba girmez (Lanetin Efendisi / Lanet Kalbi açıkken okey gibi) */
+    if (tile.curseTile) {
+      const wild = Game.curseWild && Game.curseWild();
+      d.className = 'tile curse-tile' + (wild ? ' wild' : '');
+      d.dataset.id = tile.id;
+      attachTip(d, { name: t('curseTileName'), rarityText: t('cursedTag'), desc: t(wild ? 'curseTileWild' : 'curseTileDesc', Math.round(CURSE.tileIslek * 100)) }, {});
+      if (interactive) {
+        if (selection.has(tile.id)) d.classList.add('selected');
+        if (newTileIds.has(tile.id)) d.classList.add('new');
+        d.addEventListener('click', () => onTileClick(tile.id));
+        enableDrag(d, tile);
+      }
+      return d;
+    }
     // Sahte okey (klasik 101) — okeyin NORMAL kopyası, joker değil
     if (tile.fakeOkey) {
       d.className = `tile ${tile.color} fake-okey`;
@@ -1845,10 +1957,10 @@
          + içi boş mühür) durur. Açıklama tooltip'te kalmaya devam eder. */
       d.innerHTML = `<div class="num">${tile.number}</div><div class="dot"></div>`;
       /* Zombie sahte okeye de bulaşır (kullanıcı 2026-11-28) — enfekte sahte okey diğer enfekte taşlarla aynı işareti alır */
-      if (tile.infected) d.classList.add('bm-zinf');
+      if (tile.infected) d.classList.add('bm-inf', 'ta-art', 'ta-zombie');
       attachTip(d, tile.infected
         ? { name: t('zombieTileName'), rarityText: t('bossMarkTag'), desc: t('zombieTileDesc') }
-        : { name: t('fakeOkeyName'), rarityText: t('fakeOkeyTag'), desc: t('fakeOkeyDesc', okeyLabel()) }, {});
+        : { name: t('fakeOkeyName'), desc: t('fakeOkeyDesc', okeyLabel()) }, {});
       if (interactive) {
         if (selection.has(tile.id)) d.classList.add('selected');
         if (newTileIds.has(tile.id)) d.classList.add('new');
@@ -1859,29 +1971,26 @@
     }
     d.className = `tile ${tile.color}`;
     if (Game.isOkeyTile(tile)) d.classList.add('okey');
-    if (tile.apple) d.classList.add('apple-tile');        // P31 · Grup I — Yasak Elma
     if (tile.pinkyOkey) d.classList.add('pinky-okey');    // P31 · Grup C — Pinky Warrior
     if (tile.special) d.classList.add('sp-' + tile.special);
     /* 2026-10-29 (kullanıcı) — Ay Taşı iki görünüm: KALICI Ay Taşı (special 'ayTasi') Figma V1 "AY_TAŞLAR",
        Öteki Dünya kuyusundan gelen raund içi taş (moonTemp) Figma V2 "AY_V2_TAŞLAR" (dolunay). Mekanik aynı. */
     else if (tile.moonTemp) d.classList.add('sp-ayTasiTam');
-    /* P59/P77 — Ay Taşı (kalıcı ya da raund içi) ay simgesini taşır; Dolunay turunda OKEY parlar */
+    /* P59/P77 — Ay Taşı (kalıcı ya da raund içi); Dolunay turunda OKEY parlar */
     if (Game.isMoonTile && Game.isMoonTile(tile)) {
       d.classList.add('moon-tile');
-      d.dataset.moon = Game.moonIconNow ? Game.moonIconNow() : '🌙';
       if (Game.moonFullNow && Game.moonFullNow()) d.classList.add('moon-full');
     }
     if (tile.stoned) d.classList.add('stoned');
-    if (tile.bungie) d.classList.add('bungie-back');   // Grup Q: sakızdan geri dönen taş
-    // P29 · Grup B — Hayalet jokerinin bir turluk taşı
-    if (tile.ghost) d.classList.add('ghost-tile');
     d.dataset.id = tile.id;
     d.innerHTML = `<div class="num">${tile.number}</div><div class="dot"></div>`;
-    /* PLAYTEST 14 · GRUP C — sürekli efekt veren jokerlerin (Hipnotizör,
-       Bungie Gum) işareti: taşın KENDİ dikdörtgen konturuna oturan bir
-       çerçeve + o çerçeve boyunca dönen bir ışık. Eski dışa taşan glow
-       kaldırıldı; çerçeve `.tile-fx`, dönen ışık içindeki `<i>`. */
-    if (tile.bungie) d.appendChild(fxOrbit('bungie'));
+    /* Bungie Gum — sakızdan ıstakaya dönen taş Figma'daki sakızla sarılır (bungie_gum_sakız_effect 686:3603):
+       taşın 7 px dışına taşan tek sakız çerçevesi; yan yana iki sakızlı taşın arasına ara parça (gumBridges) */
+    if (tile.bungie) {
+      d.classList.add('gum');
+      const g = document.createElement('span'); g.className = 'gum-ring'; g.setAttribute('aria-hidden', 'true');
+      d.appendChild(g);
+    }
     /* P142 (kullanıcı 2026-11-27) — Üç Kağıtçı'nın okey kopyası düz okey gibi görünür: hayalet hâle/ışık yok */
     /* Freedom Fighters işareti — P52 · GRUP A (kullanıcı kararı 2026-09-18:
        "Figma'dakinin birebir aynısı olsun, senin yaptığın olmasın").
@@ -1911,19 +2020,19 @@
        diker, discard'ı engeller, açılımda +0.6x verirdi — ama oyuncu hangi
        taşın dikili olduğunu göremediği için joker tamamen işlevsiz
        görünüyordu (Zombie'nin Playtest 10'daki hikâyesinin aynısı). */
-    const bossMark = tile.bossSewn ? { c: 'bsewn', k: 'bossSewn' }
-      : tile.sewn ? { c: 'jsewn', k: 'sewnTile' }   // JOKER dikişi (ödül)
-      : tile.bossInfected ? { c: 'binf', k: 'bossInfected' }
-      : tile.infected ? { c: 'zinf', k: 'zombieTile' }   // JOKER enfeksiyonu (ödül)
+    /* kullanıcı 2026-12-03 — joker ve boss varyantı aynı görünür (sınıf ortak), ipucu ayrı */
+    const bossMark = tile.bossSewn ? { c: 'sewn', k: 'bossSewn' }
+      : tile.sewn ? { c: 'sewn', k: 'sewnTile' }   // JOKER dikişi (ödül)
+      : tile.bossInfected ? { c: 'inf', k: 'bossInfected' }
+      : tile.infected ? { c: 'inf', k: 'zombieTile' }   // JOKER enfeksiyonu (ödül)
       : tile.glitch ? (tile.glitchGift
-          ? { c: 'bglitchgift', k: 'jokerGlitch' }   // Grup N: JOKER glitch'i (ödül)
-          : { c: 'bglitch', k: 'bossGlitch' })       // Grup N: BOSS glitch'i (ceza)
+          ? { c: 'glitch', k: 'jokerGlitch' }   // Grup N: JOKER glitch'i (ödül)
+          : { c: 'glitch', k: 'bossGlitch' })   // Grup N: BOSS glitch'i (ceza)
       : tile.ffMarkedTile ? { c: 'bff', k: 'bossFf' } : null;
     if (bossMark) {
       d.classList.add('bm-' + bossMark.c);
       if (bossMark.c === 'bff' && tile.ffUsedInMeld) d.classList.add('bm-done');
-      /* P142 (kullanıcı 2026-11-27: "o ikon muhabbetinden tamamen kurtulmalıyız") — taş köşesinde emoji rozeti
-         yok. Bu taşların görünümü Figma çizimleriyle gelecek; o güne kadar yalnız kendi kenar rengi. */
+      /* P142 — taş köşesinde emoji rozeti yok; görünüm Figma çizimi (aşağıda .ta-art) */
       attachTip(d, { name: t(bossMark.k + 'Name'), rarityText: t('bossMarkTag'),
         desc: t(bossMark.k + 'Desc') }, {});
     }
@@ -1934,10 +2043,6 @@
        "bunu joker yarattı, açılımda ekstra veriyor" bilgisini taşın
        üstünde görmeli — eski Frankenstein'ın işlevsiz görünmesinin
        sebeplerinden biri tam olarak buydu. */
-    /* PLAYTEST 20 · GRUP G — ÇALINTI TAŞ GÖRÜNÜR.
-       The Cheating'in desteden aşırdığı taş `stolen` bayrağı taşır; oyuncu
-       hangi taşların jokerden geldiğini bilmeli, çünkü joker yakalanınca
-       o taşların HEPSİ elinden alınıp desteye döner. */
     /* P36 · Grup B — OKEY TAŞI KAYNAK ROZETİ TAŞIMAZ. Kağıt / Okey Mührü /
        Hidra okeyleri `copied` bayrağı taşıdığı için mor okey çerçevesinin
        üstüne mavi kesikli kontur + ⧉ basılıyor, taş normal okey gibi
@@ -1946,7 +2051,6 @@
       : tile.alien ? { c: 'alien', k: 'alienTile' }
       : tile.copied ? { c: 'copied', k: 'copiedTile' }
       : tile.plague ? { c: 'plague', k: 'plagueTile' }
-      : (tile.gift && !tile.special) ? { c: 'gift', k: 'giftTile' }   // P121: Armağan taşı artık Altın Taş çizimiyle
       : tile.revived ? { c: 'revived', k: 'revivedTile' }
       : tile.stitched ? { c: 'stitched', k: 'stitchedTile' }
       : tile.modded ? { c: 'modded', k: 'moddedTile' }
@@ -1971,34 +2075,36 @@
           : t(srcMark.k + 'Desc') }, {});
     }
     /* LANETLİ BOYUT — Parti 2 taş işaretleri */
-    /* P142 — görünümü değişmeyen ama ÖZELLİĞİ olan taşlar ortak işareti taşır (köşede küçük pırlanta);
-       üstüne gelince ne yaptığı yazar. Emoji kullanılmaz. */
-    const propMark = () => {
-      if (d.querySelector('.tile-prop')) return;
-      const m = document.createElement('span');
-      m.className = 'tile-prop';
-      d.appendChild(m);
+    /* Görünümü değişmeyen ama ÖZELLİĞİ olan taş, üst kenarına asılı küçük bir sekme taşır (kullanıcı 2026-12-03:
+       sayının üstüne binmesin). Sekmedeki her pırlanta bir özellik; rengi kümesini söyler, ne yaptığı ipucunda yazar:
+       değer (sayısı/rengi sonradan değişti) sarı, durum (taşa bağlı kural) mavi, köken (fazladan kopya) yeşil,
+       kısıt (o tur kullanılamaz) kırmızı. Okey ve kendi çizimi olan taşlar köken/değer pırlantası taşımaz. */
+    const propMark = (cat) => {
+      let m = d.querySelector('.tile-prop');
+      if (!m) { m = document.createElement('span'); m.className = 'tile-prop'; d.appendChild(m); }
+      if (m.querySelector('.tp-' + cat)) return;
+      const i = document.createElement('i'); i.className = 'tp-' + cat;
+      const PROP_ORDER = ['deger', 'kural', 'koken', 'kisit'];
+      const at = [...m.children].find((x) => PROP_ORDER.indexOf(x.className.slice(3)) > PROP_ORDER.indexOf(cat));
+      m.insertBefore(i, at || null);
     };
+    const plainTile = !Game.isOkeyTile(tile) && !tile.jokerTile && !tile.fakeOkey && !tile.special
+      && !tile.alien && !tile.plague && !tile.revived && !tile.stitched;
+    if (plainTile && (tile.retuned || tile.modded)) propMark('deger');
+    if (plainTile && tile.copied) propMark('koken');
     const cMark = (cls, name, desc, prop) => {
       d.classList.add(cls);
-      if (prop) propMark();
+      if (prop) propMark(prop);
       attachTip(d, { name, rarityText: t('cursedTag'), desc }, {});
     };
     if (tile.cocukLock) {   // LANETLİ ÇOCUK — Faz 2: dokunaç sarar (açılmaz, atılmaz)
       d.classList.add('cocuk-lock');
-      propMark();
+      propMark('kisit');
       attachTip(d, { name: t('cocukLockName'), rarityText: t('bossMarkTag'), desc: t('cocukLockDesc', Math.max(1, tile.cocukLock - Game.state.turn + 1)) }, {});
     }
     if (tile.fossil) cMark('fossil-tile', t('fossilName'), t('fossilDesc', Game.state.fossil ? Game.state.fossil.age : 1));
     else if (tile.kabus) cMark('kabus-tile', t('kabusName'), t('kabusDesc'));
-    else if (tile.anomAlt != null) cMark('anom-tile', t('anomName'), t('anomDesc', tile.number, tile.anomAlt), true);
-    else if (Game.isSentinel && Game.isSentinel(tile)) cMark('sentinel-tile', t('sentName'), t('sentDesc'), true);
-    /* LANETLİ BOYUT — Çürük Taş: aşamaya göre aura + köşede küf işareti; ipucu ne olacağını söyler (sayı yok) */
-    const rotSt = Game.rotStage ? Game.rotStage(tile) : 0;
-    if (rotSt) {
-      d.classList.add('rot', 'rot-' + rotSt);
-      attachTip(d, { name: t('rotName' + rotSt), rarityText: t('rotTag'), desc: t('rotDesc' + rotSt) }, {});
-    }
+    else if (tile.anomAlt != null) cMark('anom-tile', t('anomName'), t('anomDesc', tile.number, tile.anomAlt), 'deger');
     /* MIKNATIS (P28 · Grup H) — mıknatıslı taş ıstakada işaretlenir.
        Şart: oyuncu hangi taşa 10 coin verdiğini GÖREBİLMELİ, yoksa kartın
        her raund çalıştığına dair tek kanıt raund başı bildirimi olur ve o
@@ -2007,7 +2113,7 @@
        icat edilmez. */
     if (tile.magnet && !tile.jokerTile) {
       d.classList.add('magnet');
-      propMark();
+      propMark('kural');
       attachTip(d, { name: t('magnetName'), rarityText: t('magnetTag'),
         desc: t('magnetDesc') }, {});
     }
@@ -2015,9 +2121,19 @@
     if (Game.state.hipnoNumber && tile.number === Game.state.hipnoNumber
         && !tile.jokerTile && !tile.fakeOkey && !Game.isOkeyTile(tile)) {
       d.classList.add('hipno');
-      d.appendChild(fxOrbit('hipno'));   // Grup C: kontur çerçevesi + dönen ışık
       attachTip(d, { name: t('hipnoName'), rarityText: t('hipnoTag'), desc: t('hipnoDesc') }, {});
     }
+    /* 2026-12-10 · Figma JOKER_EFEKTLİ_TAŞLAR (275:1054) — efektli taşın kendi çizimi (taşın tamamı; sayı taşın
+       renginde, konturu türüne göre). Efektli taşlar birbirine dönüşmez, okey de olmaz; yalnız Zombi enfeksiyonu
+       yayılır: enfekte olan taş (özel taş dahil) kendi özelliğini korur ama Zombi Taşı görünür (kullanıcı 2026-12-10). */
+    const taArt = tile.infected || tile.bossInfected ? 'zombie'
+      : tile.special || tile.stoned || ff ? null
+      : tile.apple ? 'elma' : tile.kabus ? 'kabus' : tile.fossil ? 'fosil'
+      : (bossMark && TA_BOSS[bossMark.c]) || (srcMark && TA_SRC[srcMark.c])
+        || (d.classList.contains('hipno') ? 'hipnoz' : null);
+    if (taArt) d.classList.add('ta-art', 'ta-' + taArt);
+    if (tile.apple) attachTip(d, { name: t('appleTileName'), rarityText: t('appleTileTag'), desc: t('appleTileDesc') }, {});
+    else if (tile.bungie && !bossMark && !srcMark) attachTip(d, { name: t('gumTileName'), rarityText: t('gumTileTag'), desc: t('gumTileDesc') }, {});
     if (tile.special) {
       const sp = SPECIAL_TILES[tile.special];
       attachTip(d, { name: T.specialName(tile.special, sp.name), desc: T.specialDesc(tile.special, sp.desc), rarityText: t('specialTag') }, {});
@@ -2130,7 +2246,8 @@
     el.mapCards.innerHTML = '';
     const names = [roundName(1), roundName(2), null];
     const arts = ['art-indicator', 'art-pot', null];
-    for (let ric = 1; ric <= 3; ric++) {
+    const lmap = Game.lmapState && Game.lmapState();   // Lanetli Run: raund kartları yok, stage haritası (renderPathMap)
+    for (let ric = 1; ric <= 3 && !lmap; ric++) {
       if (finalOnly && ric < 3) continue;
       const done = ric < s.roundInStage;
       const active = ric === s.roundInStage;
@@ -2170,7 +2287,6 @@
         });
         /* P58 · Kumarhane — KÖR BAHİS: el görülmeden, oyun ekranına geçmeden önce */
         if (Game.needsBet && Game.needsBet()) showBetPicker(go);
-        else if (Game.falPending && Game.falPending()) showFal(go);   // LANETLİ BOYUT — Kemik Falı (isteğe bağlı)
         else go();
       });
       else if (done) {
@@ -2185,14 +2301,6 @@
       }
       card.appendChild(btn);
 
-      if (Game.isSilent && Game.isSilent(s.stage, ric)) {
-        card.classList.add('silent');
-        const sr = document.createElement('div');
-        sr.className = 'mc-silent';
-        sr.textContent = t('silentName');
-        attachTip(sr, { name: t('silentName'), desc: t('silentDesc') }, {});
-        card.appendChild(sr);
-      }
       const pill = document.createElement('div');
       pill.className = 'mc-pill';
       pill.textContent = boss ? T.bossName(s.boss.key, s.boss.name) : names[ric - 1];
@@ -2273,217 +2381,187 @@
     document.getElementById('trainerMapBar')?.remove();
     if (Game.trainerMode) el.mapCards.parentElement.appendChild(trainerMapBar());
     renderPathMap();
-    renderTotems();
+    renderBags();
     setTimeout(lbRot, 30);
   }
 
-  /* LANETLİ BOYUT — YOL HARİTASI (kullanıcı 2026-10-28: "direkt harita olsun, Slay the Spire gibi").
-     Lanetli Boyut'ta harita ekranının kendisi yol haritasıdır: aşağıdan yukarı S1 … S6 → FİNAL.
-     İçinde bulunulan stage haritada üç raund düğümüne açılır (Raund 1 → Raund 2 → Boss); sağdaki tek kart
-     odaktaki raundu gösterir (aktif raund; düğümün üstüne gelince o raund). Stage bitince ulaşılabilen
-     yol düğümleri parlar: üstüne gelince sağdaki kart o yolu anlatır, tıklayınca (ya da kartın SEÇ'i) seçilir. */
-  let pmFocus = null;   // { kind: 'round', ric } | { kind: 'path', i } — sağdaki kartta gösterilen
+  /* LANETLİ RUN — STAGE HARİTASI (kullanıcı 2026-12-05, M1): harita ekranının sol kutusu içinde bulunulan stage'in
+     haritasıdır: aşağıda başlangıç, üç satır durak (her satır 3 şerit), en üstte boss. Seçilebilecek düğümler parlar;
+     üstüne gelince sağdaki kart o durağı anlatır, tıklayınca (ya da kartın SEÇ'i) gidilir. */
+  let pmFocus = null;   // odaktaki düğüm: { r, l } (r = satır 0-2, 3 = boss)
+  function lnNodeName(type, m) {
+    if (type === 'boss') return m && m.final ? t('pmFinal') : t('pmBoss');
+    return t('ln_' + type);
+  }
+  function lnNodeDesc(type, m) {
+    if (type === 'boss') {
+      const b = m && m.boss ? BOSSES.find((x) => x.key === m.boss) : null;
+      return m && m.final ? t('pmFinalDesc') : (b ? T.bossDesc(b.key, b.desc) : '');
+    }
+    if (type === 'elit') return t('ln_elitDesc', Math.round((CURSE.eliteMult - 1) * 100));
+    if (type === 'store') return t('ln_storeDesc');
+    if (type === 'pinar') return t('ln_pinarDesc', CURSE.pinarPrice, CURSE.pinarMax);
+    return t('ln_' + type + 'Desc');
+  }
   function renderPathMap() {
     const host = el.mapCards.parentElement;
     let box = $('pathMap'), side = $('pathSide');
-    const pm = Game.pathMapState && Game.pathMapState();
-    el.mapCards.classList.toggle('lanetli-map', !!pm);
-    $('lblMapTitle2').textContent = t(pm && pm.pending ? 'mapTitlePath' : 'mapTitleL2');
-    if (!pm) { box?.remove(); side?.remove(); return; }
+    const m = Game.lmapState && Game.lmapState();
+    el.mapCards.classList.toggle('lanetli-map', !!m);
+    if (!m) { box?.remove(); side?.remove(); return; }
+    $('lblMapTitle2').textContent = t('mapTitleNode');
     const s = Game.state;
     if (!box) { box = document.createElement('div'); box.id = 'pathMap'; box.className = 'path-map'; host.appendChild(box); }
     if (!side) { side = document.createElement('div'); side.id = 'pathSide'; side.className = 'path-side'; host.appendChild(side); }
 
-    /* ── yerleşim: satır = stage; içinde bulunulan stage (er) üç seviye kaplar ── */
-    const rows = pm.rows, last = rows.length - 1, er = pm.row, idx = pm.idx;
-    const lvOf = [];
-    let n = 0;
-    const fin = er === last;   // Aşama 6 — final tek raund: yalnız boss düğümü
-    rows.forEach((_, r) => { lvOf[r] = r === er && !fin ? [n, n + 1, n + 2] : [n]; n += lvOf[r].length; });
-    const W = 600, H = 1005, PT = 92, PB = 62;
-    const ly = (l) => H - PB - l * (H - PB - PT) / (n - 1);
-    const LANES = { 1: [0.5], 2: [0.25, 0.75], 3: [0, 0.5, 1] };
-    const lx = (r, i) => 160 + LANES[rows[r].length][i] * 330;
-    const pos = (r, i) => (r === er && i !== idx ? [lx(r, i), ly(lvOf[r][1])] : [lx(r, i), ly(lvOf[r][0])]);
-    const rpos = (ric) => [lx(er, idx), ly(lvOf[er][fin ? 0 : ric - 1])];   // raund düğümleri
-    const key = (r, i) => r + ':' + i;
-    const walked = new Set(pm.walked.map(([r, i]) => key(r, i)));
-    const reach = new Set(pm.reach.map((j) => key(er + 1, j)));
-    const open = new Set([key(er, idx)]);
-    for (let r = er; r < last; r++)
-      for (const [e, a, b] of pm.edges) if (e === r && open.has(key(r, a))) open.add(key(r + 1, b));
-    /* raund durumu: stage bittiyse (seçim bekliyor) üçü de geçilmiş */
-    const rState = (ric) => (pm.pending || ric < s.roundInStage ? 'done' : ric === s.roundInStage ? 'here' : 'open');
-    const stageBoss = (() => { const o = s.bossOrder || []; return o.length ? o[er % o.length] : s.boss; })();
+    /* ── yerleşim: seviye 0 başlangıç, 1-3 satırlar, 4 boss ── */
+    const W = 600, H = 1005, PT = 120, PB = 90, N = LMAP.rows + 1;
+    const ly = (lv) => H - PB - lv * (H - PB - PT) / N;
+    const lx = (l) => 160 + l * 165;
+    const key = (r, l) => r + ':' + l;
+    const walked = new Set(m.walked.map(([r, l]) => key(r, r >= LMAP.rows ? 1 : l)));
+    const reach = new Set(m.pending ? (m.bossNext ? [key(LMAP.rows, 1)] : m.reach.map((l) => key(m.row + 1, l))) : []);
+    /* ileride gidilebilen düğümler (bulunulan yerden) */
+    const open = new Set();
+    let front = m.row < 0 ? [0, 1, 2] : m.row < LMAP.rows - 1 ? [...m.rows[m.row][m.lane].to] : [];
+    for (let r = m.row + 1; r < LMAP.rows; r++) {
+      front.forEach((l) => open.add(key(r, l)));
+      if (r < LMAP.rows - 1) front = [...new Set(front.flatMap((l) => m.rows[r][l].to))];
+    }
+    const posOf = (r, l) => (r < 0 ? [lx(1), ly(0)] : r >= LMAP.rows ? [lx(1), ly(N)] : [lx(l), ly(r + 1)]);
 
     /* ── çizgiler ── */
-    const ln = (a, b, cls) => `<line class="${cls}" x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}"/>`;
+    const edges = [];
+    m.rows[0].forEach((_, l) => edges.push([-1, 1, 0, l]));
+    for (let r = 0; r < LMAP.rows - 1; r++) m.rows[r].forEach((n, l) => n.to.forEach((b) => edges.push([r, l, r + 1, b])));
+    m.rows[LMAP.rows - 1].forEach((_, l) => edges.push([LMAP.rows - 1, l, LMAP.rows, 1]));
+    const isWalked = (r, l) => (r < 0 ? true : walked.has(key(r, r >= LMAP.rows ? 1 : l)));
+    const here = m.row < 0 ? [-1, 1] : [m.row, m.lane];
+    const isOpen = (r, l) => (r < 0 ? m.row < 0 : r >= LMAP.rows ? true : open.has(key(r, l)) || (r === m.row && l === m.lane));
     let svg = '';
-    for (const [r, a, b] of pm.edges) {
-      if ((r === er && a !== idx) || (r + 1 === er && b !== idx)) continue;   // seçilmemiş kardeşler gizli
-      const ka = key(r, a), kb = key(r + 1, b);
-      const from = r === er && a === idx ? rpos(3) : pos(r, a);
-      const to = r + 1 === er && b === idx ? rpos(1) : pos(r + 1, b);
-      const cls = walked.has(ka) && walked.has(kb) ? 'walked' : (pm.pending && r === er && a === idx && reach.has(kb)) ? 'live'
-        : (open.has(ka) && open.has(kb)) ? 'open' : 'dead';
-      svg += ln(from, to, cls);
+    for (const [ra, la, rb, lb] of edges) {
+      const a = posOf(ra, la), b = posOf(rb, lb);
+      const fromHere = ra === here[0] && (ra < 0 || la === here[1]);
+      const cls = isWalked(ra, la) && isWalked(rb, lb) && ra >= 0 ? 'walked'
+        : m.pending && fromHere && reach.has(key(rb, rb >= LMAP.rows ? 1 : lb)) ? 'live'
+        : isOpen(ra, la) && isOpen(rb, lb) ? 'open' : 'dead';
+      svg += `<line class="${cls}" x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}"/>`;
     }
-    if (!fin) svg += ln(rpos(1), rpos(2), rState(2) === 'open' ? 'open' : 'walked') + ln(rpos(2), rpos(3), rState(3) === 'open' ? 'open' : 'walked');
-
-    let html = `<div class="pm-plate">${t('pmTitle')}</div>`
+    let html = `<div class="pm-plate">${t('pmStage', s.stage)}</div>`
       + `<svg class="pm-lines" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${svg}</svg>`;
-    rows.forEach((row, r) => {
-      const ys = lvOf[r].map(ly);
-      html += `<div class="pm-row-lbl${r === er ? ' cur' : ''}" style="top:${(ys[0] + ys[ys.length - 1]) / 2}px">${r === last ? t('pmFinal') : 'S' + (r + 1)}</div>`;
-      row.forEach((nd, i) => {
-        if (r === er) return;   // seçilen düğümün yerini raund düğümleri alır; seçilmeyen kardeşler gizli
-        const k = key(r, i);
-        const st = walked.has(k) ? 'done' : reach.has(k) ? 'next' : open.has(k) ? 'open' : 'closed';
-        const [x, y] = pos(r, i);
-        const ico = pixIcon(nd.type === 'final' ? 'eye' : nd.type === 'cursed' ? 'skull' : 'shield', nd.type === 'final' ? 4 : 3);
-        const ev = nd.ev ? `<span class="pm-ev">${pixIcon(nd.ev, 2)}</span>` : '';
-        html += `<button type="button" class="pm-node t-${nd.type} s-${st}" data-r="${r}" data-i="${i}" style="left:${x}px;top:${y}px">`
-          + `<span class="pm-ico">${ico}</span>${ev}</button>`;
-      });
-    });
-    const cur = rows[er][idx];
-    for (let ric = fin ? 3 : 1; ric <= 3; ric++) {
-      const [x, y] = rpos(ric), st = rState(ric), boss = ric === 3;
-      const inner = boss
-        ? (stageBoss && JOKER_ART.has(stageBoss.key) ? `<span class="pm-boss-art jk-${stageBoss.key}"></span>` : `<span class="pm-ico">${pixIcon(fin ? 'eye' : 'skull', 4)}</span>`)
-        : `<span class="pm-ico">${pixIcon('masa', 3)}</span>`;
-      const ev = boss && cur.ev ? `<span class="pm-ev">${pixIcon(cur.ev, 2)}</span>` : '';
-      const sk = !boss && st !== 'done' && Game.skipRewardFor(ric);
-      const skb = (sk ? `<span class="pm-skip" title="${t('skipRw_' + sk)}">${pixIcon(sk, 2)}</span>` : '')
-        + (!boss && Game.isSilent(s.stage, ric) && !pm.pending ? `<span class="pm-silent">${pixIcon('sessiz', 2)}</span>` : '');
-      html += `<button type="button" class="pm-node pm-round t-${cur.type}${boss ? ' r-boss' : ''} s-${st}" data-ric="${ric}" style="left:${x}px;top:${y}px">${inner}${ev}${skb}</button>`
-        + `<div class="pm-round-lbl s-${st}" style="left:${x + (boss ? 48 : 38)}px;top:${y}px">${boss ? t('pmBoss') : t('pmRound', ric)}</div>`;
-    }
+    const [sx, sy] = posOf(-1, 1);
+    html += `<div class="pm-node t-start ${m.row < 0 ? 's-here' : 's-done'}" style="left:${sx}px;top:${sy}px"><span class="pm-ico"><span class="pm-card c-raund"></span></span></div>`;
+    m.rows.forEach((row, r) => row.forEach((nd, l) => {
+      const k = key(r, l), st = r === m.row && l === m.lane ? 'here' : walked.has(k) ? 'done' : reach.has(k) ? 'next' : open.has(k) ? 'open' : 'closed';
+      const [x, y] = posOf(r, l);
+      html += `<button type="button" class="pm-node t-${nd.type} s-${st}" data-r="${r}" data-l="${l}" style="left:${x}px;top:${y}px">`
+        + `<span class="pm-ico"><span class="pm-card c-${nd.type}"></span></span></button>`;   // durak kartı (deste arkası dili)
+    }));
+    const [bx, by] = posOf(LMAP.rows, 1);
+    const bst = reach.has(key(LMAP.rows, 1)) ? 'next' : walked.has(key(LMAP.rows, 1)) ? 'here' : 'open';
+    const bArt = m.final ? '<span class="pm-final-art"></span>'
+      : JOKER_ART.has(m.boss) ? `<span class="pm-boss-art art-joker jk-${m.boss}"></span>` : pixIcon('boss', 4);
+    html += `<button type="button" class="pm-node t-boss r-boss${m.final ? ' t-final' : ''} s-${bst}" data-r="${LMAP.rows}" data-l="1" style="left:${bx}px;top:${by}px">`
+      + `<span class="pm-ico">${bArt}</span></button>`;
     box.innerHTML = html;
 
-    /* ── sağ üst: lanet + açıklama ── */
-    const lv = Game.curseLevel();
-    let pips = '';
-    for (let i = 0; i < CURSE.max; i++) pips += `<i class="${i < lv ? 'on' : ''}"></i>`;
-    side.innerHTML = `<div class="ps-curse"><span>${t('curseLbl')}</span><b>${lv}/${CURSE.max}</b><div class="cm-pips">${pips}</div></div>`
-      + `<div class="ps-leg"><span>${pixIcon('shield', 3)}</span>${t('pathSafe')}</div>`
-      + `<div class="ps-leg"><span>${pixIcon('skull', 3)}</span>${t('pathCursed')}</div>`
-      + `<div class="ps-leg ev"><span>${pixIcon('takas', 2)}</span><span>${pixIcon('fal', 2)}</span><span>${pixIcon('sunak', 2)}</span><em>${t('pmEvLeg')}</em></div>`;
-    attachTip(side.querySelector('.ps-curse'), { name: t('curseLbl') + ' ' + lv,
-      desc: t('curseTip', Math.round(lv * CURSE.targetPer * 100), s.curseStored || 0, Game.curseCarried()) }, {});
+    /* ── sağ üst: lanet, açık eşik kuralları ── */
+    renderCurseSide(side);
 
-    /* ── sağdaki kart: odaktaki raund ya da (seçim beklerken) odaktaki yol ── */
-    el.mapCards.querySelectorAll('.map-card').forEach((c) => c.classList.remove('collapsed'));
-    $('pmInfo')?.remove();
-    if (!pm.pending && pmFocus?.kind === 'path') pmFocus = null;
-    if (pm.pending && pmFocus?.kind !== 'path') pmFocus = { kind: 'path', i: pm.reach[0] };
-    const pathCard = (i) => {
-      const nd = rows[er + 1][i], cursed = nd.type === 'cursed';
-      const tgt = Game.pathPreview(nd.type);
+    /* ── sağdaki kart: odaktaki düğüm ── */
+    el.mapCards.querySelectorAll('.map-card').forEach((c) => c.remove());
+    if (!m.pending) pmFocus = null;
+    else if (!pmFocus || !reach.has(key(pmFocus.r, pmFocus.r >= LMAP.rows ? 1 : pmFocus.l)))
+      pmFocus = m.bossNext ? { r: LMAP.rows, l: 1 } : { r: m.row + 1, l: m.reach[0] };
+    const nodeCard = (f) => {
+      const type = f.r >= LMAP.rows ? 'boss' : m.rows[f.r][f.l].type;
       const c = document.createElement('div');
       c.id = 'pmInfo';
-      c.className = 'map-card mc-3 active pm-focus pm-info' + (cursed ? ' pi-cursed' : '');
-      c.innerHTML = `<button class="mc-select">${t('mcSelect')}</button>`
-        + `<div class="mc-pill">${cursed ? t('pathCursed') : t('pathSafe')} · S${er + 2}</div>`
-        + `<div class="mc-art pi-art">${pixIcon(cursed ? 'skull' : 'shield', 9)}</div>`
-        + `<div class="mc-cond">${cursed ? t('pathCursedDesc') : t('pathSafeDesc', CURSE.safeCoin)}`
-        + (nd.ev ? `<span class="pi-ev" title="${t('pmEvDesc_' + nd.ev)}">${pixIcon(nd.ev, 3)} ${t('pmEv_' + nd.ev)}</span>` : '') + `</div>`
-        + `<div class="mc-target"><div class="mc-t-lbl">${t('pmFirstTarget')}</div><div class="mc-t-val">${tgt} <span class="mc-unit">${t('mcPts')}</span></div></div>`;
-      c.querySelector('.mc-select').addEventListener('click', () => pickPath(i));
+      c.className = 'map-card mc-3 active pm-focus pm-info ln-t-' + type + (type === 'boss' ? ' boss' : '');
+      const isRound = type === 'raund' || type === 'elit' || type === 'boss';
+      const tgt = isRound ? Game.nodeTarget(f.r, type) : null;
+      const art = type === 'boss'
+        ? (m.final ? '<div class="mc-art pi-art"><span class="pm-final-art big"></span></div>'
+          : `<div class="mc-art ${JOKER_ART.has(m.boss) ? 'art-joker jk-' + m.boss : 'blank'}"></div>`)
+        : `<div class="mc-art pi-card c-${type}"></div>`;   // durak kartı: raund deste arkası, öbürleri aynı çerçevede amblemli
+      c.innerHTML = `<button class="mc-select mc-play">${t('mcSelect')}</button>`
+        + `<div class="mc-pill">${type === 'boss' && !m.final && m.boss ? T.bossName(m.boss, (BOSSES.find((x) => x.key === m.boss) || {}).name || '') : lnNodeName(type, m)}</div>`
+        + art + `<div class="mc-cond"><span>${lnHtml(lnNodeDesc(type, m))}</span></div>`   // tek parça: flex sütunu <b>'leri ayrı satıra bölmesin
+        + (isRound ? `<div class="mc-target"><div class="mc-t-lbl">${t('mcScoreAtLeast')}</div><div class="mc-t-val">${tgt} <span class="mc-unit">${t('mcPts')}</span></div></div>` : '');
+      c.querySelector('.mc-select').addEventListener('click', () => pickNode(f));
       el.mapCards.appendChild(c);
-      fitText(c.querySelector('.mc-pill'), 24, 13);
+      /* kullanıcı 2026-12-16: başlıklar kartlar arasında aynı çizgide — her durağın adı aynı boyda (en uzun adın sığdığı boy) */
+      const pill = c.querySelector('.mc-pill'), own = pill.textContent;
+      let size = 24;
+      for (const nm of [own, ...['raund', 'elit', 'store', 'pinar', 'sunak', 'olay'].map((x) => t('ln_' + x))]) {
+        pill.textContent = nm; fitText(pill, 24, 13); size = Math.min(size, parseFloat(pill.style.fontSize) || 24);
+      }
+      pill.textContent = own; pill.style.fontSize = size + 'px';
     };
     const showFocus = () => {
-      el.mapCards.querySelectorAll('.map-card').forEach((c) => c.classList.remove('pm-focus'));
       box.querySelectorAll('.pm-node').forEach((b) => b.classList.remove('focus'));
       $('pmInfo')?.remove();
-      if (pmFocus?.kind === 'path') {
-        pathCard(pmFocus.i);
-        box.querySelector(`.pm-node[data-r="${er + 1}"][data-i="${pmFocus.i}"]`)?.classList.add('focus');
-      } else {
-        const ric = pmFocus?.ric || s.roundInStage;
-        el.mapCards.querySelector('.mc-' + ric)?.classList.add('pm-focus');
-        box.querySelector(`.pm-round[data-ric="${ric}"]`)?.classList.add('focus');
-      }
+      if (!pmFocus) return;
+      nodeCard(pmFocus);
+      box.querySelector(`.pm-node[data-r="${pmFocus.r}"][data-l="${pmFocus.l}"]`)?.classList.add('focus');
     };
-    const pickPath = (i) => {
-      const res = Game.choosePath(i);
-      if (!res.ok) return;
-      (res.kind === 'cursed' ? SFX.crack : SFX.chips)();
-      hideTip();
-      pmFocus = null;
-      render(); renderMap();
-    };
-    /* RAUND ATLAMA — aktif (atlanabilir) raundun kartında: ödül + ATLA (coin ve store gelmez) */
-    /* P135 — Yol Haritası ipuçları: ilk yol seçimi, ilk atlanabilir raund */
-    if (pm.pending && curScreen() === 'map') setTimeout(() => Hints.show('lanetliPath'), 250);
-    const act = el.mapCards.querySelector('.map-card.active:not(.pm-info)');
-    if (act && !pm.pending && Game.canSkipRound && Game.canSkipRound() && curScreen() === 'map') setTimeout(() => Hints.show('lanetliSkip'), 250);
-    if (act && !pm.pending && Game.canSkipRound && Game.canSkipRound()) {
-      const sk = Game.skipRewardFor(s.roundInStage);
-      const blk = document.createElement('div');
-      blk.className = 'mc-skip';
-      blk.innerHTML = `<div class="mcs-rw">${pixIcon(sk, 3)}<span>${t('skipRw_' + sk)}</span></div>`
-        + `<button type="button" class="mcs-btn">${t('skipBtn')}</button><div class="mcs-note">${t('skipNote')}</div>`;
-      blk.querySelector('.mcs-btn').addEventListener('click', () => {
-        const r = Game.skipLanetRound();
-        if (!r.ok) { toast(r.error, false); return; }
-        SFX.chips();
-        pmFocus = null;
-        render(); renderMap();
-      });
-      act.appendChild(blk);
-      act.classList.add('has-skip');
-    }
     showFocus();
+    if (m.pending && curScreen() === 'map') setTimeout(() => Hints.show('lanetliMap'), 250);
 
     /* ── düğüm etkileşimi ── */
-    box.querySelectorAll('.pm-round').forEach((b) => {
-      const ric = +b.dataset.ric;
-      if (pm.pending) return;
-      b.addEventListener('mouseenter', () => { pmFocus = { kind: 'round', ric }; showFocus(); });
-      b.addEventListener('mouseleave', () => { pmFocus = null; showFocus(); });
-      if (ric === s.roundInStage) b.addEventListener('click', () => el.mapCards.querySelector('.map-card.active .mc-play')?.click());
-    });
-    box.querySelectorAll('.pm-node:not(.pm-round)').forEach((b) => {
-      const r = +b.dataset.r, i = +b.dataset.i, nd = rows[r][i];
+    box.querySelectorAll('.pm-node[data-r]').forEach((b) => {
+      const r = +b.dataset.r, l = +b.dataset.l, type = r >= LMAP.rows ? 'boss' : m.rows[r][l].type;
       if (b.classList.contains('s-next')) {
-        b.addEventListener('mouseenter', () => { pmFocus = { kind: 'path', i }; showFocus(); });
-        b.addEventListener('click', () => pickPath(i));
+        b.addEventListener('mouseenter', () => { pmFocus = { r, l }; showFocus(); });
+        b.addEventListener('click', () => pickNode({ r, l }));
         return;
       }
-      let name, desc;
-      if (nd.type === 'final') { name = t('pmFinal'); desc = t('pmFinalDesc'); }
-      else {
-        name = (nd.type === 'cursed' ? t('pathCursed') : t('pathSafe')) + ' · S' + (r + 1);
-        desc = nd.type === 'cursed' ? t('pathCursedDesc') : t('pathSafeDesc', CURSE.safeCoin);
-      }
-      if (nd.ev) desc += '<br>' + t('pmEv_' + nd.ev) + ': ' + t('pmEvDesc_' + nd.ev);
       const st = [...b.classList].find((c) => c.startsWith('s-')).slice(2);
-      desc += ' ' + t(st === 'done' ? 'pmDone' : st === 'closed' ? 'pmClosed' : 'pmOpen');
-      attachTip(b, { name, desc }, {});
+      attachTip(b, { name: lnNodeName(type, m), desc: lnNodeDesc(type, m) + ' ' + t(st === 'done' || st === 'here' ? 'pmDone' : st === 'closed' ? 'pmClosed' : 'pmOpen') }, {});
     });
   }
-  /* Yol Haritası piksel simgeleri (oyunun piksel dili; emoji her sistemde aynı çizilmiyor).
+  /* düğüme git: raund türleri raundu başlatır, diğerleri kendi sayfasını açar */
+  function pickNode(f) {
+    const res = Game.chooseNode(f.r >= LMAP.rows ? 'boss' : f.l);
+    if (!res.ok) { if (res.error) toast(res.error, false); return; }
+    hideTip();
+    pmFocus = null;
+    if (res.type === 'raund' || res.type === 'elit' || res.type === 'boss') {
+      if (res.type === 'boss') SFX.boss(); else if (res.type === 'elit') SFX.bossRule(); else SFX.mapPlay();
+      slideMapOut(() => {
+        markInRound();
+        dealHand();
+        showScreen('game');
+        flushRoundStart();
+      });
+      return;
+    }
+    SFX.stop();
+    if (res.type === 'store') { renderMap(); openStore(); return; }
+    renderMap();
+    showNodeScene();
+  }
+  /* lanet + açık eşik kuralları (harita ve durak sayfalarının sağ üstü) */
+  function renderCurseSide(side) {
+    const lv = Game.curseLevel(), rules = Game.curseRules();
+    let pips = '';
+    for (let i = 0; i < CURSE.max; i++) pips += `<i class="${i < lv ? 'on' : ''}${[CURSE.th1, CURSE.th2, CURSE.th3].includes(i + 1) ? ' th' : ''}"></i>`;
+    side.innerHTML = `<div class="ps-curse"><span>${t('curseLbl')}</span><b>${lv}/${CURSE.max}</b><div class="cm-pips">${pips}</div></div>`
+      + `<div class="ps-rules">${rules.length ? rules.map((k) => `<span class="ps-rule r-${CURSE_RULE_KIND[k]}" data-k="${k}">${t('rule_' + k)}</span>`).join('') : `<span class="ps-none">${t('rulesNone', CURSE.th1)}</span>`}</div>`;
+    attachTip(side.querySelector('.ps-curse'), { name: t('curseLbl') + ' ' + lv, desc: curseTipHtml() }, {});
+    side.querySelectorAll('.ps-rule').forEach((e) => attachTip(e, { name: t('rule_' + e.dataset.k), desc: t('ruleDesc_' + e.dataset.k) }, {}));
+  }
+  const CURSE_RULE_KIND = { kuruEl: 'cost', kanPazari: 'cost', kanliAcilim: 'gain', kisaGece: 'cost', sonNefes: 'gain', okeysiz: 'cost', curuyen: 'cost', efendi: 'gain' };
+  function curseTipHtml() {
+    const s = Game.state, lv = Game.curseLevel();
+    return t('curseTip', Math.round(lv * CURSE.targetPer * 100), Math.round(lv * CURSE.coinPer * 100), Game.curseTileCount(), Game.curseCarried())
+      + '<br>' + [CURSE.th1, CURSE.th2, CURSE.th3].map((th, i) => `<b>${th}</b>: ${t('thLine' + (i + 1))}`).join('<br>');
+  }
+
+  /* Stage haritası piksel simgeleri (oyunun piksel dili; emoji her sistemde aynı çizilmiyor).
      Harita satırı: 0 boş, 1-4 paletteki renk. */
   const PIX = {
-    shield: [['#2D7A4F', '#7FE0A4', '#E4F7E6'], ['111111111', '122222221', '122332221', '122332221', '122222221', '012222210', '012222210', '001222100', '000121000', '000010000']],
-    skull: [['#E9D5FF', '#1E0F2E', '#B46CFF'], ['001111100', '011111110', '111111111', '122111221', '122111221', '111131111', '011111110', '001010100', '003030300']],
-    eye: [['#FF4FA3', '#FFD0E6', '#5CFF9D', '#12081D'], ['00011111000', '01122222110', '12223332221', '12233433221', '12223332221', '01122222110', '00011111000']],
-    takas: [['#FFD666', '#8A5A12', '#1E0F2E'], ['011111110', '122222221', '111131111', '122232221', '122222221', '111111111']],
-    fal: [['#F3EBD8', '#8F8574'], ['110000011', '121000121', '012101210', '001212100', '000121000', '001212100', '012101210', '121000121', '110000011']],
-    sunak: [['#FFD666', '#E4F7E6', '#FF8A3D'], ['0003000', '0033300', '0003000', '0022200', '0022200', '0022200', '0022200', '1111111']],
-    kese: [['#8A5A12', '#FFD666', '#FFF3B0'], ['000111000', '000010000', '001111100', '011222110', '112232211', '112333211', '112232211', '011222110', '001111100']],
-    arinma: [['#9FE8FF', '#E4F7E6', '#FFFFFF'], ['000010000', '000010000', '000121000', '001222100', '112232211', '001222100', '000121000', '000010000', '000010000']],
-    degnek: [['#C9A46A', '#FFD666'], ['000000202', '000000020', '000000202', '000001000', '000010000', '000100000', '001000000', '010000000', '100000000']],
-    fis: [['#FF8BD0', '#FFE3F2', '#B03A7A'], ['111111111', '122222221', '123232321', '022222220', '123232321', '122222221', '111111111']],
-    /* çürüme aşamaları: filiz → küf lekesi → damlayan küf → çatlak (taşın sağ üst köşesinde) */
-    rot1: [['#185C3A', '#5CFF9D'], ['00200', '02120', '00100', '00100', '01110']],
-    rot2: [['#185C3A', '#5CFF9D', '#0F3A25'], ['0011100', '0122210', '1222221', '1223221', '0122210', '0011100']],
-    rot3: [['#0F3A25', '#5CFF9D', '#185C3A'], ['0111110', '1222221', '1223321', '1222221', '0131310', '0010100', '0010000']],
-    rot4: [['#24102F', '#6B6070'], ['1000001', '0100010', '0011100', '0110110', '1100011']],
-    sessiz: [['#C9A6FF', '#24102F'], ['0011100', '0111110', '0112110', '0111110', '1111111', '0001000', '1000001']],
-    masa: [['#8F8574', '#FFF7E8', '#C9A46A', '#6B4FA0'], ['1111111', '1222221', '1233321', '1234321', '1233321', '1222221', '1222221', '1111111']],
+    boss: [['#FF4FA3', '#1E0F2E', '#FFD0E6'], ['100000001', '110000011', '011111110', '133333331', '132333231', '133313331', '013333310', '001313100']],
   };
   function pixIcon(name, px) {
     const [pal, rows] = PIX[name];
@@ -2534,7 +2612,7 @@
     const go = document.createElement('button');
     go.type = 'button';
     go.className = 'tmb-go';
-    go.textContent = t('trGoBoss');
+    go.textContent = t('trGo');
     go.title = t('trGoBossTip');
     go.disabled = s.roundInStage === 3;
     go.addEventListener('click', () => {
@@ -2542,12 +2620,16 @@
       if (!r.ok) { toast(r.error, false); return; }
       enterTrainerRound();
     });
-    bar.appendChild(line('tmb-head', tag, go));
+    /* Sol sütunun altına sığsın (kullanıcı 2026-12-13: "ekrana sığmıyor"): Store Filtresi başlık satırında, boss'a git
+       boss seçicinin yanında (Lanetli'de yok — Boss durak seçicide; yerine lanet seçicisi) — her modda en çok 5 satır. */
+    const lanetli = !!(Game.lanetliOn && Game.lanetliOn());
+    bar.appendChild(line('tmb-head', tag, fb));
 
     // boss seçici
     const bsel = mkSel('trBossSel', BOSSES.map(b => [b.key, T.bossName(b.key, b.name)]), s.boss?.key);
     bsel.addEventListener('change', () => { Game.setBoss(bsel.value); renderMap(); });
-    bar.appendChild(line('tmb-wide', mkLbl(t('trBarBoss'), bsel)));
+    const bossLine = lanetli ? line('tmb-wide tmb-split', mkLbl(t('trBarBoss'), bsel)) : line('tmb-wide', mkLbl(t('trBarBoss'), bsel, go));
+    bar.appendChild(bossLine);
 
     // stage atlama — Sonsuz Mod'da üst sınır yok (1..12 pratik liste)
     const maxCh = Number.isFinite(Game.totalStages()) ? Game.totalStages() : 12;
@@ -2588,7 +2670,57 @@
     });
     bar.appendChild(line('', stageLbl, mkLbl(t('trBarUses'), usel)));
     bar.appendChild(okeyLine);
-    bar.appendChild(line('tmb-foot', fb));
+
+    /* LANETLİ RUN (kullanıcı 2026-12-12): run'ı oynamadan her durağı / mini oyunu aç, lanet seviyesini elle kur */
+    if (lanetli) {
+      const nodeOpts = [['pinar', t('ln_pinar')], ['sunak', t('ln_sunak')], ['store', t('ln_store')], ['elit', t('ln_elit')], ['olay', t('trNodeEvAny')]]
+        .concat(LEVENT.pool.map((k) => ['olay:' + k, t('ln_olay') + ' · ' + t('ev_' + k)]))
+        .concat([['boss', t('pmBoss')]]);
+      const nsel = mkSel('trNodeSel', nodeOpts, trPrefs.node || 'pinar');
+      nsel.addEventListener('change', () => { trPrefs.node = nsel.value; });
+      const ngo = document.createElement('button');
+      ngo.type = 'button';
+      ngo.className = 'tmb-go';
+      ngo.id = 'trNodeGo';
+      ngo.textContent = t('trGo');
+      ngo.addEventListener('click', () => {
+        const [type, ev] = nsel.value.split(':');
+        const r = Game.trainerGoNode(type, ev);
+        if (!r.ok) { toast(r.error, false); return; }
+        hideTip();
+        if (r.type === 'raund' || r.type === 'elit' || r.type === 'boss') { enterTrainerRound(); return; }
+        if (r.type === 'store') { renderMap(); openStore(); return; }
+        renderMap();
+        showNodeScene();
+      });
+      const csel = mkSel('trCurseSel', Array.from({ length: CURSE.max + 1 }, (_, i) => [String(i), String(i)]), String(Game.curseLevel()));
+      csel.addEventListener('change', () => {
+        const r = Game.trainerSetCurse(parseInt(csel.value, 10));
+        if (r.ok) { toast(t('trCurseSet', r.curse), true); renderMap(); }
+      });
+      bossLine.appendChild(mkLbl(t('trBarCurse'), csel));
+      bar.appendChild(line('tmb-wide', mkLbl(t('trBarNode'), nsel, ngo)));
+    }
+
+    /* KUMARHANE RUN (kullanıcı 2026-12-12): raundu oynamadan Katla teklifi / kazanılmış raund (JACKPOT, Blackjack, bahis jokeri).
+       Bahis penceresi her raund girişinde zaten açılır; yan bahis raund başında gelir. */
+    if (Game.kumarhaneOn && Game.kumarhaneOn() && s.status === 'playing') {
+      const ksel = mkSel('trKumarSel', [['katla', t('trKumarKatla')], ['win', t('trKumarWin')]], trPrefs.kumar || 'katla');
+      ksel.addEventListener('change', () => { trPrefs.kumar = ksel.value; });
+      const kgo = document.createElement('button');
+      kgo.type = 'button';
+      kgo.className = 'tmb-go';
+      kgo.id = 'trKumarGo';
+      kgo.textContent = t('trGo');
+      kgo.addEventListener('click', () => enterTrainerRound(() => {
+        const r = Game.trainerKumar(ksel.value);
+        if (!r.ok) { toast(r.error, false); return; }
+        render();
+        if (r.katlaOffer) setTimeout(showKatlaOffer, 300);
+        else setTimeout(showRoundEnd, 300);
+      }));
+      bar.appendChild(line('tmb-wide', mkLbl(t('trBarKumar'), ksel, kgo)));
+    }
     return bar;
   }
 
@@ -2630,6 +2762,20 @@
       .map((seg, i) => (i % 2 ? seg : seg.replace(TIP_NUM_RX, '<b class="tip-num">$1</b>')))
       .join('');
     return key === 'godzilla' ? out.replace(GODZILLA_LV_RX, '$1S$2$3') : out;
+  }
+
+  /* ÖNEMLİ BİLGİ VURGUSU (kullanıcı 2026-12-04, genel kural): olay sonucu / bildirim metninde oyuncunun fark etmesi gerekenler
+     — baştaki olay ya da eşya adı ("Kan Sözleşmesi tuttu:"), kazanılan / kaybedilen tutarlar (+16 coin, −0.5x, lanet +1, %30),
+     "lanetli eşya" — bold ve temanın vurgu renginde (.ev-em = var(--gm-turn-on), boss temalarında da o temanın rengi).
+     Düz metin alır (motor satırı, T.ev'den geçmiş), HTML döndürür. */
+  const EM_AMT_RX = /((?:lanet\s*)?[+\-−×]\s?\d+(?:[.,]\d+)?(?:\s?(?:x|×|coin|tur|taş|raund|slot)\b)?|%\d+(?:[.,]\d+)?|\d+(?:[.,]\d+)?x\b|\blanetli eşya\b|\bKIRILDI\b)/gi;
+  function emphEv(text) {
+    const esc = (x) => String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    let str = String(text ?? '');
+    let head = '';
+    const m = str.match(/^([^:\d+\-−%][^:]{1,48}?)(\s(?:tuttu|tutmadı|kurtardı|bozuldu|kırıldı|kaçtı|geldi|çalıştı))?:\s/);
+    if (m) { head = `<b class="ev-em">${esc(m[1])}</b>${esc(m[2] || '')}: `; str = str.slice(m[0].length); }
+    return head + esc(str).replace(EM_AMT_RX, '<b class="ev-em">$1</b>');
   }
 
   /* P52 · GRUP I (kullanıcı isteği 2026-09-17) — BİRİKİM YAPAN JOKERİN ANLIK DEĞERİ.
@@ -2972,39 +3118,6 @@
      Kartlar artık büyük ikon + kısa vurgu çipleri + rozetlerle okunur;
      uzun açıklama tooltip'te kalır. */
 
-  // 95 joker için ikon haritası (kartın görsel alanı)
-  const JOKER_ICONS = {
-    /* P61 · Kumarhane jokerleri (Figma çizimi gelene kadar emoji) */
-    krupiye: '🎩', sansliZar: '🎲', kartSayici: '🃏', fisUstasi: '🪙',
-    rulet: '🎡', hileliZar: '🎰', martingale: '📈',
-    /* common */
-    bereket: '🌾', kosucu: '🏃', ikizler: '👯', takim: '🧩', uzunKosu: '🛤️',
-    ciftFirtina: '🌪️', kalabalikPer: '👨‍👩‍👧‍👦', renkUstasi: '🎨', sayiTapinagi: '🛕',
-    doluEl: '🖐️', bosCep: '🪫', kucukTas: '🐜', buyukTas: '🐘',
-    ikiYuzlu: '🌗', tekRenkRuhu: '🎯', seriAcici: '🔓', hizliTuketici: '⚡',
-    ciftVurus: '🥊', sansliYedili: '🎰', islemeci: '🔧',
-    /* rare */
-    ayna: '🔖', kumarbaz: '🎲', copcu: '🧹', yanki: '📣', zincir: '⛓️',
-    vampir: '🧛', bitki: '🌱', tercuman: '🗣️', paratoner: '⚡', anarsist: '🏴',
-    tradeJokeri: '📈', hipnotizor: '🌀', katalizor: '⚗️', terazi: '⚖️',
-    sarmasik: '🌿', yankee: '🤠', dedikodu: '🗨️', terzi: '🦎', bungieGum: '🍬',
-    fuzyon: '🔗',
-    /* legendary */
-    sisyphus: '🪨', midas: '👑', kaptan: '⚓', ucuncuTeker: '🛞', truva: '📦',
-    kaioken: '🔥', ankaKusu: '🐦‍🔥', theWorld: '🕰️', medusa: '🐍',
-    vasiyet: '📜', satrancSaati: '♟', truva: '🐴', atesTuccari: '🔥', rusvet: '💰', hidra: '🐉',
-    frankenstein: '🧟‍♂️',
-    /* mythic */
-    seytan: '😈', pinkyWarrior: '🩷', kiyamet: '☄️', tanrininEli: '🤲', ejderha: '🐉',
-    karaDelik: '🕳️', nostradamus: '🔮', yasakElma: '🍎',
-    kagit: '📃',
-    /* epic */
-    kirby: '🌸', cellat: '🪓', dervish: '🌀', misunderstood: '🎭', zombie: '🧟',
-    uzayli: '👽', ahtapot: '🐙', ucKagitci: '🃏', otekiDunya: '🌗', terziIgne: '📍', freedom: '🗽',
-    avukat: '⚖️', ladyLuck: '💋', orion: '🎩', kahin: '👁️', tuccar: '💼', fatality: '💀', ritim: '🥁',
-    corporates: '🏢', godzilla: '🦖', kelebek: '🦋', aynaKral: '🪞', karaKedi: '🐈‍⬛',
-  };
-  const jokerIcon = (key) => JOKER_ICONS[key] || (JOKER_DEFS[key]?.mech === 'deck' ? '◈' : '🃏');
 
   // Açıklamadan kısa vurgu çipleri: "+0.8x", "+100 puan", "%25", "+2 raund"…
   function statChips(desc, max = 3) {
@@ -3052,7 +3165,7 @@
      (Finals) kullanır. Ayarlar › Ekstra › Koleksiyon görünümü testi:
      normal (gerçek kayıt) · hepsi keşfedilmiş · hepsi keşfedilmemiş. */
   const DISC_KEY = 'okeyDiscovered', DISC_MODE_KEY = 'okeyColReveal';
-  const DISC_CATS = ['joker', 'consum', 'special', 'upgrade', 'totem'];
+  const DISC_CATS = ['joker', 'consum', 'special', 'upgrade'];
   const DISC_MODES = ['normal', 'all', 'none'];
   const Disc = {
     _o: null, _dirty: false,
@@ -3113,7 +3226,6 @@
         for (const f of (j.fused || [])) this.add('joker', f.key);
       }
       for (const k of (s.consumables || [])) this.add('consum', typeof k === 'string' ? k : k && k.key);
-      for (const tm of (s.totems || [])) this.add('totem', tm && tm.key);   // Lanetli Boyut totemleri
       for (const sp of (s.specialTiles || [])) this.add('special', sp && sp.kind);
       for (const tl of (s.hand || [])) if (tl && tl.special) this.add('special', tl.special);
       this.flush();
@@ -3150,7 +3262,7 @@
     if (!res.ok) { toast(T.ev(res.error)); return; }
     const st = Game.jarState();
     toast(res.armed ? t('jarArmed', st ? st.coins : 0) : t('jarUnarmed'), true);
-    if (res.armed) SFX.crack();
+    if (res.armed) SFX.select();
     render();
   }
 
@@ -3238,7 +3350,6 @@
       /* LANETLİ BOYUT — Parti 2: karta sol tıkla kullanılan lanetli jokerler */
       const cursedDo = (res) => { if (!res || !res.ok) { if (res && res.error) toast(res.error, false); return; } render(); };
       if (has('mezarci') && Game.mezarciCan && Game.mezarciCan()) add('mezarci', t('abBury'), () => cursedDo(Game.mezarciBury()));
-      if (has('fisilti')) add('fisilti', t('abWhisper', s.whisperDir === 'l' ? '←' : '→'), () => cursedDo(Game.fisiltiToggle()));
       const mm = has('karaMum') && Game.mumState && Game.mumState();
       if (mm && (mm.canUse || mm.armed)) add('karaMum', mm.armed ? t('abUndo') : t('abLight', mm.flames), () => cursedDo(Game.mumToggle()));
       if (has('rehinci') && Game.rehinciCan && Game.rehinciCan()) add('rehinci', t('abUse'), () => cursedDo(Game.rehinciUse()));
@@ -3456,7 +3567,7 @@
     cocukFogKey = key;
     document.body.classList.remove('cocuk-fog');
     clearTimeout(cocukFogTimer);
-    cocukFogTimer = setTimeout(() => { if (cocukFogKey === key) { document.body.classList.add('cocuk-fog'); SFX.crack(); } }, st.showMs);
+    cocukFogTimer = setTimeout(() => { if (cocukFogKey === key) { document.body.classList.add('cocuk-fog'); SFX.glitch(); } }, st.showMs);
   }
   /* Faz geçiş yazısı (Dolunay sahnesi kalıbı) */
   function showCocukBanner(title, sub) {
@@ -3465,7 +3576,7 @@
     fx.id = 'cocukFx';
     fx.innerHTML = `<div class="ck-text"><b>${title}</b><span>${sub}</span></div>`;
     document.body.appendChild(fx);
-    try { SFX.crack(); } catch (e) { /* sessiz */ }
+    try { SFX.glitch(); } catch (e) { /* sessiz */ }
     const close = () => { fx.classList.add('out'); setTimeout(() => fx.remove(), 450); };
     fx.addEventListener('pointerdown', close);
     setTimeout(close, 2400);
@@ -3476,7 +3587,9 @@
     const ov = document.createElement('div');
     ov.id = 'fedaOv';
     ov.className = 'pk-ov tone-violet altar-ov mg-ov feda-ov';
-    const lost = f.lost ? `<div class="fd-lost"><span class="fd-ico">${f.lost.icon || (f.lost.kind === 'joker' ? '🃏' : '🪄')}</span>`
+    /* kırılan eşyanın çizimi (değnek / joker) */
+    const fl = f.lost, fdArt = fl && (fl.kind === 'consum' ? `cs-art cs-${fl.key}` : `jk-${fl.key}`);
+    const lost = f.lost ? `<div class="fd-lost"><span class="fd-ico fd-art ${fdArt}"></span>`
       + `<span class="fd-name">${f.lost.kind === 'consum' ? T.consumName(f.lost.key, f.lost.name) : f.lost.kind === 'joker' ? T.name({ key: f.lost.key, name: f.lost.name }) : f.lost.name}</span>`
       + `<span class="fd-broke">${t('fedaBroke')}</span></div>` : '';
     ov.innerHTML = `<div class="pk-box"><div class="pk-title">${t('fedaTitle')}</div>`
@@ -3485,7 +3598,7 @@
       + (f.extra ? `<div class="fd-extra">${t('fedaExtra')}</div>` : '')
       + `<div class="pk-foot"><button class="ep-btn ep-blue">${t('takasGo')}</button></div></div>`;
     document.body.appendChild(ov);
-    try { SFX.crack(); setTimeout(() => SFX.crack(), 260); } catch (e) { /* sessiz */ }
+    try { SFX.bossRule(); } catch (e) { /* sessiz */ }
     Music.freeze(true);   // zaman durdu: müzik kesilir, tek müzik kutusu notası
     ov.querySelector('.ep-btn').addEventListener('click', () => { ov.remove(); Music.freeze(false); render(); });
   }
@@ -3570,10 +3683,11 @@
       b.className = 'pk-card uc-opt';
       b.dataset.key = x.key;
       const d = JOKER_DEFS[x.key];
-      b.innerHTML = `<div class="pk-ico">${jokerIcon(x.key)}</div>`
-        + `<div class="pk-name">${T.name({ key: x.key, name: d ? d.name : x.key })}</div>`
-        + `<div class="pk-sub">${String(x.lbl).replace(/:\s*$/, '')}</div>`   // rozet etiketi "Kullan:" → "Kullan"
-        + `<div class="pk-desc">${d ? T.desc({ key: x.key, desc: d.desc }) : ''}</div>`;
+      /* 2026-11-28 — emoji ikon yerine jokerin çizimi (joker seçen pencerelerin kuralı) */
+      const ucArt = JOKER_ART.has(x.key);
+      b.innerHTML = `<div class="pk-ico uc-art${ucArt ? ' jk-' + x.key : ''}"></div>`
+        + `<div class="pk-sub">${String(x.lbl).replace(/:\s*$/, '')}</div>`;   // rozet etiketi "Kullan:" → "Kullan"; ad ve açıklama ipucunda
+      if (d) attachTip(b, { name: T.name({ key: x.key, name: d.name }), rarityText: T.rarity(d.rarity), accent: d.rarity, desc: T.desc({ key: x.key, desc: d.desc }) }, {});
       b.addEventListener('click', () => { ov.remove(); x.fn(); });
       row.appendChild(b);
     }
@@ -3664,7 +3778,7 @@
         ? '<div class="jt-art"></div>'
         : `<div class="jt-name">${''}${fzCard ? '' + T.name({ key: 'fuzyon', name: 'Füzyon' }) : T.name(j)}</div>`) +
       `<span class="jt-uses${opts.backup ? ' frozen' : (!runLong && j.usesLeft <= 1 ? ' danger' : '')}">` +
-      (opts.backup ? '❄' : (runLong ? '∞' : j.usesLeft)) + `</span>`;
+      (runLong ? '∞' : j.usesLeft) + `</span>`;   /* backup: buz mavisi plakada kalan raund (❄ Okey Pixel'de yoktu, sistem fontuna düşüyordu) */
     /* P71 — 💋/⭐ rozeti gerçek öğe (::after legendary parıltısıyla çakışırdı) */
     if (tile2.classList.contains('ll-charm') || tile2.classList.contains('ll-star')) {
       const lb = document.createElement('span');
@@ -3953,6 +4067,7 @@
      --autoplay-policy=no-user-gesture-required ile açılır. */
   const warmAudio = () => {
     if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { /* ses yok */ } }
+    loadSfx();
   };
   (window.requestIdleCallback || ((f) => setTimeout(f, 300)))(warmAudio, { timeout: 2000 });
   const resumeAudio = () => {
@@ -3965,6 +4080,48 @@
   };
   document.addEventListener('pointerdown', resumeAudio, true);
   document.addEventListener('keydown', resumeAudio, true);
+
+  /* MASKOT SESİ (kullanıcı kararı 2026-12-11, "ölçülü hafif" tarzı, maskotses.js) — öğretici, ipucu ve okey ilanı
+     balonlarında maskot konuşur: metnin başı (en çok 15 hece, ~3 sn) anlamsız ama metnin ritminde bir sesle söylenir.
+     Ses tarayıcıda anında üretilir (dosya yok); Ayarlar › Ses'te kendi aç/kapa + seviyesi. */
+  let voiceOn = localStorage.getItem('okeyVoice') !== '0';
+  let voiceVol = parseInt(localStorage.getItem('okeyVoiceVol'), 10);
+  if (isNaN(voiceVol)) voiceVol = 80;
+  const VOICE_SR = 22050;
+  const MaskotVoice = {
+    src: null, g: null,
+    pending: null,
+    play(html) {
+      this.stop();
+      if (!voiceOn || voiceVol <= 0 || typeof MaskotSes === 'undefined' || !html) return;
+      /* açılış ekranı (splash) sürerken konuşmaz: ekran geçişi splash'in ortasında olur, balon henüz görünmez
+         (kullanıcı 2026-12-13: "arayüz gelmeden maskotun konuşma sesini duyuyorum") — splash bitince söyler */
+      if (Splash.busy) { this.pending = html; Splash.then(() => { if (this.pending === html) { this.pending = null; this.play(html); } }); return; }
+      warmAudio();
+      if (!actx || actx.state !== 'running') return;   // tarayıcı henüz ses izni vermediyse sessiz
+      try {
+        const d = document.createElement('div');
+        d.innerHTML = html;
+        const data = MaskotSes.render(d.textContent, { sr: VOICE_SR });
+        if (!data.length) return;
+        const buf = actx.createBuffer(1, data.length, VOICE_SR);
+        buf.copyToChannel(data, 0);
+        const src = actx.createBufferSource(), g = actx.createGain();
+        g.gain.value = 0.5 * voiceVol / 100;
+        src.buffer = buf;
+        src.connect(g).connect(actx.destination);
+        src.start();
+        src.onended = () => { if (this.src === src) this.src = null; };
+        this.src = src; this.g = g;
+      } catch (e) { /* ses desteklenmiyorsa sessiz devam */ }
+    },
+    stop() {
+      this.pending = null;
+      if (!this.src) return;
+      try { this.g.gain.setTargetAtTime(0, actx.currentTime, 0.03); this.src.stop(actx.currentTime + 0.15); } catch (e) {}
+      this.src = null;
+    },
+  };
 
   /* denetim S-4 — bu tıklamanın genel düğme sesini sustur (eylem kendi sesini SONRA çalacaksa) */
   function muteUiClick() { lastSfxAt = performance.now(); }
@@ -3983,42 +4140,149 @@
     const tEl = e.target && e.target.closest && e.target.closest(UI_CLICKABLE);
     if (!tEl || tEl.disabled || tEl.closest('#rack')) return;   // ıstaka taşlarının kendi sesi var
     const before = (e.detail > 0 && performance.now() - downAt < 1500) ? downSfxMark : lastSfxAt;
-    setTimeout(() => { if (lastSfxAt === before) SFX.ui(); }, 0);
+    setTimeout(() => { if (lastSfxAt === before) (tEl.matches('.set-tab, .gm-sh-tab, .st-sh-tab, .col-cat') ? SFX.tab : SFX.ui)(); }, 0);
   }, true);
 
-  const SFX = {
-    tick: () => beep(880, .04, 'square', .05),
-    /* P113 (kullanıcı onayı: ses örnekleri videosu) — sessiz kalan eylemler */
-    ui: () => { beep(520, .035, 'triangle', .07); beep(780, .03, 'triangle', .045, .022); },
-    tap: () => { beep(700, .03, 'square', .05); beep(950, .025, 'square', .03, .02); },
-    sell: () => { beep(1568, .05, 'square', .07); beep(1175, .07, 'square', .07, .05); beep(880, .1, 'square', .06, .11); },
-    reroll: () => [660, 880, 740, 990].forEach((f, i) => beep(f, .04, 'square', .05, i * .045)),
-    wand: () => [1320, 1760, 2093, 2637].forEach((f, i) => beep(f, .07, 'triangle', .06, i * .055)),
-    jokerUse: () => { beep(440, .05, 'sawtooth', .05); beep(880, .06, 'square', .05, .04); beep(1320, .08, 'triangle', .05, .09); },
-    mapPlay: () => [392, 523, 659, 784].forEach((f, i) => beep(f, .09, 'triangle', .08, i * .06)),
-    shoulder: () => beep(980, .03, 'triangle', .05),
-    lock: () => { beep(1200, .03, 'square', .06); beep(600, .05, 'square', .05, .03); },
-    draw: () => { beep(660, .05); beep(880, .05, 'triangle', .08, .06); },
-    meld: (n) => { for (let i = 0; i < Math.min(n || 1, 5); i++) beep(520 + i * 110, .09, 'triangle', .1, i * .07); },
-    islek: () => { beep(220, .18, 'sawtooth', .12); beep(160, .22, 'sawtooth', .12, .12); },
-    win: () => [523, 659, 784, 1047].forEach((f, i) => beep(f, .16, 'triangle', .12, i * .11)),
-    lose: () => [330, 262, 196].forEach((f, i) => beep(f, .25, 'sawtooth', .1, i * .18)),
-    boss: () => { beep(98, .4, 'sawtooth', .15); beep(65, .5, 'sawtooth', .15, .2); },
-    coin: () => { beep(1245, .05, 'square', .08); beep(1568, .09, 'square', .08, .05); },
-    crack: () => { beep(140, .2, 'sawtooth', .13); beep(90, .25, 'sawtooth', .1, .08); },
-    nope: () => { beep(220, .06, 'square', .07); beep(165, .09, 'square', .07, .07); },   // denetim3 #8 — kural ihlali
-    /* PLAYTEST 26 · MADDE B — Kumarbaz'ın dik duran parası. Coin'in iki
-       nota'lık "tin-tin"i bu anı taşımıyordu: burada yükselen 6 notalık
-       bir arpej + üstüne binen parlak bir kuyruk var, yani ses de olayın
-       ×35'lik ağırlığını duyuruyor. */
-    jackpot: () => {
-      [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => beep(f, .14, 'square', .09, i * .07));
-      beep(2093, .5, 'triangle', .07, .42);
-    },
-    /* P61 · Kumarhane — fiş şıkırtısı ve zar */
-    chips: () => { for (let i = 0; i < 5; i++) beep(1800 + (i % 2) * 400, .03, 'square', .05, i * .045); },
-    dice: () => { for (let i = 0; i < 7; i++) beep(300 + Math.random() * 500, .03, 'square', .07, i * .06); beep(180, .12, 'triangle', .1, .45); },
+  /* SES DOSYALARI (kullanıcı seçimi 2026-12-17, tools/ses/lisansli_secim.json → tools/ses/oyuna_al.py) — ücretli ElevenLabs
+     planıyla üretilmiş lisanslı sesler. Temalı olaylar her run modunda kendi sürümünü çalar (<olay>_<kozmik|kumarhane|lanetli>.wav),
+     Kumarhane / Lanetli oyunlarına özgü olaylar ve jackpot, lanet +1, açılış tek sürüm (<olay>.wav). Dosyası olmayan olay
+     (kullanıcı ikisini de beğenmedi: Kozmik satma, yazı tura) eski bip sesine düşer. <audio> ile çalınır: index.html doğrudan
+     (file://) açıldığında da çalışır. Dosya ilk çalışta yüklenir (163 dosyanın hepsi açılışta inmesin). Üst üste binebilsin diye
+     her çalışta kopyası çalar; perde ±%2 oynar (tekrarda makineleşmesin). */
+  const SFX_THEMED = new Set(['tas_cek', 'tas_otur', 'grup_ac', 'carpan', 'hedef', 'coin', 'raund_kazan', 'kaybet',
+    'tas_dagit', 'tas_tut', 'tas_at', 'olmaz', 'skor_tas', 'tetik', 'coin_akis', 'sat', 'yenile', 'raf_dol', 'sec', 'kilit',
+    'slot_in', 'glitch', 'durak', 'dugme', 'sekme', 'pencere_ac', 'pencere_kapa', 'ac_kapa', 'ipucu', 'sayfa', 'gosterge',
+    'islek', 'dev_carpan', 'paket', 'joker_kullan', 'kirilma', 'degnek', 'tas_donus', 'zombi', 'yanma', 'dugum', 'boss_kural',
+    'guclendirme', 'run_kazan', 'boss', 'cark']);
+  const SFX_MISSING = new Set(['sat_kozmik', 'yazi_tura']);
+  const SFX_MASTER = 0.45;
+  const sfxBank = {};
+  const sfxTheme = () => {
+    const m = Game.state && Game.state.runMode;
+    return m === 'hizli' ? 'kumarhane' : m === 'lanetli' ? 'lanetli' : 'kozmik';
   };
+  function playSfx(ev, rate = 1) {
+    lastSfxAt = performance.now();
+    if (!sfxOn || sfxVol <= 0) return true;          // kapalıyken yedek bip de çalmasın
+    const name = SFX_THEMED.has(ev) ? `${ev}_${sfxTheme()}` : ev;
+    if (SFX_MISSING.has(name)) return null;
+    let base = sfxBank[name];
+    if (!base) { base = sfxBank[name] = new Audio(`assets/sfx/${name}.wav`); base.preload = 'auto'; }
+    const a = base.cloneNode();
+    a.preservesPitch = false;
+    a.playbackRate = rate * (0.98 + Math.random() * 0.04);
+    a.volume = Math.min(1, SFX_MASTER * sfxVol / 100);
+    a.play().catch(() => {});
+    return a;
+  }
+  /* sık tekrarlanan olaylar (her taş, her coin, makara tıkı) için en az aralık: üst üste yığılıp gürültüye dönmesin */
+  /* oyun içi sık olaylar boşta önceden yüklenir (ilk çalışta gecikmesin); gerisi ilk çalışta */
+  function loadSfx() {
+    if (loadSfx.done) return; loadSfx.done = true;
+    ['tas_cek', 'tas_otur', 'grup_ac', 'carpan', 'hedef', 'coin', 'dugme', 'skor_tas', 'tetik', 'coin_akis', 'tas_dagit', 'olmaz']
+      .forEach((e) => ['kozmik', 'kumarhane', 'lanetli'].forEach((th) => {
+        const n = `${e}_${th}`; if (sfxBank[n]) return;
+        const a = new Audio(`assets/sfx/${n}.wav`); a.preload = 'auto'; sfxBank[n] = a;
+      }));
+  }
+  const sfxLast = {};
+  function playSfxGap(ev, ms, rate = 1) {
+    const now = performance.now();
+    if (sfxLast[ev] && now - sfxLast[ev] < ms) return true;
+    sfxLast[ev] = now; return playSfx(ev, rate);
+  }
+
+  const SFX = {
+    tick: () => playSfx('dugme'),
+    reel: () => playSfxGap('skor_tas', 45),                  // makara / çark her sembol geçişi
+    ui: () => playSfx('dugme'),
+    click: () => playSfx('dugme'),
+    tap: () => playSfx('tas_otur'),
+    sell: () => playSfx('sat') || (beep(1568, .05, 'square', .07), beep(1175, .07, 'square', .07, .05), beep(880, .1, 'square', .06, .11)),
+    reroll: () => playSfx('yenile'),
+    wand: () => playSfx('degnek'),
+    jokerUse: () => playSfx('joker_kullan'),
+    mapPlay: () => playSfx('dugum'),
+    shoulder: () => playSfx('ac_kapa'),
+    toggle: () => playSfx('ac_kapa'),
+    lock: () => playSfx('kilit'),
+    draw: () => playSfx('tas_cek'),
+    meld: () => playSfx('grup_ac'),
+    carpan: () => playSfx('carpan'),
+    devCarpan: () => playSfx('dev_carpan'),
+    hedef: () => playSfx('hedef'),
+    lanetArt: () => playSfx('lanet_art'),
+    islek: () => playSfx('islek'),
+    win: () => playSfx('raund_kazan'),
+    runWin: () => playSfx('run_kazan'),
+    lose: () => playSfx('kaybet'),
+    boss: () => playSfx('boss'),
+    bossRule: () => playSfx('boss_kural'),
+    coin: () => playSfx('coin'),
+    coinFlow: () => playSfxGap('coin_akis', 60),
+    crack: () => playSfx('kirilma'),
+    nope: () => playSfx('olmaz'),
+    jackpot: () => playSfx('jackpot'),
+    chips: () => playSfx('fis'),
+    dice: () => playSfx('zar'),
+    coinFlip: () => playSfx('yazi_tura') || playSfx('dugme'),
+    card: () => playSfx('kart'),
+    beat: () => playSfx('ritim'),
+    betWin: () => playSfx('bahis_kazan'),
+    betLose: () => playSfx('bahis_kaybet'),
+    slot: () => playSfx('slot'),
+    roulette: () => playSfx('rulet'),
+    wheel: () => playSfx('cark'),
+    deal: () => playSfxGap('tas_dagit', 40),
+    pick: () => playSfx('tas_tut'),
+    discard: () => playSfx('tas_at'),
+    score: (i = 0) => playSfxGap('skor_tas', 50, Math.pow(2, Math.min(i, 12) / 24)),   // taş taş yarım tonla yükselir
+    trigger: () => playSfxGap('tetik', 70),
+    shelf: () => playSfxGap('raf_dol', 60),
+    select: () => playSfx('sec'),
+    slotIn: () => playSfx('slot_in'),
+    glitch: () => playSfx('glitch'),
+    stop: () => playSfx('durak'),
+    tab: () => playSfx('sekme'),
+    open: () => playSfx('pencere_ac'),
+    close: () => playSfx('pencere_kapa'),
+    hint: () => playSfx('ipucu'),
+    page: () => playSfx('sayfa'),
+    indicator: () => playSfx('gosterge'),
+    pack: () => playSfx('paket'),
+    transform: () => playSfx('tas_donus'),
+    zombie: () => playSfx('zombi'),
+    burn: () => playSfx('yanma'),
+    upgrade: () => playSfx('guclendirme'),
+    logo: () => playSfx('acilis'),
+    /* Lanetli oyunları (Lanetli run durakları) */
+    lFlip: () => playSfx('cevir'),
+    lGrab: () => playSfx('kavra'),
+    lSlide: () => playSfx('kay'),
+    lDrop: () => playSfx('birak'),
+    lStep: () => playSfxGap('basamak', 80),
+    lNoMatch: () => playSfx('es_degil'),
+    lHand: () => playSfx('el_gelir'),
+    lRight: () => playSfx('dogru'),
+    lWrong: () => playSfx('yanlis'),
+    lBurn: () => playSfx('yanar'),
+    lReward: () => playSfx('odul_al'),
+    lPair: () => playSfx('es'),
+    lLift: () => playSfx('lanet_dus'),
+    lBargain: () => playSfx('pazarlik'),
+    lAltar: () => playSfx('sunak'),
+  };
+
+  /* lanet +1 sesi: lanet her arttığında (bedel, lanet çifti, yanlış örtü, elit durak…) — motorun tek giriş noktası _curseAdd */
+  {
+    const curseAdd = Game._curseAdd;
+    Game._curseAdd = function (n) {
+      const before = this.curseLevel();
+      const r = curseAdd.call(this, n);
+      if (this.curseLevel() > before) SFX.lanetArt();
+      return r;
+    };
+  }
 
   /* ---------- Müzik (P66) — döngülü fon müziği ----------
      Parça ekrana göre seçilir: menü, harita ve oyun → seçili TEMA (Müzik
@@ -5020,7 +5284,7 @@
       { transform: `translate(${dx * 0.55}px, ${dy * 0.55 - 70}px) scale(.8) rotate(10deg)`, opacity: 1, offset: 0.62 },
       { transform: `translate(${dx}px, ${dy}px) scale(.16) rotate(24deg)`, opacity: 0.2, offset: 1 },
     ], { duration: 1500, easing: 'cubic-bezier(.45,.05,.4,1)', fill: 'forwards' });
-    SFX.tick?.();
+    SFX.discard();
     anim.onfinish = () => {
       fly.remove();
       SFX.crack();
@@ -5062,7 +5326,7 @@
         const o = { duration: 620 * K, delay: 280 * K, fill: 'backwards', easing: 'ease-in-out' };
         ot.animate([{ transform: 'scale(1)' }, { transform: 'scaleX(.04) scaleY(1.08)', offset: .5 }, { transform: 'scale(1.12)', offset: .78 }, { transform: 'none' }], o);
         bk.animate([{ opacity: 1 }, { opacity: 1, offset: .5 }, { opacity: 0, offset: .5 }, { opacity: 0 }], o).onfinish = () => bk.remove();
-        setTimeout(() => { beep(880, .06, 'triangle', .06); beep(1320, .1, 'triangle', .05, .06); }, 590 * K);
+        setTimeout(() => SFX.indicator(), 590 * K);
       }
     }
     updateMascotItems();
@@ -5073,9 +5337,11 @@
       c.classList.add('ep-msc-item');
       inner.appendChild(c);
     });
-    ov.addEventListener('click', () => ov.remove());
-    setTimeout(() => ov.remove(), 2800);
+    const closeOb = () => { if (ov.isConnected) { ov.remove(); MaskotVoice.stop(); } };
+    ov.addEventListener('click', closeOb);
+    setTimeout(closeOb, 2800);
     document.body.appendChild(ov);
+    MaskotVoice.play(t('obSub'));   // maskot okeyi ilan eder
   }
 
   /* ---------- Ritim Jokeri mini oyunu (GDD 10) ---------- */
@@ -5110,8 +5376,8 @@
     });
     return { hits, success: hits.every(h => h.ok) };
   }
-  const ritimDrum = (accent) => { beep(accent ? 150 : 120, .16, 'sine', .3); beep(1900, .025, 'square', .05); };
-  const ritimTap = () => { beep(240, .1, 'triangle', .22); beep(2600, .02, 'square', .04); };
+  const ritimDrum = (accent) => playSfx('ritim', accent ? 0.9 : 1);
+  const ritimTap = () => playSfx('ritim', 1.25);   // oyuncunun vuruşu biraz daha ince: davuldan ayırt edilsin
 
   function showRitim(level, cb, isBoss) {
     level = Math.max(1, Math.min(3, level || 1));
@@ -5283,7 +5549,7 @@
        başlıyordu) — böylece yüz ile yazı aynı anı işaret eder. */
     const tLand = setTimeout(() => {
       ov.classList.add('landed');
-      if (edge) SFX.jackpot(); else SFX.tick();
+      if (edge) SFX.jackpot(); else SFX.coinFlip();
     }, spin);
     let closed = false;
     const close = () => {
@@ -5302,7 +5568,7 @@
   function maybeCoinFlip(after) {
     if (!Game.takeKumarbazFlip) { if (after) after(); return false; }
     const f = Game.takeKumarbazFlip();
-    if (f) { SFX.tick(); showCoinFlip(f.roll, after || null, !!f.edge); return true; }
+    if (f) { SFX.open(); showCoinFlip(f.roll, after || null, !!f.edge); return true; }
     if (after) after();
     return false;
   }
@@ -5330,7 +5596,7 @@
       `<div class="pd-tag">${t('pandoraOpened')}</div>` +
       `</div>`;
     document.body.appendChild(ov);
-    SFX.tick();
+    SFX.pack();
     setTimeout(() => { ov.classList.add('bursting'); SFX.crack(); }, 620);
     setTimeout(() => { ov.classList.add('revealed'); SFX.win(); }, 900);
     const close = () => {
@@ -5485,9 +5751,9 @@
       const isFz = (j.fused || []).length > 0;
       const artK = isFz ? 'fuzyon' : j.key;
       const fzArt = JOKER_ART.has(artK);
-      b.innerHTML = `<div class="fz-card${fzArt ? ' fz-art jk-' + artK : ''}${!isFz && j.key === 'truva' && j.pandora ? ' pd-' + j.pandora : ''}">${fzArt ? '' : jokerIcon(artK)}</div>`
-        + `<b>${isFz ? '' + T.name(JOKER_DEFS.fuzyon) : T.name(j)}</b><span>${Game.isRunLong(j) ? t('tipUsesRun') : t('fzRounds', j.usesLeft)}`
-        + (inBackup ? ` · ${t('fzInBackup')}` : '') + `</span>`;
+      b.innerHTML = `<div class="fz-card${fzArt ? ' fz-art jk-' + artK : ''}${!isFz && j.key === 'truva' && j.pandora ? ' pd-' + j.pandora : ''}">${pickUsesBadge(j, inBackup)}</div>`;
+      b.dataset.name = isFz ? T.name(JOKER_DEFS.fuzyon) : T.name(j);   // ad kartta yazmaz (ipucunda); testler ve erişilebilirlik için
+      b.setAttribute('aria-label', b.dataset.name);
       attachTip(b, isFz ? j : { name: T.name(j), desc: T.desc(j), accent: j.rarity, rarityText: T.rarity(j.rarity), key: j.key }, {});
       b.addEventListener('click', () => {
         if (!keepId) {
@@ -5553,7 +5819,7 @@
     ov.innerHTML =
       `<div class="tp-box"><h3>${t('okeySlotTitle')}</h3>` +
       `<p>${t('okeySlotBody')}</p><div class="tp-row okey-seq"></div>` +
-      `<button class="btn ghost" id="osCancel">${t('fzCancel')}</button></div>`;
+      `<button class="btn ghost" id="osCancel">${t('cancel')}</button></div>`;   // Füzyon'un "slotta beklesin" yazısı buraya uymuyordu
     const row = ov.querySelector('.tp-row');
     if (info && info.fixed && info.color) {
       const lo = Math.min(...choices.map((c) => c.start)), hi = Math.max(...choices.map((c) => c.start + info.len - 1));
@@ -5761,25 +6027,16 @@
     const s = Game.state;
     const all = s.jokers.filter((j) => j.key !== 'kuklaUstasi');
     if (!all.length) { toast(t('consumNoJoker')); return; }
-    const ov = document.createElement('div');
-    ov.id = 'terziPick';
-    ov.innerHTML = `<div class="tp-box"><h3>${T.name({ key: 'kuklaUstasi', name: JOKER_DEFS.kuklaUstasi.name })}</h3>`
-      + `<p>${t('kuklaPickSub')}</p><div class="tp-row" style="flex-wrap:wrap"></div>`
-      + `<div class="tr-row"><button class="btn ghost" id="cjCancel">${t('cancel')}</button></div></div>`;
-    const row = ov.querySelector('.tp-row');
+    const ov = jokerPickShell(T.name({ key: 'kuklaUstasi', name: JOKER_DEFS.kuklaUstasi.name }), t('kuklaPickSub'));
+    const row = ov.querySelector('.fz-row');
     for (const j of all) {
-      const b = document.createElement('button');
-      b.className = 'btn primary';
-      b.textContent = `${T.name(j)} (${Game.isRunLong(j) ? '∞' : j.usesLeft})`;
-      b.addEventListener('click', () => {
+      row.appendChild(jokerPickOpt(j, () => {
         ov.remove();
         const r = Game.kuklaSet(j.id);
         if (!r.ok) { toast(r.error, false); return; }
         render();
-      });
-      row.appendChild(b);
+      }));
     }
-    ov.querySelector('#cjCancel').addEventListener('click', () => ov.remove());
     document.body.appendChild(ov);
   }
   /* Kan Sözleşmesi: iki imza */
@@ -5799,26 +6056,37 @@
     ov.querySelector('.altar-close').addEventListener('click', () => ov.remove());
     document.body.appendChild(ov);
   }
-  /* Nöbetçi (totem): ilk raund nöbetçi taşı seçilir */
-  function showNobetciPick() {
-    if (!Game.nobetciNeeds || !Game.nobetciNeeds() || document.getElementById('nobetciOv') || document.querySelector('.pk-ov')) return;
+  /* 2026-11-28 (kullanıcı: "joker seçen pencerelerde jokerleri çizimleriyle görelim") — joker hedefli seçimler
+     (Zaman Kumu, Klon Şişesi, Ruh Aynası, Kukla Ustası) Füzyon seçicisinin kalıbında: seçenek jokerin KENDİSİ
+     (çizim, köşede kalan süre rozeti; ad ve açıklama üstüne gelince ipucunda — kullanıcı: "altta adının yazmasına gerek yok"). Tek tıkla seçilir. */
+  /* 2026-11-28 (kullanıcı seçimi "A") — joker seçicilerde kalan raund kartın SAĞ ÜST köşesinde rozet: oyundaki
+     joker slotunun sayacıyla (.jt-uses) aynı plaka. Son raundu kalan vurgulu, run boyu yaşayan ∞ (mor),
+     backup'taki (donmuş) joker buz mavisi. Ad ve açıklama üstüne gelince ipucunda. */
+  function pickUsesBadge(j, inBackup) {
+    const runLong = Game.isRunLong(j);
+    const cls = runLong ? ' run-long' : inBackup ? ' frozen' : (j.usesLeft <= 1 ? ' danger' : '');
+    return `<i class="fz-uses${cls}">${runLong ? '∞' : j.usesLeft}</i>`;
+  }
+  function jokerPickShell(title, sub) {
     const ov = document.createElement('div');
-    ov.id = 'nobetciOv';
-    ov.className = 'pk-ov tone-violet altar-ov';
-    ov.innerHTML = `<div class="pk-box"><div class="pk-title">${TOTEM_DEFS.nobetci.name}</div>`
-      + `<div class="pk-sub-title">${t('nobetciSub')}</div><div class="pk-body nobetci-row"></div></div>`;
-    const row = ov.querySelector('.pk-body');
-    for (const tile of Game.state.hand) {
-      if (tile.jokerTile || Game.isOkeyTile(tile)) continue;
-      const el2 = tileEl(tile, false);
-      el2.addEventListener('click', () => {
-        const r = Game.nobetciSet(tile.id);
-        if (!r.ok) { toast(r.error, false); return; }
-        ov.remove(); render();
-      });
-      row.appendChild(el2);
-    }
-    document.body.appendChild(ov);
+    ov.id = 'fuzyonPick';
+    ov.className = 'joker-pick';
+    ov.innerHTML = `<div class="tp-box"><h3>${title}</h3><p>${sub}</p><div class="fz-row"></div>`
+      + `<button class="btn ghost" id="cjCancel">${t('cancel')}</button></div>`;
+    ov.querySelector('#cjCancel').addEventListener('click', () => ov.remove());
+    return ov;
+  }
+  function jokerPickOpt(j, onPick) {
+    const b = document.createElement('button');
+    const inBackup = Game.state.backup.some((x) => x.id === j.id);
+    b.className = `fz-opt r-${j.rarity}` + (inBackup ? ' fz-backup' : '');
+    const art = JOKER_ART.has(j.key);
+    b.innerHTML = `<div class="fz-card${art ? ' fz-art jk-' + j.key : ''}">${pickUsesBadge(j, inBackup)}</div>`;
+    b.dataset.name = T.name(j);   // ad kartta yazmaz (ipucunda); testler ve erişilebilirlik için
+    b.setAttribute('aria-label', b.dataset.name);
+    attachTip(b, { name: T.name(j), desc: T.desc(j), accent: j.rarity, rarityText: T.rarity(j.rarity), key: j.key }, {});
+    b.addEventListener('click', () => { hideTip(); onPick(); });
+    return b;
   }
 
   function pickConsumJoker(index, def) {
@@ -5829,25 +6097,14 @@
       ? [...s.jokers]
       : [...s.jokers, ...s.backup, ...s.deckJokers].filter(j => !Game.isRunLong(j));
     if (!all.length) { toast(t('consumNoJoker')); return; }
-    const ov = document.createElement('div');
-    ov.id = 'terziPick';
-    ov.innerHTML =
-      `<div class="tp-box"><h3>${def.icon} ${T.consumName(def.key, def.name)}</h3>` +
-      `<p>${t('consumPickJoker')}</p>` +
-      `<div class="tp-row" style="flex-wrap:wrap"></div>` +
-      `<div class="tr-row"><button class="btn ghost" id="cjCancel">${t('cancel')}</button></div></div>`;
-    const row = ov.querySelector('.tp-row');
+    const ov = jokerPickShell(T.consumName(def.key, def.name), t('consumPickJoker'));
+    const row = ov.querySelector('.fz-row');
     for (const j of all) {
-      const b = document.createElement('button');
-      b.className = 'btn primary';
-      b.textContent = `${T.name(j)} (${Game.isRunLong(j) ? '∞' : j.usesLeft})`;
-      b.addEventListener('click', () => {
+      row.appendChild(jokerPickOpt(j, () => {
         ov.remove();
         finishConsum(Game.useConsumable(index, { jokerId: j.id }));
-      });
-      row.appendChild(b);
+      }));
     }
-    ov.querySelector('#cjCancel').addEventListener('click', () => ov.remove());
     document.body.appendChild(ov);
   }
 
@@ -5868,7 +6125,7 @@
     ov.id = 'terziPick';
     ov.className = 'store-tile-pick';
     ov.innerHTML =
-      `<div class="tp-box"><h3>${def.icon} ${T.consumName(def.key, def.name)}</h3>` +
+      `<div class="tp-box"><h3>${T.consumName(def.key, def.name)}</h3>` +
       `<p>${t('storePickTile')}</p>` +
       `<div class="tp-tiles"></div>` +
       `<div class="tr-row"><button class="btn ghost" id="stCancel">${t('cancel')}</button></div></div>`;
@@ -5903,10 +6160,7 @@
     if (csNew) consumSeen.add(cid);
     d.className = 'consum-card' + (csNew ? ' cs-enter' : '')
       + (consumPick && consumPick.index === index ? ' picking' : '');
-    /* Değnek görseli (2026-09-09): çizimi hazır olan değnek envanter
-       kartında da Figma varlığıyla görünür (CONSUM_ART → .cs-<key>, yol
-       style.css'te). Çizimi henüz gelmemiş olan emoji ikonuyla kalır. */
-    const art = CONSUM_ART.has(key);
+    /* Değnek görseli: her değneğin Figma çizimi var (.cs-<key>, yol style.css'te). */
     const picking = !!(consumPick && consumPick.index === index);
     /* P38 (kullanıcı kararı 2026-09-14) — ÇİZİMLİ DEĞNEK YALNIZ ÇİZİMİN KENDİSİ.
        Slotta ad, açıklama ve "Kullan" düğmesi YOK; kart kabuğu da yok.
@@ -5914,18 +6168,12 @@
        değnekte seçim sürerken ikinci sağ tık iptal eder. Ad + açıklama +
        "Sağ tık" ipucu tooltip'te. Çizimi olmayan (ileride eklenecek) bir
        değnek eski kart düzeninde, düğmeyle kalır. */
-    if (art) d.classList.add('art-only');
-    /* LANETLİ BOYUT — çizimi gelmemiş lanetli değnek: yazısız, çizimli değnek kalıbında simgeyle (ad/açıklama ipucunda) */
-    const glyph = !art && def.cursed;
-    if (glyph) d.classList.add('art-only', 'cs-glyph');
+    d.classList.add('art-only');
     /* P41 (kullanıcı isteği 2026-09-14) — SOL TIK KULLAN, SAĞ TIK SAT.
        Çizimli değnek kartının içinde yazı/düğme yok; eylemler üstüne gelince
        açılan ortak rozette (#actBadge, bkz. attachActs) yazar. Satış yalnız
        store rafında (opts.sell) — kullanıcı kararı: raund içinde satış yok. */
-    d.innerHTML = glyph ? `<span class="c-icon cs-art cs-emoji">${def.icon}</span>` : art
-      ? `<span class="c-icon cs-art cs-${key}"></span>`
-      : `<span class="c-icon">${def.icon}</span>` +
-        `<div class="c-body"><b>${T.consumName(key, def.name)}</b><span>${T.consumDesc(key, def.desc)}</span></div>`;
+    d.innerHTML = `<span class="c-icon cs-art cs-${key}"></span>`;
     const useIt = () => {
       if (consumPick && consumPick.index === index) { consumPick = null; render(); return; }
       if (def.target === 'joker') { pickConsumJoker(index, def); return; }
@@ -5955,32 +6203,15 @@
     };
     /* P47 (kullanıcı isteği 2026-09-14): değnek de RAUND İÇİNDE sağ tıkla satılır
        (P41'de yalnız store rafındaydı; jokerler P46'da açılmıştı). */
-    if (art || glyph) attachActs(d, () => ({
+    attachActs(d, () => ({
       left: { lbl: t(picking ? 'abCancel' : 'abUse'), fn: useIt },
       right: { lbl: t('abSell', Game.consumSellPrice(key)), fn: sellIt },
     }));
-    const hint = art || glyph
-      ? ` — ${t(picking ? 'consumLeftCancel' : 'consumLeftUse')} · ${t('consumRightSell')}`
-      : '';
+    const hint = ` — ${t(picking ? 'consumLeftCancel' : 'consumLeftUse')} · ${t('consumRightSell')}`;
     attachTip(d, { name: T.consumName(key, def.name),
       rarityText: `${T.rarity(def.rarity || 'common')} · ${t('consumTag')}`,
       accent: def.rarity || 'common',
       desc: T.consumDesc(key, def.desc) + hint }, {});
-    if (!art && !glyph) {
-      // çizimi henüz gelmemiş değnek eski kart düzeninde, düğmelerle kalır
-      const btn = document.createElement('button');
-      btn.className = 'c-use';
-      btn.textContent = picking ? t('cancel') : t('useBtn');
-      btn.addEventListener('click', useIt);
-      d.appendChild(btn);
-      if (opts.sell) {
-        const sb = document.createElement('button');
-        sb.className = 'c-sell';
-        sb.innerHTML = t('sellConsumBtn', Game.consumSellPrice(key), COIN);
-        sb.addEventListener('click', sellIt);
-        d.appendChild(sb);
-      }
-    }
     return d;
   }
 
@@ -6005,6 +6236,18 @@
   /* kullanıcı 2026-10-25 — ÜST SİMGE ROZETLERİ (#kahinChip kabı; kimlik testler için aynı). Her rozet:
      simge + köşede mark + gizli yazı (ipucu). Yazı/mark değişince ya da rozet yeni gelince kısa parıltı. */
   const kbSeen = new Map();
+  /* kullanıcı 2026-12-03 (Figma ROZETLER 648:2) — rozet simgeleri çizim: assets/game/badges/<ad>.svg, rozetin kutusu boyunda
+     (54×54). Çerçeve ve zemin çizimde değil, temadan (boss raundu, run modu her birinde başka renk). Çizimi gelmemiş
+     Bütün rozetlerin çizimi var (2026-12-03: Ahtapot, Sessiz Raund ve Adak Sunağı bedelleri de geldi). */
+  const KB_ART = { kahin: 'kahin', gum: 'gum', side: 'side', zar: 'zar', fatality: 'fatality', kelebek: 'kelebek', ayna: 'ayna',
+    corpBoss: 'corpBoss', freedom: 'freedom', uzayli: 'uzayli', cocukFaz: 'cocukFaz', cocukFog: 'cocukFog', mum: 'mum', doom: 'doom',
+    rehin: 'rehin', kukla: 'kukla', mirror: 'mirror', mezarci: 'mezarci', ahtapot: 'ahtapot', silent: 'silent', pactPerm: 'pactPerm' };
+  /* Figma'daki katman sırası: bu rozetlerde simge kenarın ÜSTÜNDE (ör. Sessiz Raund'da çanın ipi kenardan geçer);
+     ötekilerde (Kelebek, Fatality, Kukla, Kara Mum, Mezarcı, Ahtapot) kenar simgenin üstünde */
+  const KB_ICO_TOP = new Set(['corpKurogane', 'corpAbyssal', 'corpHeliox', 'corpVerdatek', 'corpBoss', 'ayna', 'gum', 'ruletRed', 'ruletBlack',
+    'doom', 'kahin', 'rehin', 'uzayli', 'side', 'freedom', 'cocukFaz', 'cocukFog', 'mirror', 'zar', 'pactEl', 'pactTur', 'pactPerm', 'silent']);
+  /* The Corporates jokerinin görevi: şirketin simgesi */
+  const CORP_ART = { kizil: 'corpKurogane', derin: 'corpAbyssal', altin: 'corpHeliox', yesil: 'corpVerdatek' };
   function renderInfoBadges(items) {
     const box = el.kahinChip;
     box.classList.toggle('hidden', !items.length);
@@ -6012,14 +6255,15 @@
     box.innerHTML = '';
     const keep = new Set();
     for (const it of items) {
-      const k = it.k || it.ico;
+      const k = it.k;
       keep.add(k);
-      const sig = `${it.ico}|${it.mark ?? ''}|${it.txt}`;
+      const art = it.art || KB_ART[k];
+      const sig = `${art}|${it.mark ?? ''}|${it.txt}`;
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = `kb kb-${k}` + (it.mark === '✓' ? ' ok' : it.mark === '✗' ? ' fail' : '') + (it.cheat ? ' kb-act' : '');
+      b.className = `kb kb-${k}` + (it.mark === '✓' ? ' ok' : it.mark === '✗' ? ' fail' : '') + (it.cheat ? ' kb-act' : '') + (KB_ICO_TOP.has(art) ? ' kb-icotop' : '');
       b.dataset.k = k;
-      b.innerHTML = `<span class="kb-ico">${it.ico}</span>`
+      b.innerHTML = `<span class="kb-frame"></span><span class="kb-ico kb-art" style="--kb-art:url('assets/game/badges/${art}.svg')"></span><span class="kb-ring"></span>`
         + (it.mark !== undefined && it.mark !== '' ? `<span class="kb-mark">${it.mark}</span>` : '')
         + `<span class="kb-txt">${it.txt}</span>`;
       if (kbSeen.get(k) !== sig) { b.classList.add('kb-pulse'); kbSeen.set(k, sig); }
@@ -6043,26 +6287,26 @@
     if (!s || !s.boss || s.bossVoided || !(Game.bossOn && Game.bossOn())) return [];
     const n = [];
     const k = s.boss.key;
-    if (k === 'kelebek' && s.bossBan) n.push({ k: 'kelebek', ico: '🦋', txt: t('bossBanExtra', T.typeName(s.bossBan)) });
-    if (k === 'aynaKral' && (s.bossMirrorDebt || 0) > 0) n.push({ k: 'ayna', ico: '🪞', txt: t('bossMirrorExtra', s.bossMirrorDebt), mark: s.bossMirrorDebt });
+    if (k === 'kelebek' && s.bossBan) n.push({ k: 'kelebek', txt: t('bossBanExtra', T.typeName(s.bossBan)) });
+    if (k === 'aynaKral' && (s.bossMirrorDebt || 0) > 0) n.push({ k: 'ayna', txt: t('bossMirrorExtra', s.bossMirrorDebt), mark: s.bossMirrorDebt });
     if (k === 'corporates' && s.corpTask)
       /* P81 — canlı ilerleme: "en iyi tur 1/3 · toplam 2/6" */
-      n.push({ k: 'corpBoss', ico: '🏢', mark: s.corpTask.failed ? '✗' : (s.corpTask.done ? '✓' : ''),
+      n.push({ k: 'corpBoss', mark: s.corpTask.failed ? '✗' : (s.corpTask.done ? '✓' : ''),
         txt: `${T.ev(s.corpTask.name)}: ${T.ev(s.corpTask.text)}${s.corpTask.failed ? ' — ' + t('bossTaskFailed')
           : (s.corpTask.boss && Game.corpProgress ? ' · ' + T.ev(Game.corpProgress()) : '')}` });
     if (k === 'freedom' && (s.bossFreedomMarks || []).length) {
       const owed = [...s.hand, ...s.discardPile].filter(x => x.ffMarkedTile && !x.ffUsedInMeld).length;
-      n.push({ k: 'freedom', ico: '🗽', mark: owed, txt: t('bossFreedomExtra', s.bossFreedomMarks.map(m => `${T.color(m.color)} ${m.number}`).join(', '), owed) });
+      n.push({ k: 'freedom', mark: owed, txt: t('bossFreedomExtra', s.bossFreedomMarks.map(m => `${T.color(m.color)} ${m.number}`).join(', '), owed) });
     }
     /* Grup H — Sinsi Bulaşma: hangi taşların uzaylı olduğu GİZLİ, kaç tane olduğu canlı görünür */
-    if (k === 'uzayli') { const c = s.hand.filter(x => x.hiddenAlien).length; n.push({ k: 'uzayli', ico: '👽', mark: c, txt: t('bossAlienExtra', c) }); }
+    if (k === 'uzayli') { const c = s.hand.filter(x => x.hiddenAlien).length; n.push({ k: 'uzayli', mark: c, txt: t('bossAlienExtra', c) }); }
     /* P134 — Ahtapot: bu raund emilen puan (raund boyu görünür; öğreticinin boss raundu da rozetleri bununla tanıtır) */
-    if (k === 'ahtapot') n.push({ k: 'ahtapot', ico: '🐙', mark: s.bossAbsorbed || '', txt: t('bossAhtapotChip', s.bossAbsorbed || 0) });
+    if (k === 'ahtapot') n.push({ k: 'ahtapot', mark: s.bossAbsorbed || '', txt: t('bossAhtapotChip', s.bossAbsorbed || 0) });
     if (k === 'lanetliCocuk' && Game.cocukState) {
       const c = Game.cocukState();
       if (c) {
-        n.push({ k: 'cocukFaz', ico: '🧸', mark: c.phase, title: t('cocukPhaseTitle', c.phase), txt: t('cocukPhase' + c.phase, c.lockAt) });
-        if (c.fog) n.push({ k: 'cocukFog', ico: '👓', mark: c.triesLeft, title: t('cocukFogTitle'), txt: t('cocukFogTxt', c.triesLeft) });
+        n.push({ k: 'cocukFaz', mark: c.phase, title: t('cocukPhaseTitle', c.phase), txt: t('cocukPhase' + c.phase, c.lockAt) });
+        if (c.fog) n.push({ k: 'cocukFog', mark: c.triesLeft, title: t('cocukFogTitle'), txt: t('cocukFogTxt', c.triesLeft) });
       }
     }
     return n;
@@ -6096,45 +6340,19 @@
       if (!col) continue;
       let m = col.querySelector('.curse-meter');
       if (!on) { m?.remove(); continue; }
-      if (!m) { m = document.createElement('div'); m.className = 'curse-meter'; col.appendChild(m); }
+      if (!m) { m = document.createElement('div'); m.className = 'curse-meter'; col.insertBefore(m, col.querySelector(':scope > #storeLeftInv')); }   // çantanın üstünde
       const s = Game.state, lv = Game.curseLevel(), carried = Game.curseCarried(), stored = s.curseStored || 0;
-      const sig = `${lv}|${s.stagePath}`;
+      const sig = `${lv}|${Game.curseRules().join()}|${s.status}`;
       if (m.dataset.sig === sig) continue;
       m.dataset.sig = sig;
       let pips = '';
-      for (let i = 0; i < CURSE.max; i++) pips += `<i class="${i < lv ? 'on' : ''}"></i>`;
+      for (let i = 0; i < CURSE.max; i++) pips += `<i class="${i < lv ? 'on' : ''}${[CURSE.th1, CURSE.th2, CURSE.th3].includes(i + 1) ? ' th' : ''}"></i>`;
+      const rules = Game.curseRules();
       m.innerHTML = `<div class="cm-head"><span>${t('curseLbl')}</span><b>${lv}/${CURSE.max}</b></div><div class="cm-pips">${pips}</div>`
-        + (s.stagePath === 'cursed' ? `<div class="cm-path">${t('cursePathOn')}</div>` : '');
-      attachTip(m, { name: t('curseLbl') + ' ' + lv, desc: t('curseTip', Math.round(lv * CURSE.targetPer * 100), stored, carried) }, {});
+        + (rules.length ? `<div class="cm-rules">${rules.map((k) => `<span class="ps-rule r-${CURSE_RULE_KIND[k]}">${t('rule_' + k)}</span>`).join('')}</div>` : '');
+      attachTip(m, { name: t('curseLbl') + ' ' + lv, desc: curseTipHtml() }, {});
     }
   }
-  /* LANETLİ BOYUT — stage başında Güvenli / Lanetli yol (S2'den itibaren) */
-  function showPathPick() {
-    if (!Game.needsPath || !Game.needsPath() || document.getElementById('pathOv')) return;
-    const s = Game.state, lv = Game.curseLevel();
-    const raw = RUN_MODES.lanetli.targets[s.stage - 1][0];   // lanet ve yol etkisi olmadan R1 hedefi
-    const tSafe = Game.pathPreview('safe'), tCursed = Game.pathPreview('cursed');
-    const pct = (v) => Math.round((v / raw - 1) * 100);
-    const ov = document.createElement('div');
-    ov.id = 'pathOv';
-    ov.className = 'pk-ov tone-violet path-ov';
-    ov.innerHTML = `<div class="pk-box"><div class="pk-title">${t('pathTitle', s.stage)}</div>`
-      + `<div class="pk-sub-title">${t('pathSub', lv)}</div><div class="pk-body pk-choice">`
-      + `<button class="pk-card path-card path-safe" data-p="safe"><div class="pk-name">${t('pathSafe')}</div>`
-      + `<div class="pk-desc">${t('pathSafeDesc', CURSE.safeCoin)}</div><div class="path-t">${t('pathTarget', tSafe, pct(tSafe))}</div></button>`
-      + `<button class="pk-card path-card path-cursed" data-p="cursed"><div class="pk-name">${t('pathCursed')}</div>`
-      + `<div class="pk-desc">${t('pathCursedDesc')}</div><div class="path-t">${t('pathTarget', tCursed, pct(tCursed))}</div></button>`
-      + `</div></div>`;
-    ov.querySelectorAll('.path-card').forEach((c) => c.addEventListener('click', () => {
-      const r = Game.choosePath(c.dataset.p);
-      if (!r.ok) return;
-      (c.dataset.p === 'cursed' ? SFX.crack : SFX.chips)();
-      ov.remove();
-      render();
-    }));
-    document.body.appendChild(ov);
-  }
-
   /* LANETLİ BOYUT — ÇÜRÜYEN ÇERÇEVELER (taslak; kullanıcı 2026-10-28: "kenarlar, çerçeveler de bozulsa").
      Yalnız KENARLAR bozulur, içerik (yazı, taş, kart, sayı) hiç örtülmez. S1-2 temiz; S3-4 her panelde bir kopmuş
      köşe; S5-6 iki köşe + kenar yırtığı ve sızıntı. Önceden çizilmiş piksel sprite'lar (build_lanetli_rot.py),
@@ -6202,11 +6420,8 @@
 
   function render() {
     setTimeout(lbRot, 30);
-    renderTotems();
-    if (curScreen() === 'game' && Game.nobetciNeeds && Game.nobetciNeeds()) setTimeout(showNobetciPick, 300);
+    renderBags();
     renderCurse();
-    /* Yol seçimi artık harita şeridinde (renderPathMap); bekleyen seçim varken oyun ekranı haritaya döner */
-    if (Game.needsPath && Game.needsPath() && curScreen() === 'game' && !document.querySelector('.pk-ov')) setTimeout(() => showScreen('map'), 0);
     applyRunTheme();   // P78 — boss raundu arayüzü (raund ekran değişmeden başlayıp bitebilir)
     corpScreen();   // P130
     renderChessClock();   // P110
@@ -6303,7 +6518,7 @@
     }
     /* Figma: tur sayacı yazı değil NOKTA dizisi (dolu = geçilen turlar).
        Tur sayısı Nefes İksiri ile artabildiği için nokta sayısı dinamik. */
-    /* P54 · Bölüm 1 · Madde 3 (bug) — Uzun Soluk + İpotek ile tur sayısı
+    /* P54 · Bölüm 1 · Madde 3 (bug) — Cep Saati + İpotek ile tur sayısı
        6-7'ye çıkınca 40px'lik kutular coin paneline (x 1709) taşıyordu.
        Nokta dizisinin genişliği artık 5 kutuluk Figma genişliğiyle (240px)
        SINIRLI: 5'e kadar Figma ölçüsü (40px · 10px ara) aynen durur, fazlası
@@ -6442,6 +6657,7 @@
         }
       }
     }
+    gumBridges(el.rackRow1); gumBridges(el.rackRow2);   // Bungie Gum: yan yana sakızlı taşlar birleşir
     runTileFx(prevTiles);   // P118 — dağıtma / çekiş / seçme · P120 — dönüşüm
 
     /* Figma 210:3627 - sayaç "87/108" biçiminde: KALAN / TOPLAM. Toplam,
@@ -6533,11 +6749,16 @@
       tilesDiv.className = 'combo-tiles';
       /* P103 — işlenen taş grubun SONUNA değil dizideki yerine girer (8 9 10 + 7 → 7 8 9 10);
          okeyin yerini çözmek için BİRLEŞİK kombinasyon (değerleriyle) gerekir */
-      const lay = Game.islemeLayout(i);
+      /* kullanıcı 2026-12-03 — seçili taşlar bu gruba eklenebiliyorsa nereye gireceği tepside önizlenir
+         (yarı saydam, kesikli altın çerçeve); "+ İşle" kazancı söyler */
+      const canAdd = meldPhase && c.type !== 'cift' && Game.canIsleme(i) && Game.canIslemeWith(i, [...selection]);
+      const pv = canAdd ? Game.islemePreview(i, [...selection]) : null;
+      const lay = pv || Game.islemeLayout(i);
       const mergedC = { type: c.type, values: lay.values, tiles: lay.tiles };
       lay.tiles.forEach(t2 => {
-        const td = comboTileEl(t2, lay.added.size ? mergedC : c);
+        const td = comboTileEl(t2, lay.added.size || pv ? mergedC : c);
         if (lay.added.has(t2.id)) td.classList.add('isleme-tile');
+        if (pv && pv.ghost.has(t2.id)) td.classList.add('isleme-ghost');
         tilesDiv.appendChild(td);
       });
       const tag = document.createElement('div');
@@ -6555,11 +6776,10 @@
          yani seçili taşlar bu kombinasyona şu anda eklenebiliyorken.
          Fırsatın kendisi zaten kesikli çerçeveli `.isleme-target` kutusuyla
          belli oluyor, bu yüzden keşfedilebilirlik kaybı yok. */
-      if (meldPhase && c.type !== 'cift' && Game.canIsleme(i)
-          && Game.canIslemeWith(i, [...selection])) {
+      if (canAdd) {
         const btn = document.createElement('button');
         btn.className = 'isleme-btn';
-        btn.textContent = t('isleBtn');
+        btn.textContent = t('isleBtn', selection.size);
         btn.title = t('isleTitle');
         btn.addEventListener('click', () => {
           const doAdd = (forceStart) => {
@@ -6575,19 +6795,22 @@
         });
         box.appendChild(btn);
       }
+      /* kullanıcı 2026-12-03 — geri alma, eklendiği tepsinin içinde ("işleme N" grupların sonunda ayrı duruyor,
+         hangi gruba ait olduğu anlaşılmıyordu): bu gruba yapılan son işlemeyi ele geri alır */
+      const lastEi = s.islemeler.map((e2, ei) => (e2.comboIndex === i ? ei : -1)).reduce((a, x) => Math.max(a, x), -1);
+      if (lastEi >= 0) {
+        const undo = document.createElement('button');
+        undo.className = 'isleme-undo';
+        undo.textContent = t('isleUndo');
+        undo.title = t('isleUndoTitle');
+        undo.addEventListener('click', () => { Game.undoIsleme(lastEi); render(); });
+        box.appendChild(undo);
+      }
       el.meldRow.appendChild(box);
     });
     /* Figma: "İşleme" başlığı yalnız alanda açılım varken görünür
        (Varyasyon 1 = boş alan, başlık yok). */
     el.meldArea.classList.toggle('empty', !s.prevOpen.length);
-    // işleme geri alma düğmeleri
-    s.islemeler.forEach((e2, ei) => {
-      const undo = document.createElement('button');
-      undo.className = 'isleme-undo';
-      undo.textContent = t('isleUndo', ei + 1);
-      undo.addEventListener('click', () => { Game.undoIsleme(ei); render(); });
-      el.meldRow.appendChild(undo);
-    });
 
     const combos = [
       ...s.opened.map((c, i) => ({ ...c, locked: true, openedIndex: i })),
@@ -6612,7 +6835,7 @@
       if (!c.locked) {
         const x = document.createElement('button');
         x.className = 'combo-x';
-        x.textContent = '✕';
+        x.textContent = 'x';   // Okey Pixel'de ✕ yok (sistem fontuna düşüyordu)
         x.title = t('comboUndo');
         x.addEventListener('click', () => { Game.unstage(c.index); render(); });
         box.appendChild(x);
@@ -6689,45 +6912,42 @@
       if (g || bo) {
         const done = g ? !!g.done : !!bo.met;
         const reward = g ? ` → +${g.amount} ${g.reward === 'coin' ? t('kahinCoin') : t('kahinPts')}` : '';
-        items.push({ k: 'kahin', ico: '🔮', title: t('kbKahin'), mark: done ? '✓' : '',
+        items.push({ k: 'kahin', title: t('kbKahin'), mark: done ? '✓' : '',
           txt: t('kahinChip', T.goal(g ? g.text : bo.text) + reward) });   // denetim UI-07 — EN çevirisi
       }
       /* Bungie Gum: sakızda bekleyen taş sayısı / bu tur koptu (kart temiz kalsın diye üst rozet — kullanıcı 2026-10-25) */
       if (s.status === 'playing' && Game.slotRecs().some(r => r.key === 'bungieGum')) {
         const n = (s.bungiePending || []).length;
         const snap = !n && s.bungieSnap && s.bungieSnap.turn === s.turn;
-        if (n || snap) items.push({ k: 'gum', ico: '🍬', title: T.name({ key: 'bungieGum', name: JOKER_DEFS.bungieGum.name }),
+        if (n || snap) items.push({ k: 'gum', title: T.name({ key: 'bungieGum', name: JOKER_DEFS.bungieGum.name }),
           mark: n || '✗', txt: n ? t('bungieChipPending', n) : t('bungieChipSnap', s.bungieSnap.n) });
       }
-      if (sideLine) items.push({ k: 'side', ico: '🎟', title: t('kbSide'), txt: t('sideChip', T.ev(SIDE_NAME(sideLine.key)), sideLine.odds) });
-      if (ruletLine) items.push({ k: 'rulet', ico: ruletLine === 'red' ? '🔴' : '⚫', title: T.name({ key: 'rulet', name: JOKER_DEFS.rulet.name }),
+      if (sideLine) items.push({ k: 'side', title: t('kbSide'), txt: t('sideChip', T.ev(SIDE_NAME(sideLine.key)), sideLine.odds) });
+      if (ruletLine) items.push({ k: 'rulet', art: ruletLine === 'red' ? 'ruletRed' : 'ruletBlack', title: T.name({ key: 'rulet', name: JOKER_DEFS.rulet.name }),
         txt: t('ruletChip', ruletLine === 'red' ? t('cRed') : t('cBlack')) });
       /* Hileli Zar: köşede bu turun zarı; hile hakkı varken rozet parlar, tıklayınca seçici (karta sol tık da olur) */
       if (s.status === 'playing' && s.zarFace && Game.hasActive('hileliZar'))
-        items.push({ k: 'zar', ico: '🎲', title: T.name({ key: 'hileliZar', name: JOKER_DEFS.hileliZar.name }), mark: s.zarFace,
+        items.push({ k: 'zar', title: T.name({ key: 'hileliZar', name: JOKER_DEFS.hileliZar.name }), mark: s.zarFace,
           cheat: Game.canZarCheat(), txt: t('zarChip', s.zarFace, Game.hileliZarBonus().toFixed(2)) + (Game.canZarCheat() ? '<br>' + t('kbZarCheat') : '') });
-      if (corpLine) items.push({ k: 'corp', ico: '🏢', title: T.name({ key: 'corporates', name: JOKER_DEFS.corporates.name }),
+      if (corpLine) items.push({ k: 'corp', art: CORP_ART[corpLine.key], title: T.name({ key: 'corporates', name: JOKER_DEFS.corporates.name }),
         mark: corpLine.done ? '✓' : corpLine.failed ? '✗' : '', txt: t('corpChip', T.ev(corpLine.name), T.ev(corpLine.text), T.ev(corpLine.rewardText)) });
       if (s.fatalityLimit && meldPhase && s.status === 'playing')
-        items.push({ k: 'fatality', ico: '☠', title: T.bossName('fatality', 'Fatality'), mark: s.fatalityHit ? '✓' : '',
+        items.push({ k: 'fatality', title: T.bossName('fatality', 'Fatality'), mark: s.fatalityHit ? '✓' : '',
           txt: t('fatalityTip', s.fatalityLimit) + '<br>' + t('fatalityChip', s.fatalityLimit) });
       for (const x of notes) items.push({ title: s.boss ? T.bossName(s.boss.key, s.boss.name) : '', ...x });
-      if (s.mumArmed) items.push({ k: 'mum', ico: '🕯', title: JOKER_DEFS.karaMum.name, txt: t('mumChip') });
-      if (s.doom === s.roundSerial) items.push({ k: 'doom', ico: '⏳', title: CONSUMABLES.kiyametSaati.name, mark: s.turn <= 2 ? '✗' : s.turn >= s.maxTurns ? '×3' : '', txt: t('doomChip') });
-      if (s.rehinRound === s.roundSerial) items.push({ k: 'rehin', ico: '💰', title: JOKER_DEFS.rehinci.name, txt: t('rehinChip') });
-      if (s.puppet && s.puppet.round === s.roundSerial) { const pj = s.jokers.find((x) => x.id === s.puppet.id); if (pj) items.push({ k: 'kukla', ico: '🎭', title: JOKER_DEFS.kuklaUstasi.name, txt: t('kuklaChip', T.name(pj)) }); }
-      if (s.mirror && s.mirror.round === s.roundSerial) { const mj = s.jokers.find((x) => x.id === s.mirror.id); if (mj) items.push({ k: 'mirror', ico: '🪞', title: CONSUMABLES.ruhAynasi.name, txt: t('mirrorChip', T.name(mj)) }); }
+      if (s.mumArmed) items.push({ k: 'mum', title: JOKER_DEFS.karaMum.name, txt: t('mumChip') });
+      if (s.doom === s.roundSerial) items.push({ k: 'doom', title: CONSUMABLES.kiyametSaati.name, mark: s.turn <= 2 ? '✗' : s.turn >= s.maxTurns ? '×3' : '', txt: t('doomChip') });
+      if (s.rehinRound === s.roundSerial) items.push({ k: 'rehin', title: JOKER_DEFS.rehinci.name, txt: t('rehinChip') });
+      if (s.puppet && s.puppet.round === s.roundSerial) { const pj = s.jokers.find((x) => x.id === s.puppet.id); if (pj) items.push({ k: 'kukla', title: JOKER_DEFS.kuklaUstasi.name, txt: t('kuklaChip', T.name(pj)) }); }
+      if (s.mirror && s.mirror.round === s.roundSerial) { const mj = s.jokers.find((x) => x.id === s.mirror.id); if (mj) items.push({ k: 'mirror', title: CONSUMABLES.ruhAynasi.name, txt: t('mirrorChip', T.name(mj)) }); }
       /* P136 (rapor §Arayüz: "etkin bedeller — üst simge rozetleri, kalan raund sayısıyla") — Adak Sunağı bedelleri:
          bu raund etkin kısa bedeller (köşede bu raund dahil kalan raund) + run boyu süren kalıcılar tek rozette */
       for (const [i, pc] of (s.status === 'playing' ? (s.pactsNow || []) : []).entries())
-        items.push({ k: 'pact' + i, ico: pc.type === 'tur' ? '⌛' : '✋', title: t('kbPact'), mark: pc.after + 1,
+        items.push({ k: 'pact' + i, art: pc.type === 'tur' ? 'pactTur' : 'pactEl', title: t('kbPact'), mark: pc.after + 1,
           txt: t('pact_' + pc.type + '_short') + '<br>' + (pc.after > 0 ? t('pactChipLeft', pc.after) : t('pactChipLast')) });
-      const permP = s.status === 'playing' ? (s.pacts || []).filter((pc) => pc.kind === 'perm' && (pc.type === 'el' || pc.type === 'coin')) : [];
-      if (permP.length) items.push({ k: 'pactPerm', ico: '⛓', title: t('kbPactPerm'), mark: permP.length > 1 ? permP.length : '',
-        txt: permP.map((pc) => t('pact_' + pc.type + '_perm')).join('<br>') });
-      if (s.mezarciMult) items.push({ k: 'mezarci', ico: '⚰', title: JOKER_DEFS.mezarci.name, txt: t('mezarciChip', s.mezarciMult.toFixed(1)) });
-      if (Game.isSilent && Game.isSilent(s.stage, s.roundInStage))
-        items.push({ k: 'silent', ico: '🔕', title: t('silentName'), mark: s.turn === 1 ? '' : '✗', txt: t('silentDesc') });
+      if (s.mezarciMult) items.push({ k: 'mezarci', title: JOKER_DEFS.mezarci.name, txt: t('mezarciChip', s.mezarciMult.toFixed(1)) });
+      if (s.canRound != null && s.canRound === s.roundSerial) items.push({ k: 'sessizCan', title: t('canChipT'), txt: t('canChip') });
+      if (s.kalpRound != null && s.kalpRound === s.roundSerial) items.push({ k: 'lanetKalbi', title: t('kalpChipT'), txt: t('kalpChip') });
       renderInfoBadges(s.status === 'playing' ? items : []);
       renderChessClock();
     }
@@ -6965,7 +7185,7 @@
       else selection.add(id);
     }
     selFx = { id, on: selection.has(id), at: performance.now() };   // P118
-    SFX.tick();
+    SFX.pick();
     render();
   }
 
@@ -7270,7 +7490,7 @@
         const num = (te.querySelector('.num') || {}).textContent;
         if (num && /^\d+$/.test(num.trim())) popText(te, '+' + num.trim(), 'pt-chip', SEQ_TILE_STEP * .95);
         PFX.play('hitSpark', te, { aim: -Math.PI / 2 + (i % 2 ? .5 : -.5), height: 0, dy: -72 });   // P126 · A — taşın üstünde (krem taş üstünde beyaz kıvılcım görünmüyordu)
-        beep(392 * Math.pow(2, Math.min(i, 18) / 12), .05, 'square', .05);
+        SFX.score(i);
       }, at));
       at += SEQ_TILE_STEP * k;
     });
@@ -7290,9 +7510,10 @@
         b.style.left = `${p.x}px`; b.style.top = `${p.y}px`;
         stage.appendChild(b);
         timers.push(setTimeout(() => { b.remove(); card && card.classList.remove('jk-seq-pop'); }, (st.big ? SEQ_STEP_BIG : SEQ_STEP) * .92 * k));
-        if (st.kind === 'boss') beep(220, .16, 'sawtooth', .07);
-        else beep(560 + Math.min(i, 10) * 70, .09, 'square', .08);
-        if (st.big) { stageFlash(.42, stage); screenShake(.55, stage); beep(98, .22, 'triangle', .1); PFX.play('zapHit', card || box); }   // P122 — dev çarpan · P126 · A yıldırım
+        if (st.kind === 'boss') SFX.bossRule();
+        else if (st.kind === 'mul' && !st.big) SFX.carpan();
+        else if (!st.big) SFX.trigger();
+        if (st.big) { stageFlash(.42, stage); screenShake(.55, stage); SFX.devCarpan(); PFX.play('zapHit', card || box); }   // P122 — dev çarpan · P126 · A yıldırım
       }, at));
       /* P122 — ×3 ve üstü bir kat: an bir nefes uzar ("donma"), ardından sahne devam eder */
       const xm = /×\s*(\d+(?:[.,]\d+)?)/.exec(`${(st.tr && st.tr.text) || ''} ${st.label || ''}`);   // balon farkı yazar (+360), kat jokerin metninde
@@ -7318,7 +7539,7 @@
             PFX.play('confetti', sp);   // P126 · A — hedef geçildi
           }
           stageFlash(.3, stage);
-          [523, 659, 784, 1047].forEach((f, i) => beep(f, .12, 'triangle', .07, i * .07));
+          SFX.hedef();
         }, 700 * k));
       }
       const from = oldScore, to = Game.state.score, t0 = performance.now(), dur = 1100 * k;
@@ -7475,7 +7696,7 @@
     const rows = [t('jpCoin', b.coinMult)];
     if (b.perm) rows.push(t('jpPerm', b.perm.toFixed(1)));
     if (b.picks) rows.push(t('jpPicks', b.picks));
-    if (sb) rows.push(sb.hit ? t('jpSideHit', T.ev(SIDE_NAME(sb.key)), sb.paid) : t('jpSideMiss', T.ev(SIDE_NAME(sb.key))));
+    if (sb) rows.push(emphEv(sb.hit ? t('jpSideHit', T.ev(SIDE_NAME(sb.key)), sb.paid) : t('jpSideMiss', T.ev(SIDE_NAME(sb.key)))));
     let rain = '';
     for (let i = 0; i < 26; i++)
       rain += `<i class="jp-coin" style="left:${Math.round(Math.random() * 100)}%;animation-delay:${(Math.random() * 1.2).toFixed(2)}s;animation-duration:${(1.4 + Math.random()).toFixed(2)}s"></i>`;
@@ -7534,7 +7755,7 @@
     ov.querySelectorAll('.rl-card').forEach(b => b.addEventListener('click', () => {
       const r = Game.ruletPick(b.dataset.c);
       if (!r.ok) { toast(T.ev(r.error)); return; }
-      SFX.chips();
+      SFX.roulette();
       ov.remove();
       render();
       setTimeout(kumarStartPanels, 150);
@@ -7647,13 +7868,13 @@
     };
     const after = () => {
       const h = Game.bjState();
-      if (h && h.phase === 'done') { if (h.net > 0) { SFX.coin(); if (h.result === 'bj') SFX.jackpot(); } else if (h.net < 0) SFX.lose(); }
+      if (h && h.phase === 'done') { if (h.net > 0) { SFX.betWin(); if (h.result === 'bj') SFX.jackpot(); } else if (h.net < 0) SFX.betLose(); }
       draw();
     };
     const act = (a) => {
-      if (a === 'accept') { Game.bjAccept(); SFX.chips(); after(); return; }
+      if (a === 'accept') { Game.bjAccept(); SFX.card(); after(); return; }
       if (a === 'skip') { Game.bjSkip(); finish(); return; }
-      if (a === 'hit') { Game.bjHit(); SFX.tick?.(); after(); return; }
+      if (a === 'hit') { Game.bjHit(); SFX.card(); after(); return; }
       if (a === 'stand') { Game.bjStand(); after(); return; }
       if (a === 'double') { Game.bjDouble(); SFX.chips(); after(); return; }
       if (a === 'close') { finish(); return; }
@@ -7662,14 +7883,18 @@
     Hints.show('bj');
   }
 
+  /* host verilirse ödül kartları o kutunun içine çizilir (Lanetli stage sonu olayı: tek pencere) */
   function showBetPicks(done) {
     const s = Game.state;
     const p = (s.betPicks || [])[0];
     if (!p) { if (done) done(); return; }
-    /* Lanetli Boyut — Adak Sunağı ödülü (tek kart) ve Lanetli yol ödülü kendi başlığıyla (Kumarhane'nin "Bahis Ödülü" değil) */
-    const src = p.source === 'altar' ? 'altar' : p.source === 'cursedPath' ? 'path' : p.source === 'takas' ? 'takas' : null;
+    /* Lanetli Run'ın ödülleri (Lanetli Raund, olaylar, Adak Sunağı) kendi başlığıyla — "Bahis Ödülü" yalnız Kumarhane'nin
+       (kullanıcı 2026-12-13: "lanetli run'da neden bahis ödülü çıkıyor?") */
+    const lanetli = !!(Game.lanetliOn && Game.lanetliOn());
+    const src = p.source === 'altar' ? 'altar' : lanetli || p.source === 'cursedPath' ? 'path' : null;
     const ov = packOverlay('joker', src ? src + 'PickTitle' : 'betPickTitle');
     ov.querySelector('.pk-sub-title').textContent = src === 'altar' ? t('altarPickSub')
+      : src === 'path' ? t('pathPickSub', p.options.length)
       : t(p.kind === 'legendary' ? 'betPickSubLeg' : 'betPickSub');
     const body = ov.querySelector('.pk-body');
     body.className = 'pk-body pk-choice';
@@ -7678,10 +7903,9 @@
       const c = document.createElement('button');
       c.className = `pk-card r-${opt.rarity || 'special'}`;
       c.style.animationDelay = `${oi * 0.11}s`;
-      /* denetim3 #46 — ödül jokeri çizimiyle (çizimi olmayan kart adıyla), takas kartlarıyla aynı kalıp */
-      c.innerHTML = (opt.type === 'joker' && JOKER_ART.has(opt.key)
-        ? `<div class="col-jk-art jk-${opt.key} bp-art"></div><div class="pk-name">${T.name(opt)}</div><div class="pk-sub">${T.rarity(opt.rarity)}</div>`
-        : packFaceHtml(opt)) + `<div class="pk-desc">${packFaceDesc(opt)}</div>`;
+      /* kart yalnız çizimiyle — ad, nadirlik ve açıklama üstüne gelince ipucunda (kullanıcı 2026-12-13: "destan gibi yazıyorsun") */
+      c.classList.add('pk-artonly');
+      c.innerHTML = opt.type === 'consum' ? `<div class="col-cs-art cs-${opt.key} bp-art"></div>` : `<div class="col-jk-art jk-${opt.key} bp-art"></div>`;
       packTip(c, opt);
       c.addEventListener('click', () => {
         if (ov.dataset.done) return;
@@ -7716,6 +7940,8 @@
       body.appendChild(c);
     });
   }
+
+
 
   /* denetim3 #41 — bahis ödülünde raflar doluysa: verilecek jokeri seç (satış değeri cüzdana) ya da
      ödülü coin'e çevir. Store takas penceresiyle (#buySwap) aynı kalıp: çizimli kartlar + iki düğme. */
@@ -7759,7 +7985,8 @@
     newTileIds.clear();
     if (Game.state.status === 'runComplete' || Game.state.runFinished) { showRunComplete(); return; }
     showScreen('map');
-    if (Game.state.roundInStage === 1 || Game.isFinalStage()) showOkeyBanner();   // P71 — final 3. raundda başlar
+    const lm = Game.lmapState && Game.lmapState();
+    if (lm ? lm.row < 0 : (Game.state.roundInStage === 1 || Game.isFinalStage())) showOkeyBanner();   // P71 — final 3. raundda başlar; Lanetli Run: stage başında
   }
 
   /* TANRININ ELİ (P31 · Grup E) — desteden seçimli çekiş penceresi.
@@ -7947,7 +8174,7 @@
            açılım OTOMATİK onaylanır. */
         try {
           const rr = Game.setRitimResult(success);
-          if (!success) { toast(t('ritimLose' + (rr.boss ? 'Boss' : '')), true); SFX.crack(); }
+          if (!success) { toast(t('ritimLose' + (rr.boss ? 'Boss' : '')), true); SFX.betLose(); }
           else if (rr.boss) { toast(t('ritimWinBoss'), true); SFX.meld(3); }
           else { toast(t('ritimWin', (rr.bonus || 0).toFixed(1)), true); SFX.meld(3); }
         } catch (e) {
@@ -7971,7 +8198,7 @@
   el.btnDiscard.addEventListener('click', () => {
     // Grup J: son turda sonuç kesinse taş atmadan raundu bitir
     const ids = finalSkip ? null : [...selection];
-    if (!finalSkip) for (const tid of ids) flyTileToDiscard(tid);
+    if (!finalSkip) { for (const tid of ids) flyTileToDiscard(tid); if (ids.length) SFX.discard(); }
     const res = Game.discard(ids);
     if (!res.ok) { if (res.error) nope(res.error, el.btnDiscard); return; }   // denetim3 #8
     selection.clear();
@@ -8376,7 +8603,7 @@
       this.panel.querySelector('.tm-bub').addEventListener('click', () => this._typeDone());   // P120 — yazıyı tamamla
       this.panel.querySelector('.tp-next').addEventListener('click', () => {
         if (this._typing) { this._typeDone(); return; }   // P120 — ilk tık yazıyı tamamlar
-        if (this.cur) { this.seen.add(this.cur); this.cur = null; SFX.tick(); this.update(); }
+        if (this.cur) { this.seen.add(this.cur); this.cur = null; SFX.page(); this.update(); }
       });
     },
 
@@ -8387,6 +8614,7 @@
       if (this._lastBody !== body) {
         this._lastBody = body; this._spotKey = null;
         this.panel.querySelector('.tp-body').innerHTML = body;
+        MaskotVoice.play(body);      // maskot konuşur (eski harf bipleri yerine)
         this._fxNewTip(wasHidden);   // P120
       }
       this.panel.querySelector('.tp-next').classList.toggle('hidden', !!tp.gate);
@@ -8446,7 +8674,6 @@
           n.nodeValue = full.slice(0, ++ci);
           if (ci >= full.length) { ni++; ci = 0; }
         }
-        if (ni % 2 === 0 && Math.random() < .25) beep(1100 + Math.random() * 300, .012, 'square', .018);
         if (ni < nodes.length) requestAnimationFrame(step); else this._typing = false;
       };
       setTimeout(() => requestAnimationFrame(step), entering ? 480 * K : 60 * K);
@@ -8488,6 +8715,7 @@
       this._pos = '';
       this.panel.querySelector('.tp-body').innerHTML = html;
       this._lastBody = null;
+      MaskotVoice.play(html);
       this._fxNewTip(false);   // P120
       this._aim(null);
       this.panel.querySelector('.tp-next').classList.add('hidden');
@@ -8512,6 +8740,7 @@
     },
 
     _hideBalloon() {
+      if (this.panel && !this.panel.classList.contains('hidden')) MaskotVoice.stop();
       if (this.panel) this.panel.classList.add('hidden');
       this._curSpot = null;
       if (this._spotKey !== 'off') {
@@ -8775,7 +9004,7 @@
     /* P71 — kalıcı final jokeri run'a katıldı */
     (Game.state.finalJokersGiven || []).forEach((k, i) => {
       const fj = Game.state.jokers.find(j => j.key === k);
-      if (fj) setTimeout(() => toast(t('finalStart', T.name(fj), JOKER_DEFS[k].uses, JOKER_DEFS[k].icon), true), 600 + i * 900);
+      if (fj) setTimeout(() => toast(t('finalStart', T.name(fj), JOKER_DEFS[k].uses), true), 600 + i * 900);
     });
     SFX.draw();
   }
@@ -8821,6 +9050,7 @@
   const hintQueue = [];
   function showHintCard(key, opts = {}) {
     if (document.getElementById('hintOv')) { if (!hintQueue.some(q => q.key === key)) hintQueue.push({ key, opts }); return; }
+    SFX.hint();
     const ov = document.createElement('div');
     ov.id = 'hintOv';
     ov.className = 'pk-ov hint-ov mh-hint' + (opts.spot ? ' mh-spot' : '');
@@ -8841,14 +9071,16 @@
     }
     const close = () => {
       ov.remove();
+      MaskotVoice.stop();
       if (spot) { spot.style.opacity = '0'; spot.classList.remove('mh-spotting'); }
       if (opts.onClose) { try { opts.onClose(); } catch (e) {} }   // denetim3 #12 — ipucundan sonra sıradaki sahne
       const next = hintQueue.shift();
       if (next) setTimeout(() => showHintCard(next.key, next.opts), 120);
       else if (curScreen() === 'game') setTimeout(() => { maybeManualHint(); maybeFeatureHint(); }, 150);
     };
-    ov.querySelector('#hintOk').addEventListener('click', () => { SFX.tick(); close(); });
+    ov.querySelector('#hintOk').addEventListener('click', () => { SFX.close(); close(); });
     document.body.appendChild(ov);
+    MaskotVoice.play(ov.querySelector('.hint-body').innerHTML);   // maskot ipucunu söyler
   }
 
   /* ============================================================
@@ -8862,7 +9094,7 @@
      Yeni bir elle kullanılan joker eklenince yalnız MANUAL_JOKERS'a yazılır.
      ============================================================ */
   const MANUAL_JOKERS = ['ayna', 'satrancSaati', 'rusvet', 'terazi', 'fuzyon', 'orion', 'hileliZar',
-    'karaMum', 'rehinci', 'kuklaUstasi', 'zamanTefecisi', 'mezarci', 'fisilti'];   // P136 — Lanetli Boyut: karta sol tıkla kullanılanlar
+    'karaMum', 'rehinci', 'kuklaUstasi', 'zamanTefecisi', 'mezarci'];   // P136 — Lanetli Boyut: karta sol tıkla kullanılanlar
   const HINT_BLOCKERS = '#hintOv, .pk-ov, .ep-ov, .belt-ov, #fuzyonMenu, #fuzyonPick, #pandoraOv, #useChooser, '
     + '#ritimOv, #kumarOv, #terziPick, #okeySlotPick, #tutResume, #dolunayFx';
   function maybeManualHint() {
@@ -8899,11 +9131,10 @@
     }
     if (s.boss && s.boss.key === 'ladyLuck' && Game.isFinalStage && Game.isFinalStage() && Hints.show('finalLadyLuck')) return;
     if (lan && s.boss && s.boss.key === 'lanetliCocuk' && Hints.show('cocuk', { spot: el.kahinChip.classList.contains('hidden') ? null : el.kahinChip })) return;
-    if (lan && Game.isSilent && Game.isSilent(s.stage, s.roundInStage) && Hints.show('silent')) return;
-    if (lan && Game.rotStage) {
-      const rt = s.hand.find((x) => Game.rotStage(x) > 0);
-      const te = rt && document.querySelector(`#rack .tile[data-id="${rt.id}"]`);
-      if (te && Hints.show('rot', { spot: te })) return;
+    if (lan) {   // ilk Lanet Taşı
+      const ct = s.hand.find((x) => x.curseTile);
+      const te = ct && document.querySelector(`#rack .tile[data-id="${ct.id}"]`);
+      if (te && Hints.show('curseTile', { spot: te })) return;
     }
     /* P137 — deste jokeri: slota oturmaz, taş olarak desteye karışır (eldeyse o joker taşı çerçevelenir) */
     if ((s.deckJokers || []).length) {
@@ -8915,6 +9146,9 @@
       const sh = el.consumRow.closest('.gm-shoulder') || el.consumRow;
       if (Hints.show('degnek', { spot: sh.getBoundingClientRect().width ? sh : null })) return;
     }
+    /* kullanıcı 2026-12-03 (öğretici denetimi) — "Okey'i Al" hiçbir yerde anlatılmıyordu: düğme ilk göründüğünde bir kez */
+    const osb = document.querySelector('#gameScreen .okey-swap-btn');
+    if (osb && Hints.show('okeySwap', { spot: osb })) return;
   }
   const Hints = {
     /* Otomasyon tarayıcısında (playwright: navigator.webdriver) kapalı — yoksa
@@ -8991,10 +9225,10 @@
     /* Figma 241:970 / 245:101 (kullanıcı 2026-10-04) — mod ikonları. Görsel yolu
        JS'e YAZILMAZ: tek dosyalık derleyici yalnız CSS'teki sabit url(...)'leri
        gömebilir → `.rp-art-img.mode-<key>` (style.css). */
-    { key: 'base', ico: '🀄', img: true },
-    { key: 'hizli', ico: '🎰', img: true },
+    { key: 'base', img: true },
+    { key: 'hizli', img: true },
     /* LANETLİ BOYUT (kullanıcı onayı 2026-10-28; betada da açık 2026-11-16) */
-    { key: 'lanetli', ico: '🜏' },
+    { key: 'lanetli', img: true },
     { key: 'soon4', soon: true },
     { key: 'soon5', soon: true }, { key: 'soon6', soon: true },
   ];
@@ -9041,8 +9275,9 @@
         + (p.soon || !open ? `<i class="rp-lock">${t('rpLocked')}</i>` : '') + `</div>`
         + `<div class="rp-info"><div class="rp-name">${name}</div>`
         + (p.soon ? `<div class="rp-ribbon">${t('rpSoon')}</div>` : '')
-        + `<div class="rp-desc">${desc}`
-        + (!p.soon ? `<div class="rp-stats">${t('rpStats_' + p.key)}</div>` : '') + `</div></div>`
+        /* kullanıcı 2026-12-02: açıklama ve "N Stage · N Raund" ayrı kutularda */
+        + `<div class="rp-desc">${desc}</div>`
+        + (!p.soon ? `<div class="rp-stats">${t('rpStats_' + p.key)}</div>` : '') + `</div>`
         + `</div>`;
     };
     const draw = () => {
@@ -9070,7 +9305,7 @@
         const totalShown = total + ((typeof RUN_MODES !== 'undefined' && RUN_MODES[mode] && RUN_MODES[mode].finalBoss) ? 1 : 0);   // P71
         const svFinal = sv.stage > total && !!(typeof RUN_MODES !== 'undefined' && RUN_MODES[mode] && RUN_MODES[mode].finalBoss);   // P71
         const where = save.where === 'inStore' ? 'inStore' : save.where === 'inRound' ? (save.mid ? 'inRoundMid' : 'inRound') : 'map';   // denetim RK
-        body = `<div class="rp-slide on rp-cont">` + (pg.img ? `<div class="rp-art rp-art-img mode-${pg.key}"></div>` : `<div class="rp-art"><span>${pg.ico || '🀄'}</span></div>`)
+        body = `<div class="rp-slide on rp-cont">` + (pg.img ? `<div class="rp-art rp-art-img mode-${pg.key}"></div>` : `<div class="rp-art"><span>?</span></div>`)
           + `<div class="rp-info"><div class="rp-name">${t('rpName_' + mode)}</div>`
           + `<div class="rp-desc rp-sum">`
           + `<div><span>${t('rpStage')}</span><b>${svFinal ? t('stageFinal') : sv.stage + '/' + totalShown}</b></div>`
@@ -9134,12 +9369,11 @@
      oturması için sonuna bir dolgu sembolü eklenir ve şerit (hücre − 3)
      kaydırılır (üstte bir önceki sembol, ortada kazanan, altta dolgu).
      ============================================================ */
-  /* kullanıcı 2026-10-29 — slot şeridi kartların ÇİZİMLERİYLE döner (joker, değnek, özel taş); çizimi olmayan simgeyle */
+  /* kullanıcı 2026-10-29 — slot şeridi kartların ÇİZİMLERİYLE döner (joker, değnek, özel taş) */
   function reelFaceHtml(x) {
     if (x.converted) return packFaceHtml(x);
     if (x.type === 'joker' && JOKER_ART.has(x.key)) return `<div class="col-jk-art jk-${x.key} reel-art"></div>`;
-    if (x.type === 'consum' && CONSUM_ART.has(x.key)) return `<div class="reel-art cs-art cs-${x.key}"></div>`;
-    if (x.type === 'joker' || x.type === 'consum') return `<div class="reel-ico">${x.type === 'joker' ? jokerIcon(x.key) : x.icon}</div><div class="pk-name">${x.type === 'joker' ? T.name(x) : T.consumName(x.key, x.name)}</div>`;
+    if (x.type === 'consum') return `<div class="reel-art cs-art cs-${x.key}"></div>`;
     return `<div class="reel-art sp-art-sm sp-${x.kind}"></div>`;
   }
   function buildReel(reel) {
@@ -9186,7 +9420,7 @@
       const hitIdx = Math.round(mod(r.p, r.n)) + r.mid;
       if (cells[hitIdx]) cells[hitIdx].classList.add('hit');
       r.strip.parentElement.classList.add('landed');
-      SFX.coin();
+      SFX.slotIn();
       if (onLand) onLand(r.i, r.landed);
       if (--left === 0 && !done) { done = true; if (onDone) onDone(); }
     };
@@ -9204,13 +9438,13 @@
         if (r.mode === 'spin') {
           const before = Math.floor(r.p);
           r.p += r.v * dt;
-          if (Math.floor(r.p) !== before && r.i === 0) SFX.tick();
+          if (Math.floor(r.p) !== before && r.i === 0) SFX.reel();
         } else if (r.mode === 'brake') {
           const k = Math.min(1, (now - r.t0) / r.dur);
           const e = 1 - Math.pow(1 - k, 3);
           const before = Math.floor(r.p);
           r.p = r.from + (r.to - r.from) * e;
-          if (Math.floor(r.p) !== before) SFX.tick();
+          if (Math.floor(r.p) !== before) SFX.reel();
           if (k >= 1) { r.p = r.to; draw(r); land(r); continue; }
         }
         if (r.mode !== 'landed') draw(r);
@@ -9261,7 +9495,7 @@
     ov.innerHTML =
       `<div class="pk-box">` +
       `<div class="pk-title">${t('openReelTitle')}</div>` +
-      `<div class="pk-sub-title">${t('openReelBody', list.length)}</div>` +
+      `<div class="pk-sub-title">${t('openReelBody', list.length, t('modeShort_' + Game.state.runMode))}</div>` +
       `<div class="pk-body pk-slot"></div>` +
       `<div class="pk-foot"><span class="pk-hint">${t('packSlotSpin')}</span></div></div>`;
     document.body.appendChild(ov);
@@ -9315,7 +9549,11 @@
     selection.clear();
     newTileIds.clear();
     const s = Game.state;
-    if (s.status === 'won' && s.upgradeOffer) {
+    if (s.status === 'node') {
+      /* LANETLİ RUN — bir durakta bırakılmıştı: store ya da durak sayfası */
+      showScreen('map');
+      showNodeScene();
+    } else if (s.status === 'won' && s.upgradeOffer) {
       // boss sonrası güçlendirme seçiminde bırakılmıştı (Grup H)
       showScreen('game');
       showUpgradeScene();
@@ -9962,6 +10200,7 @@
       audio:
         vol('setMusic', t('musicLabel'), Music.on, Music.vol) +
         vol('setSfx', t('sfxSetLabel'), sfxOn, sfxVol) +
+        vol('setVoice', t('voiceSetLabel'), voiceOn, voiceVol) +
         cyc('mset', t('musicSetLabel'), [1, 2, 3].map((n) => ({ v: n, text: '♪ ' + t('musicSet' + n), cls: 'set-mset', attr: 'data-mset' })), Music.set),
       stats: statsPane(),
       extra:
@@ -10053,7 +10292,7 @@
       sfxOn = !sfxOn;
       localStorage.setItem('okeySfx', sfxOn ? '1' : '0');
       setChk(sOn, sfxOn);
-      if (sfxOn) SFX.tick();
+      if (sfxOn) SFX.toggle();
     });
     sVol.addEventListener('input', () => {
       sfxVol = Math.max(0, Math.min(100, +sVol.value || 0));
@@ -10062,6 +10301,21 @@
       if (!sfxOn && sfxVol > 0) { sfxOn = true; localStorage.setItem('okeySfx', '1'); setChk(sOn, true); }
     });
     sVol.addEventListener('change', () => SFX.tick());   // bırakınca örnek ses
+    const vOn = ov.querySelector('#setVoiceOn'), vVol = ov.querySelector('#setVoiceVol');
+    const voiceSample = () => MaskotVoice.play(t('voiceSample'));
+    vOn.addEventListener('click', () => {
+      voiceOn = !voiceOn;
+      localStorage.setItem('okeyVoice', voiceOn ? '1' : '0');
+      setChk(vOn, voiceOn);
+      if (voiceOn) voiceSample(); else MaskotVoice.stop();
+    });
+    vVol.addEventListener('input', () => {
+      voiceVol = Math.max(0, Math.min(100, +vVol.value || 0));
+      localStorage.setItem('okeyVoiceVol', String(voiceVol));
+      ov.querySelector('#setVoicePct').textContent = voiceVol + '%';
+      if (!voiceOn && voiceVol > 0) { voiceOn = true; localStorage.setItem('okeyVoice', '1'); setChk(vOn, true); }
+    });
+    vVol.addEventListener('change', voiceSample);   // bırakınca örnek
     const mOn = ov.querySelector('#setMusicOn'), mVol = ov.querySelector('#setMusicVol');
     mOn.addEventListener('click', () => { Music.setOn(!Music.on); setChk(mOn, Music.on); });
     ov.querySelectorAll('.set-shake').forEach((b) => b.addEventListener('click', () => {   // P122
@@ -10326,14 +10580,14 @@
         /* denetim3 #13 — joker süresi ipucu kalktı (öğretici store adımında anlatıyor) */
       }, 60);
       const notes = [];
-      if (cr.savedBy && !cr.survived) notes.push(t('savedBy', T.ev(cr.savedBy)));   // denetim3 #38 — sıyrılışta fiş satırı zaten adı yazıyor
+      if (cr.savedBy && !cr.survived) notes.push(emphEv(t('savedBy', T.ev(cr.savedBy))));   // denetim3 #38 — sıyrılışta fiş satırı zaten adı yazıyor
       if (cr.epicReward) {
         const p = cr.epicReward.placed;
-        notes.push(`<b>${t('epicReward', T.ev(cr.epicReward.name))}</b> ` +
+        notes.push(`<b>${t('epicReward', T.ev(cr.epicReward.name))}</b><br>` +   /* kullanıcı: yerleşim notu alt satırda */
           (p === 'slot' ? t('placedSlot') : p === 'backup' ? t('placedBackup')
             : p === 'deck' ? t('placedDeck') : t('placedSold')));
       }
-      if (cr.extraNotes && cr.extraNotes.length) notes.push(...T.evAll(cr.extraNotes));
+      if (cr.extraNotes && cr.extraNotes.length) notes.push(...T.evAll(cr.extraNotes).map(emphEv));
       const coinHtml =
         `<div class="rw-receipt"><div class="rw-rh">${t('rwCoins')}</div>${rows}` +
         `<div class="rw-total"><span>${t('rwTotal')}</span><b>${total < 0 ? '−' : '+'}$${Math.abs(total)}</b></div></div>` +
@@ -10352,7 +10606,8 @@
       cashOutFx(el.modalBody, total);   // P122 — fiş satır satır, coin'ler cüzdana
       rackHop();   // P122 · D — taşlar zaferle sıçrar
       // P59 · Kumarhane: raund arası store yok → düğme "Devam" der
-      el.modalBtn.textContent = (Game.kumarhaneOn && Game.kumarhaneOn() && !s.store && !s.upgradeOffer && !s.runFinished)
+      el.modalBtn.textContent = (Game.lanetliOn && Game.lanetliOn() && !s.store && !s.runFinished) ? t('lnBack')
+        : (Game.kumarhaneOn && Game.kumarhaneOn() && !s.store && !s.upgradeOffer && !s.runFinished)
         ? t('okBtn') : t('goStore');
       /* P61 — Riskli / Ölümcül / Katla kazancı: beyaz kutu yerine JACKPOT
          (ayrıntılar "Ayrıntılar" altında aynen durur) */
@@ -10370,7 +10625,7 @@
       clearSave(); // run bitti — devam edilecek bir şey kalmadı
       // Grup F: hedefe ulaşsan bile kaybettiren boss şartları neden kaybettiğini söylesin
       el.modalBody.innerHTML =
-        (s.bossFail ? `<div class="boss-fail"><b>${t('bossFailTitle')}</b><br>${T.ev(s.bossFail)}</div>` : '') +
+        (s.bossFail ? `<div class="boss-fail"><b>${t('bossFailTitle')}</b><br>${emphEv(T.ev(s.bossFail))}</div>` : '') +
         /* P59 · Kumarhane — Katla ya hep ya hiç: neden kaybettiğini söyle */
         (!s.bossFail && s.katla ? `<div class="boss-fail"><b>${t('katlaLostTitle')}</b><br>${t('katlaLostBody', s.katla.base, s.target)}</div>` : '') +
         t('loseBody', s.score, s.target,
@@ -10400,9 +10655,11 @@
            güçlendirme ekranı da store da açılmaz, doğrudan zafer ekranı. */
         if (s.runFinished) { showRunComplete(); return; }
         // Grup H: boss geçildiyse zafer ekranından SONRA ayrı güçlendirme adımı
-        if (s.upgradeOffer) { showUpgradeScene(); return; }
+        if (s.upgradeOffer) {
+          showUpgradeScene(); return;
+        }
         /* P58 · Kumarhane — raund arası store yok: doğrudan haritaya */
-        if (!s.store && Game.stageStoreOn && Game.stageStoreOn()) { goNextRound(); return; }   // Kumarhane + Lanetli Boyut
+        if (!s.store && ((Game.stageStoreOn && Game.stageStoreOn()) || (Game.lanetliOn && Game.lanetliOn()))) { goNextRound(); return; }   // Kumarhane; Lanetli Run'da haritaya
         openStore();
       };
       /* P58 · Kumarhane — bahis ödülü (3 jokerden 1'i) önce alınır */
@@ -10557,17 +10814,17 @@
   function packOutHtml(x) {
     if (x.converted) return `+$${x.coins} <small>${t('packConverted')}</small>`;
     if (x.type === 'consum')
-      return `${x.icon} ${T.consumName(x.key, x.name)}<br><small>${T.rarity(x.rarity)}</small>`;
+      return `${T.consumName(x.key, x.name)}<br><small>${T.rarity(x.rarity)}</small>`;
     if (x.type === 'joker')
-      return `${jokerIcon(x.key)} ${T.name(x)}<br><small>${T.rarity(x.rarity)}</small>`;
+      return `${T.name(x)}<br><small>${T.rarity(x.rarity)}</small>`;
     return `${x.icon} ${T.specialName(x.kind, x.name)}<br><small>${T.color(x.color)} ${x.number}</small>`;
   }
   function packOutLine(x) {
     if (x.converted) return t('packConvertedLine', x.coins);
     if (x.type === 'consum')
-      return t('packOutConsum', x.icon, T.consumName(x.key, x.name));
+      return t('packOutConsum', T.consumName(x.key, x.name));
     if (x.type === 'joker')
-      return t('packOutJoker', jokerIcon(x.key), T.name(x), t(x.dest === 'backup' ? 'destBackup' : 'destMain'));
+      return t('packOutJoker', T.name(x), t(x.dest === 'backup' ? 'destBackup' : 'destMain'));
     return t('packOut', x.icon, T.specialName(x.kind, x.name), T.color(x.color), x.number);
   }
 
@@ -10586,36 +10843,28 @@
       return `<div class="pk-name">+$${x.coins}</div>` +
         `<div class="pk-sub">${t('packConverted')}</div>`;
     if (x.type === 'consum') {
-      /* Değnek çizimi (2026-09-09) — özel taşın küçük yüz kalıbıyla aynı
-         (.cs-art-sm 33 × 45); çizimi olmayan değnek emoji ikonuyla kalır. */
-      const art = CONSUM_ART.has(x.key);
-      return `<div class="pk-ico${art ? ' cs-art-sm cs-' + x.key : ''}">${art ? '' : x.icon}</div>` +
+      /* Değnek çizimi (2026-09-09) — özel taşın küçük yüz kalıbıyla aynı (.cs-art-sm 33 × 45) */
+      return `<div class="pk-ico cs-art-sm cs-${x.key}"></div>` +
         `<div class="pk-name">${T.consumName(x.key, x.name)}</div>` +
         `<div class="pk-sub">${T.rarity(x.rarity)}</div>`;
     }
-    if (x.type === 'totem')   // LANETLİ BOYUT — totem: simge + TOTEM etiketi (çizimi kullanıcıdan gelecek)
-      return `<div class="pk-ico totem-ico">${x.icon || '🗿'}</div>` +
-        `<div class="pk-name">${x.name}</div>` +
-        `<div class="pk-sub">${t('totemTag')} · ${T.rarity(x.rarity)}</div>`;
     if (x.type === 'joker')
-      return `<div class="pk-ico">${jokerIcon(x.key)}</div>` +
+      return `<div class="col-jk-art jk-${x.key} bp-art"></div>` +
         `<div class="pk-name">${T.name(x)}</div>` +
         `<div class="pk-sub">${T.rarity(x.rarity)}</div>`;
     /* Özel taş — paket çarkında ve sonuç kartında da gerçek görseliyle.
        GRUP F+G (kullanıcı kararı 2026-09-07): özel taşın adı BURADA DA
        yazılmaz — koleksiyondaki `.col-sp-card` ile aynı kural (taş kendi
-       görseliyle tanınır, ad metni tekrar sayılır). Açıklama zaten her
-       çağrı yerinde `packFaceDesc()` ile ayrıca gösteriliyor. */
+       görseliyle tanınır, ad metni tekrar sayılır). Açıklama ipucunda (packTip). */
     return `<div class="pk-ico sp-art-sm sp-${x.kind}"></div>` +
       `<div class="pk-sub">${T.color(x.color)} ${x.number}</div>`;
   }
 
   /* kullanıcı 2026-10-29 (Boyut Yırtığı'nın açıklaması üstüne gelince görünmüyordu) — ödül/paket kartlarının
-     HEPSİ aynı ipucunu taşır: joker, değnek, totem, özel taş */
+     HEPSİ aynı ipucunu taşır: joker, değnek, özel taş */
   function packTip(el, x) {
     if (!x || x.converted) return;
-    const rar = x.type === 'totem' ? `${t('totemTag')} · ${T.rarity(x.rarity)}`
-      : x.type === 'consum' ? `${T.rarity(x.rarity || 'common')} · ${t('consumTag')}` : null;
+    const rar = x.type === 'consum' ? `${T.rarity(x.rarity || 'common')} · ${t('consumTag')}` : null;
     attachTip(el, x.type === 'joker' ? { ...x, key: x.key, name: T.name(x), desc: T.desc({ key: x.key, desc: x.desc || '' }) }
       : { name: x.type === 'consum' ? T.consumName(x.key, x.name) : (x.name || ''), rarityText: rar || undefined,
         accent: x.rarity || 'common', desc: packFaceDesc(x) }, {});
@@ -10624,217 +10873,559 @@
     if (x.converted) return t('packConvertedLine', x.coins);
     if (x.type === 'consum') return T.consumDesc(x.key, x.desc || '');
     if (x.type === 'joker') return T.desc({ key: x.key, desc: x.desc || '' });
-    if (x.type === 'totem') return `${x.desc || ''} <b>${t('totemCost')}</b> ${x.cost || ''}`;
     return T.specialDesc(x.kind, SPECIAL_TILES[x.kind]?.desc || '');
   }
 
-  /* LANETLİ BOYUT — TOTEMLER (Aşama 4): slot kaplamaz, kapasiteye sayılmaz; değnek panelinin altında ayrı satır.
-     Harita/store: sol envanterde değnek panelinin altında TOTEMLER paneli; oyun ekranı: değnek sekmesinin içinde. */
-  function totemChips(row) {
-    row.innerHTML = '';
-    for (const tt of (Game.state && Game.state.totems) || []) {
-      const d = TOTEM_DEFS[tt.key];
-      if (!d) continue;
-      const c = document.createElement('div');
-      c.className = `totem-chip r-${d.rarity}`;
-      c.textContent = d.icon;
-      attachTip(c, { name: d.name, rarityText: `${t('totemTag')} · ${T.rarity(d.rarity)}`, accent: d.rarity,
-        desc: `${d.desc}<br><b>${t('totemCost')}</b> ${d.cost}` }, {});
-      row.appendChild(c);
-    }
-  }
-  function renderTotems() {
-    const tot = (Game.state && Game.state.totems) || [];
-    for (const [hostId, id] of [['mapLeftInv', 'mapTotemPanel'], ['storeLeftInv', 'storeTotemPanel']]) {
+  /* ÇANTA (kullanıcı 2026-12-04, S1): store ve haritanın sol sütununda değnek ve deste jokerleri sekmeli TEK kutuda;
+     boş sekme görünmez. Sol sütun ne kadar eşya olursa olsun ekrana sığar. Store'da çanta sol sütunun bittiği yerden başlar. */
+  const bagTab = {};
+  function renderBags() {
+    const s = Game.state;
+    if (!s) return;
+    for (const [hostId, consumId, deckId] of [['storeLeftInv', 'storeTotemShoulder', 'storeDeckRow'], ['mapLeftInv', 'mapTotemShoulder', 'mapDeckRow']]) {
       const host = document.getElementById(hostId);
-      let p = document.getElementById(id);
-      if (!host || !tot.length) { p?.remove(); continue; }
-      if (!p) {
-        p = document.createElement('div');
-        p.id = id;
-        p.className = 'st-shoulder st-inv totem-panel';
-        p.innerHTML = `<div class="st-sh-tab"><span>${t('totemsTitle')}</span><span class="gm-sh-count"></span></div><div class="st-sh-body"><div class="totem-row"></div></div>`;
-        host.insertBefore(p, host.children[1] || null);
+      if (!host) continue;
+      const tabs = [
+        { k: 'consum', el: document.getElementById(consumId), label: t('consumTab'), count: `${s.consumables.length}/${Game.consumCap()}`, show: true },
+        { k: 'deck', el: document.getElementById(deckId), label: t('deckTab'), count: String((s.deckJokers || []).length), show: (s.deckJokers || []).length > 0 },
+      ].filter((x) => x.el && x.show);
+      if (!tabs.some((x) => x.k === bagTab[hostId])) bagTab[hostId] = tabs[0].k;
+      host.classList.add('bag');
+      let bar = host.querySelector(':scope > .bag-tabs');
+      if (!bar) { bar = document.createElement('div'); bar.className = 'bag-tabs'; host.prepend(bar); }
+      bar.innerHTML = '';
+      for (const x of tabs) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'bag-tab' + (x.k === bagTab[hostId] ? ' on' : '');
+        b.innerHTML = `<span>${x.label}</span><b>${x.count}</b>`;
+        b.addEventListener('click', () => { bagTab[hostId] = x.k; renderBags(); });
+        bar.appendChild(b);
       }
-      p.querySelector('.gm-sh-count').textContent = String(tot.length);
-      totemChips(p.querySelector('.totem-row'));
+      for (const x of [consumId, deckId]) {
+        const e = document.getElementById(x);
+        if (e) e.classList.toggle('bag-off', !tabs.some((y) => y.el === e && y.k === bagTab[hostId]));
+      }
     }
-    const body = document.getElementById('consumRow')?.parentElement;
-    if (body) {
-      let r = body.querySelector('.totem-row');
-      if (!tot.length) { r?.remove(); return; }
-      if (!r) { r = document.createElement('div'); r.className = 'totem-row in-game'; body.appendChild(r); }
-      totemChips(r);
-    }
+    /* store: tabela ve raund puanı yok — çanta sol sütunun akışında, son kutunun hemen altında */
+    const side = document.getElementById('storeSide'), inv = document.getElementById('storeLeftInv');
+    if (side && inv && side.lastElementChild !== inv) side.appendChild(inv);   // lanet göstergesinden de sonra
   }
 
-  /* LANETLİ BOYUT — ADAK SUNAĞI (Aşama 3): stage sonu store'unda Yenile ile Devam arasında düğme; pencerede iki teklif
-     (kısa bedel → Rare, kalıcı bedel → Legendary). Kabul edince bedel ödenir, lanet +1, ödül seçimi (dolu rafta takas). */
-  function renderAltarBtn() {
+  /* LANETLİ RUN — store'da lanet satın alma (10 + 2 × lanet coin, lanet −1, store başına 1 kez) */
+  function renderCurseBuyBtn() {
     const acts = document.querySelector('#storeOverlay .store-actions');
     if (!acts) return;
-    let btn = document.getElementById('btnAltar');
-    const st = Game.altarState && Game.altarState();
-    if (!st || !st.offers.length) { btn?.remove(); return; }
+    let btn = document.getElementById('btnCurseBuy');
+    if (!(Game.lanetliOn && Game.lanetliOn()) || !Game.state.store) { btn?.remove(); return; }
     if (!btn) {
       btn = document.createElement('button');
-      btn.id = 'btnAltar';
-      btn.className = 'st-btn st-altar';
-      btn.addEventListener('click', () => { SFX.click && SFX.click(); showAltar(); });
+      btn.id = 'btnCurseBuy';
+      btn.className = 'st-btn st-curse';
+      btn.addEventListener('click', () => {
+        const r = Game.curseBuy();
+        if (!r.ok) { toast(r.error, false); return; }
+        SFX.lBargain();
+        toast(t('curseBought', r.price, r.curse), true);
+        render(); renderStore();
+      });
       acts.insertBefore(btn, document.getElementById('btnStoreContinue'));
     }
-    const open = st.offers.filter((o) => o.ok).length;
-    btn.innerHTML = `${pixIcon('sessiz', 3)}<span>${t('altarBtn')}</span><small>${t('altarBtnSub', open)}</small>`;
-    btn.classList.toggle('spent', !open);
+    const ok = Game.curseBuyOk();
+    btn.innerHTML = `<span>${t('curseBuyBtn')}</span><small>${Game.state.store.lanetBuy ? t('curseBuyDone') : `${COIN}${Game.curseBuyPrice()}`}</small>`;
+    btn.disabled = !ok;
+    btn.classList.toggle('spent', !ok);
+    attachTip(btn, { name: t('curseBuyBtn'), desc: t('curseBuyTip', CURSE.buyBase, CURSE.buyPer) }, {});
   }
-  function showAltar(done) {
-    const st = Game.altarState && Game.altarState();
-    if (!st) { if (done) done(); return; }
-    const finish = () => { ov.remove(); if (done) done(); };
-    document.getElementById('altarOv')?.remove();
-    const ov = document.createElement('div');
-    ov.id = 'altarOv';
-    ov.className = 'pk-ov tone-violet altar-ov';
-    ov.innerHTML = `<div class="pk-box"><div class="pk-title">${t('altarTitle')}</div>`
-      + `<div class="pk-sub-title">${t('altarSub', Game.curseLevel())}</div><div class="pk-body pk-choice"></div>`
-      + `<div class="pk-foot"><button class="ep-btn ep-blue altar-close">${t('altarLeave')}</button></div></div>`;
-    const body = ov.querySelector('.pk-body');
+
+  /* LANETLİ RUN — durak sayfaları */
+  /* metinler oyunun kendi metni: önemli kısımlar <b> ile yazılı → vurgu rengi (ev-em) */
+  const lnHtml = (h) => String(h == null ? '' : h).replace(/<b>/g, '<b class="ev-em">');
+  /* LANETLİ RUN — DURAK SAYFALARI (kullanıcı 2026-12-05: "pop-up değil, ayrı sayfa"): Pınar, Adak Sunağı ve olaylar.
+     Tek sahne (#lnScene): üstte başlık plakası, coin ve lanet; ortada durağın içeriği; altta HARİTAYA DÖN. */
+  function lnSceneEl() {
+    let ov = $('lnScene');
+    if (!ov) {
+      ov = document.createElement('div');
+      /* durak PENCERESİ (kullanıcı 2026-12-16: "pop-up çıksalar daha iyi") — harita arkada bulanık; store / paket
+         pencereleriyle aynı çerçeve: başlık plakası, üstte coin ve lanet, içerik koyu kuyuda, altta düğmeler */
+      ov.id = 'lnScene';
+      ov.className = 'pk-ov ln-pop hidden';
+      ov.innerHTML = '<div class="pk-box ln-box"><div class="pk-title ln-plate"></div>'
+        + '<div class="ln-head"><div class="ln-chip ln-coin"></div><div class="pk-sub-title ln-sub"></div><div class="ln-chip ln-curse"></div></div>'
+        + '<div class="ln-body"></div><div class="ln-foot"></div></div>';
+      document.body.appendChild(ov);
+    }
+    return ov;
+  }
+  function closeNodeScene() {
+    const ov = $('lnScene');
+    if (ov) { ov.classList.add('hidden'); ov.querySelector('.ln-body').innerHTML = ''; }
+  }
+  /* sahneden çık: bekleyen eşya seçimleri önce alınır, sonra haritaya */
+  function leaveNodeScene() {
+    const go = () => { closeNodeScene(); goNextRound(); };
+    if ((Game.state.betPicks || []).length) { showBetPicks(go); return; }
+    go();
+  }
+  function showNodeScene() {
+    const s = Game.state;
+    if (!s || s.status !== 'node' || !s.lnode) return;
+    if (s.lnode.type === 'store') { openStore(); return; }
+    const ov = lnSceneEl();
+    ov.dataset.type = s.lnode.type;
+    if (ov.classList.contains('hidden')) openScene(ov);
+    drawNodeScene();
+    saveGame('between');
+  }
+  function drawNodeScene() {
+    const s = Game.state, ov = lnSceneEl(), type = s.lnode && s.lnode.type;
+    if (!type) return;
+    const body = ov.querySelector('.ln-body'), foot = ov.querySelector('.ln-foot');
+    ov.querySelector('.ln-coin').innerHTML = `<span>${t('lnCoins')}</span><b>${COIN}${s.coins}</b>`;
+    const lv = Game.curseLevel(), cv = ov.querySelector('.ln-curse');
+    let pips = '';
+    for (let i = 0; i < CURSE.max; i++) pips += `<i class="${i < lv ? 'on' : ''}${[CURSE.th1, CURSE.th2, CURSE.th3].includes(i + 1) ? ' th' : ''}"></i>`;
+    cv.innerHTML = '';
+    const ci = document.createElement('div');
+    ci.className = 'ln-chip-in';
+    ci.innerHTML = `<span>${t('curseLbl')}</span><b>${lv}/${CURSE.max}</b><div class="cm-pips">${pips}</div>`;
+    attachTip(ci, { name: t('curseLbl') + ' ' + lv, desc: curseTipHtml() }, {});
+    cv.appendChild(ci);
+    body.className = 'ln-body ln-' + type;
+    foot.innerHTML = '';
+    const back = (label) => {
+      const b = document.createElement('button');
+      b.className = 'ep-btn ep-blue ln-back';
+      b.textContent = label || t('lnBack');
+      b.addEventListener('click', () => { SFX.click(); leaveNodeScene(); });
+      foot.appendChild(b);
+      return b;
+    };
+    if (type === 'pinar') drawPinar(ov, body, back);
+    else if (type === 'sunak') drawSunak(ov, body, back);
+    else if (type === 'olay') drawEvent(ov, body, back);
+  }
+  const lnTitle = (ov, title, sub) => {
+    ov.querySelector('.ln-plate').textContent = title;
+    ov.querySelector('.ln-sub').innerHTML = sub || '';
+  };
+  const lnResult = (html) => `<div class="ln-result">${html}</div>`;
+  /* seçenek kartı: "Kaz: lanetli Rare joker" → başlık KAZ + ayrıntı; olmuyorsa nedeni kartın altında */
+  function lnOptHtml(txt, why) {
+    const i = txt.indexOf(':');
+    const head = i > 0 && i < 24 && !/<[^>]*$/.test(txt.slice(0, i)) ? txt.slice(0, i) : '';
+    const rest = head ? txt.slice(i + 1).trim() : txt;
+    return (head ? `<span class="lo-h">${lnHtml(head).toLocaleUpperCase(T.lang === 'en' ? 'en' : 'tr')}</span>` : '')
+      + `<span class="lo-d">${lnHtml(rest)}</span>` + (why ? `<span class="lo-why">${why}</span>` : '');
+  }
+
+  /* ── PINAR ── */
+  function drawPinar(ov, body, back) {
+    const p = Game.pinarState();
+    lnTitle(ov, t('ln_pinar'), t('pinarSub'));
+    if (!p) { back(); return; }
+    const lvNow = Game.curseLevel();
+    const opts = [1, 2].map((n) => {
+      const ok = p.cleanseOk && n <= p.cleanseMax;
+      const why = ok || p.blockedBy ? '' : lvNow <= 0 ? t('lnWhy_noCurse') : Game.state.coins < n * p.price ? t('lnWhy_coin') : '';
+      return `<button class="ln-opt pn-cl" data-n="${n}" ${ok ? '' : 'disabled'}>`
+        + `<span class="lo-h">${t('pinarCleanse', n)}</span><span class="lo-cost">${COIN}${n * p.price}</span>`
+        + (why ? `<span class="lo-why">${why}</span>` : '') + `</button>`;
+    }).join('');
+    const blocked = p.blockedBy ? `<div class="ln-note">${t('pinarBlocked_' + p.blockedBy)}</div>` : '';
+    body.innerHTML = `<div class="pn-col"><div class="ln-h">${t('pinarCleanseH')}</div><div class="pn-row">${opts}</div>${blocked}</div>`
+      + `<div class="pn-or">${t('lnOr')}</div>`
+      + `<div class="pn-col"><div class="ln-h">${t('pinarUpH')}</div><div class="pn-ups"></div></div>`;
+    const ups = body.querySelector('.pn-ups');
+    for (const k of p.ups) {
+      const d = UPGRADE_DEFS[k] || {};
+      const c = document.createElement('button');
+      c.className = 'up-card ln-up';
+      c.disabled = p.done;
+      c.innerHTML = upArtHtml(k);   // kart yalnız çizimiyle; ad ve açıklama ipucunda
+      attachTip(c, { name: T.upName(k, d.name || k), rarityText: t('upgradeTag'), desc: T.upDesc(k, d.desc || '') }, {});
+      c.addEventListener('click', () => {
+        const r = Game.pinarUpgrade(k);
+        if (!r.ok) { toast(r.error, false); return; }
+        SFX.upgrade(); drawNodeScene();
+        ov.querySelector('.ln-sub').innerHTML = `<b class="ev-em">${T.upName(k, d.name || k)}</b>`;
+      });
+      ups.appendChild(c);
+    }
+    body.querySelectorAll('.pn-cl').forEach((b) => b.addEventListener('click', () => {
+      const r = Game.pinarCleanse(+b.dataset.n);
+      if (!r.ok) { toast(r.error, false); return; }
+      SFX.lLift(); drawNodeScene();
+      ov.querySelector('.ln-sub').innerHTML = lnHtml(t('pinarDone', r.n, r.price));
+    }));
+    if (p.done) body.classList.add('done');
+    back();
+  }
+
+  /* ── ADAK SUNAĞI ── */
+  function drawSunak(ov, body, back) {
+    const st = Game.altarState();
+    lnTitle(ov, t('altarTitle'), t('altarSub'));
+    if (!st) { back(); return; }
+    body.innerHTML = '';
     st.offers.forEach((o, i) => {
       const r = o.reward;
       const c = document.createElement('div');
       c.className = `pk-card altar-card ac-${o.kind} r-${r.rarity}` + (o.taken ? ' taken' : '');
       const art = r.type === 'joker' && JOKER_ART.has(r.key) ? `<div class="col-jk-art jk-${r.key} bp-art"></div>`
-        : `<div class="ac-ico">${r.type === 'totem' ? r.icon : r.type === 'consum' ? r.icon : jokerIcon(r.key)}</div>`;
+        : `<div class="col-cs-art cs-${r.key} bp-art"></div>`;
       c.innerHTML = `<div class="ac-tag">${t(o.kind === 'short' ? 'altarShort' : 'altarPerm')}</div>`
         + `<div class="ac-cost">${t('pact_' + o.type + '_' + o.kind)}</div><div class="ac-arrow">▼</div>`
         + art + `<div class="pk-name">${T.name(r)}</div><div class="pk-sub">${T.rarity(r.rarity)}</div>`
-        + `<div class="pk-desc">${packFaceDesc(r)}</div>`
-        + `<button class="ac-take" ${o.ok ? '' : 'disabled'}>${o.taken ? t('altarTaken') : o.ok ? t('altarAccept') : t('altarCant')}</button>`;
+        + `<button class="ac-take" ${o.ok ? '' : 'disabled'}>${o.taken ? t('altarTaken') : o.ok ? t('altarAccept') : st.done ? t('altarClosed') : t('altarCant')}</button>`;
+      packTip(c.querySelector('.pk-name') || c, r);
       c.querySelector('.ac-take').addEventListener('click', () => {
         const res = Game.acceptAltar(i);
         if (!res.ok) { toast(res.error, false); return; }
-        SFX.crack();
-        ov.remove();
-        showBetPicks(() => { render(); if (done) done(); });   // tek seçim: armağandan sonra store
+        SFX.lAltar();
+        const redraw = () => { render(); drawNodeScene(); };
+        if ((Game.state.betPicks || []).length) showBetPicks(redraw); else redraw();
       });
       body.appendChild(c);
     });
-    ov.querySelector('.altar-close').addEventListener('click', finish);
-    document.body.appendChild(ov);
-    Hints.show('altar');   // P135 — ilk Adak Sunağı
+    back(st.done ? t('lnBack') : t('lnSkip'));
+    Hints.show('altar');
   }
 
-  /* LANETLİ BOYUT · KARANLIK TAKAS — 3 kapalı kutu; kutular fısıldar (%70 doğru); bir kez coin'le bakılır; biri seçilir */
-  function showTakas(done) {
-    const st = Game.takasState && Game.takasState();
-    if (!st) { if (done) done(); return; }
-    document.getElementById('takasOv')?.remove();
-    const ov = document.createElement('div');
-    ov.id = 'takasOv';
-    ov.className = 'pk-ov tone-violet altar-ov mg-ov';
-    const boxFace = (c) => c.kind === 'item' ? `<div class="tk-in">${c.item && c.item.type === 'joker' && JOKER_ART.has(c.item.key) ? `<div class="col-jk-art jk-${c.item.key} tk-art"></div>` : `<div class="tk-ico">${(c.item && c.item.icon) || '🃏'}</div>`}<b>${c.item ? (c.item.type === 'consum' ? T.consumName(c.item.key, c.item.name) : c.item.type === 'joker' ? T.name(c.item) : c.item.name) : ''}</b></div>`
-      : c.kind === 'coin' ? `<div class="tk-in"><b>+$${c.coin}</b></div>`
-      : `<div class="tk-in pen"><b>${t('takasPen_' + c.pen)}</b></div>`;
-    const draw = () => {
-      const s2 = Game.takasState();
-      ov.innerHTML = `<div class="pk-box"><div class="pk-title">${t('takasTitle')}</div>`
-        + `<div class="pk-sub-title">${t('takasSub')}</div><div class="pk-body pk-choice tk-row"></div>`
-        + `<div class="pk-foot"><span class="pk-hint">${s2 && s2.peeked == null ? t('takasPeekHint', s2.peekCost) : t('takasPickHint')}</span></div></div>`;
-      const row = ov.querySelector('.tk-row');
-      (s2 ? s2.boxes : []).forEach((bx, i) => {
-        const c = document.createElement('div');
-        c.className = 'tk-box' + (bx.open ? ' peeked' : '');
-        c.innerHTML = `<div class="tk-lid">${bx.open ? boxFace(bx.open) : pixIcon('takas', 9)}</div>`
-          + `<div class="tk-hint">“${t('takasHint_' + bx.hint)}”</div>`
-          + `<button class="ac-take tk-pick">${t('takasPick')}</button>`
-          + (s2.peeked == null ? `<button class="tk-peek">${t('takasPeek', s2.peekCost)}</button>` : '');
-        c.querySelector('.tk-pick').addEventListener('click', () => {
-          const r = Game.takasChoose(i);
-          if (!r.ok) return;
-          SFX.crack();
-          [...row.children].forEach((el2, k) => { el2.classList.add(k === i ? 'chosen' : 'other');
-            el2.querySelector('.tk-lid').innerHTML = boxFace(r.boxes[k]); el2.querySelectorAll('button').forEach((x) => x.remove()); });
-          const go = document.createElement('button');
-          go.className = 'ep-btn ep-blue';
-          go.textContent = t('takasGo');
-          go.addEventListener('click', () => { ov.remove(); render(); if ((Game.state.betPicks || []).length) showBetPicks(() => { render(); if (done) done(); }); else if (done) done(); });
-          ov.querySelector('.pk-foot').innerHTML = `<span class="pk-hint">${t('takasRes_' + r.box.kind, r.box.coin, r.box.pen ? t('takasPen_' + r.box.pen) : '')}</span>`;
-          ov.querySelector('.pk-foot').appendChild(go);
-        });
-        const pk = c.querySelector('.tk-peek');
-        if (pk) pk.addEventListener('click', () => { const r = Game.takasPeek(i); if (!r.ok) { toast(r.error, false); return; } SFX.coin(); draw(); });
-        row.appendChild(c);
-      });
-    };
-    draw();
-    document.body.appendChild(ov);
-    Hints.show('takas');   // P135 — ilk Karanlık Takas
+  /* ── OLAYLAR ── */
+  function drawEvent(ov, body, back) {
+    const st = Game.levState();
+    if (!st) { back(); return; }
+    lnTitle(ov, t('ev_' + st.key), st.phase === 'offer' ? t('evStory_' + st.key) : '');
+    body.classList.add('ln-ev-' + st.key, 'ph-' + st.phase);
+    if (st.phase === 'done') { drawEventResult(ov, body, st); back(); return; }
+    if (st.phase === 'play') {
+      if (st.key === 'merdiven') drawMerdiven(ov, body, st);
+      else if (st.key === 'hafiza') drawHafiza(ov, body, st);
+      else if (st.key === 'kayipOkey') drawKayip(ov, body, st);
+      return;
+    }
+    if (st.key === 'merdiven') drawMerdivenOffer(ov, body, st);
+    else if (st.key === 'kayipOkey') drawKayipOffer(ov, body, st);
+    else if (st.key === 'hafiza') drawHafizaOffer(ov, body, st);
+    else if (st.key === 'kanliPazarlik') drawPazarlik(ov, body, st);
+    /* GEÇ: olay kapanır (motor 'gec' kaydeder) */
+    back(t('lnSkipEv'));
+    ov.querySelector('.ln-foot .ln-back').onclick = (e) => { e.stopImmediatePropagation(); Game.levChoose('gec'); leaveNodeScene(); };
   }
-  /* LANETLİ BOYUT · KEMİK FALI — boss'tan önce isteğe bağlı: 6 taş 2 sn görünür, kapanır; 10 sn'de grup kuran 3 taşı seç */
-  function showFal(done) {
-    document.getElementById('falOv')?.remove();
-    const ov = document.createElement('div');
-    ov.id = 'falOv';
-    ov.className = 'pk-ov tone-violet altar-ov mg-ov';
-    ov.innerHTML = `<div class="pk-box"><div class="pk-title">${t('falTitle')}</div><div class="pk-sub-title">${t('falSub')}</div>`
-      + `<div class="pk-body fal-body"></div><div class="fal-timer"><i></i></div>`
-      + `<div class="pk-foot"><button class="ep-btn ep-blue fal-skip">${t('falSkip')}</button><button class="ep-btn fal-play">${t('falPlay')}</button></div></div>`;
-    const body = ov.querySelector('.fal-body'), foot = ov.querySelector('.pk-foot'), bar = ov.querySelector('.fal-timer i');
-    const finish = () => { ov.remove(); render(); if (done) done(); };
-    ov.querySelector('.fal-skip').addEventListener('click', finish);
-    ov.querySelector('.fal-play').addEventListener('click', () => {
-      const f = Game.falStart();
-      if (!f.ok) { finish(); return; }
-      foot.innerHTML = `<span class="pk-hint">${t('falWatch')}</span>`;
-      const picked = new Set();
-      const cells = f.tiles.map((tl) => {
-        const c = document.createElement('button');
-        c.className = 'fal-cell';
-        c.appendChild(tileEl({ ...tl }, false));
-        body.appendChild(c);
-        return c;
-      });
-      let timer = null, over = false;
-      const answer = () => {
-        if (over) return; over = true; clearTimeout(timer);
-        const r = Game.falAnswer([...picked]);
-        cells.forEach((c) => c.classList.remove('hidden-face'));
-        bar.style.transition = 'none';
-        foot.innerHTML = `<span class="pk-hint">${r.win ? t('falWin') : r.wrong ? t('falLose', r.wrong) : t('falNone')}</span>`;
-        const go = document.createElement('button');
-        go.className = 'ep-btn ep-blue'; go.textContent = t('takasGo');
-        go.addEventListener('click', finish);
-        foot.appendChild(go);
-        (r.win ? SFX.coin : SFX.crack)();
+  /* mini oyun girişi (ortak): solda ödül listesi, sağda oyunun önizlemesi, üç satır kural, giriş kartları */
+  function drawMiniOffer(body, leftHtml, previewHtml, rules) {
+    body.innerHTML = `<div class="md2">${leftHtml}<div class="md-table"><div class="md-row">${previewHtml}</div>`
+      + `<ul class="md-rules">${rules.map((r) => `<li>${lnHtml(r)}</li>`).join('')}</ul><div class="md-enter"></div></div></div>`;
+    miniEntryButtons(body.querySelector('.md-enter'));
+  }
+  function miniEntryButtons(row) {
+    const st = Game.levState(), coins = Game.state.coins;
+    const opts = [
+      { txt: t('evEnterCoin', st.entry), ok: coins >= st.entry, why: coins >= st.entry ? '' : t('lnWhy_coin'), run: () => Game.levEnter('coin') },
+      { txt: t('evEnterCurse'), ok: true, run: () => Game.levEnter('curse') },
+    ];
+    for (const o of opts) {
+      const b = document.createElement('button');
+      b.className = 'ln-opt md-in';
+      b.disabled = !o.ok;
+      b.innerHTML = lnOptHtml(o.txt, !o.ok && o.why);
+      b.addEventListener('click', () => { const r = o.run(); if (r && r.ok === false) { toast(r.error || '', false); return; } SFX.select(); render(); drawNodeScene(); });
+      row.appendChild(b);
+    }
+  }
+  /* KANLI PAZARLIK (2026-12-16 yeniden): jokerlerin doğrudan dizilir; her kartın altında iki karşılık — coin ya da lanet.
+     Tek tık: joker gider, karşılığı gelir. Verilemeyen joker soluk ve nedeni altında; joker yoksa boş durum yazısı. */
+  function drawPazarlik(ov, body, st) {
+    const s = Game.state, all = [...s.jokers.map((j) => [j, false]), ...s.backup.map((j) => [j, true])];
+    if (!all.length) { body.innerHTML = `<div class="pz-empty">${t('pzNone')}</div>`; return; }
+    body.innerHTML = `<div class="pz-wrap"><div class="ln-h">${t('pzHead')}</div><div class="pz-row"></div></div>`;
+    const row = body.querySelector('.pz-row');
+    for (const [j, bk] of all) {
+      const lock = Game.canSellJoker(j.id);
+      const coin = Game.jokerSellOf(j.key, j.rarity) * LEVENT.pazarlikMult;
+      const c = document.createElement('div');
+      c.className = `pz-card r-${j.rarity}` + (lock.ok ? '' : ' locked');
+      c.innerHTML = (bk ? `<div class="pz-tag">${t('pzBackup')}</div>` : '')
+        + `<div class="pz-art">${JOKER_ART.has(j.key) ? `<div class="col-jk-art jk-${j.key}"></div>` : `<div class="ln-jname">${T.name(j)}</div>`}</div>`
+        + (lock.ok ? `<button class="pz-btn pz-coin">${COIN}${coin}</button><button class="pz-btn pz-curse">${t('pzCurse', LEVENT.pazarlikCurse)}</button>`
+          : `<div class="pz-why">${t('pzLocked')}</div>`);
+      attachTip(c.querySelector('.pz-art'), { key: j.key, name: j.name, desc: j.desc || (JOKER_DEFS[j.key] || {}).desc || '', rarity: j.rarity }, {});
+      const give = (opt) => {
+        const r = Game.levChoose(opt, j.id);
+        if (!r.ok) { toast(r.error || '', false); return; }
+        hideTip(); SFX.lBargain(); render(); drawNodeScene();
       };
-      setTimeout(() => {
-        cells.forEach((c, i) => {
-          c.classList.add('hidden-face');
-          c.addEventListener('click', () => {
-            if (over) return;
-            const id = f.tiles[i].id;
-            if (picked.has(id)) { picked.delete(id); c.classList.remove('picked'); }
-            else if (picked.size < 3) { picked.add(id); c.classList.add('picked'); }
-            if (picked.size === 3) answer();
-          });
-        });
-        foot.innerHTML = `<span class="pk-hint">${t('falPick')}</span>`;
-        bar.style.transition = `width ${f.pickMs}ms linear`;
-        requestAnimationFrame(() => { bar.style.width = '0%'; });
-        timer = setTimeout(answer, f.pickMs);
-      }, f.showMs);
+      if (lock.ok) {
+        c.querySelector('.pz-coin').addEventListener('click', () => give('coin'));
+        c.querySelector('.pz-curse').addEventListener('click', () => give('curse'));
+      }
+      row.appendChild(c);
+    }
+  }
+  function ladderTxt(x) {
+    const parts = [`${COIN}${x.coin}`];
+    if (x.curse) parts.push(t('evCurseDown'));
+    if (x.pick) parts.push(t('evPick_' + x.pick));
+    return parts.join(' + ');
+  }
+  function drawEventResult(ov, body, st) {
+    const r = st.result || {};
+    let line = '';
+    if (r.kind === 'gec') line = t('evRes_gec');
+    else if (r.kind === 'crash') line = t('evRes_crash', r.curse);
+    else if (r.kind === 'stop' && !r.step) line = t('evRes_stop0');
+    else if (r.kind === 'win') line = t('evRes_win', r.step, ladderTxt({ coin: r.coin, curse: r.curse, pick: r.pick }));
+    else if (r.kind === 'hafiza') line = r.got.length ? t('evRes_hafiza', r.got.map(hafizaPairTxt).join(' · ')) : t('evRes_hafiza0');
+    else line = t('evRes_' + st.key + '_' + r.kind, r.coin, r.curse, r.joker, (r.reward && T.name(r.reward)) || '', r.uses);
+    body.innerHTML = lnResult(lnHtml(line));
+  }
+  function hafizaPairTxt(p) {
+    if (p.both) return t('hfOkey') + ' (' + p.both.map(hafizaPairTxt).join(', ') + ')';
+    if (p.coin) return `${COIN}${p.coin}`;
+    if (p.curse) return t(p.curse < 0 ? 'evCurseDown' : 'evCurseUp');
+    if (p.up) return T.upName(p.up, (UPGRADE_DEFS[p.up] || {}).name || p.up);
+    if (p.pick) return t('evPick_' + p.pick);
+    return '';
+  }
+
+  /* LANET MERDİVENİ (kullanıcı 2026-12-16: "baştan tasarla") — solda gerçek merdiven: 6 basamak, ödül tahtanın üstünde,
+     çıkılan basamaklar yanar yeşil, sıradaki basamak parlar. Sağda masa: açık taş | torba (kalan taş, Lanet Taşı), altında
+     iki büyük tahmin düğmesi (kaç taşın tuttuğu yazar) ve BIRAK (alınacak ödül). Giriş ekranı aynı masa: açık taş kapalı,
+     tahmin düğmelerinin yerinde kısa kural ve giriş kartları. */
+  function mdLadderHtml(st, step) {
+    return `<ol class="md-lad">` + st.ladder.map((x, i) => {
+      const cls = i < step ? 'got' : i === step ? 'next' : '';
+      const pick = x.pick ? ` pk-${x.pick}` : '';
+      return `<li class="md-rung ${cls}${pick}"><b>${i + 1}</b><span>${lnHtml(ladderTxt(x))}</span></li>`;
+    }).join('') + `</ol>`;
+  }
+  function mdBagHtml(left, curse) {
+    return `<div class="md-slot md-bagslot"><div class="md-cap">${t('mdBagCap')}</div><div class="md-stack"><i></i><i></i><i></i><b>${left}</b></div>`
+      + `<div class="md-bagline"><span class="md-ctile"></span>×<b>${curse}</b></div></div>`;
+  }
+  function drawMerdivenOffer(ov, body, st) {
+    drawMiniOffer(body, mdLadderHtml(st, 0),
+      `<div class="md-slot"><div class="md-cap">${t('mdOpenCap')}</div><div class="md-face md-hidden"></div></div>` + mdBagHtml(26 + LEVENT.merdivenCurse - 1, LEVENT.merdivenCurse),
+      [t('mdRule1'), t('mdRule2'), t('mdRule3', LEVENT.merdivenCurse)]);
+    body.querySelector('.md-ctile').appendChild(curseTileEl());
+  }
+  function drawMerdiven(ov, body, st) {
+    const m = st.m, L = st.ladder.length;
+    ov.querySelector('.ln-sub').innerHTML = lnHtml(t('mdStep', m.step, L));
+    body.innerHTML = `<div class="md2">${mdLadderHtml(st, m.step)}<div class="md-table">`
+      + `<div class="md-row"><div class="md-slot"><div class="md-cap">${t('mdOpenCap')}</div><div class="md-face"></div></div>`
+      + mdBagHtml(m.left, m.curseLeft) + `</div>`
+      + `<div class="md-guess"><button class="ln-opt md-hi"><span class="md-arr up"></span><span class="lo-h">${t('mdHi')}</span><span class="lo-d">${lnHtml(t('mdFits', m.hi))}</span></button>`
+      + `<button class="ln-opt md-lo"><span class="md-arr dn"></span><span class="lo-h">${t('mdLo')}</span><span class="lo-d">${lnHtml(t('mdFits', m.lo))}</span></button></div>`
+      + `<button class="md-stop" ${m.step ? '' : 'disabled'}>${m.step ? lnHtml(t('mdStop', ladderTxt(st.ladder[m.step - 1]))) : t('mdStop0')}</button>`
+      + `</div></div>`;
+    body.querySelector('.md-ctile').appendChild(curseTileEl());
+    const face = body.querySelector('.md-face');
+    face.appendChild(tileEl({ id: -950, color: 'black', number: m.cur }, false));
+    const guess = (dir) => {
+      const r = Game.merdivenGuess(dir);
+      if (!r.ok) return;
+      face.innerHTML = '';
+      face.appendChild(r.tile === 'L' ? curseTileEl() : tileEl({ id: -951, color: 'black', number: r.tile }, false));
+      face.classList.add(r.crashed ? 'bad' : 'ok');
+      if (r.crashed) body.querySelectorAll('.md-rung.got, .md-rung.next').forEach((x) => x.classList.add('burn'));
+      else { const nx = body.querySelector('.md-rung.next'); if (nx) { nx.classList.remove('next'); nx.classList.add('got', 'pop'); } }
+      (r.crashed ? SFX.lBurn : SFX.lStep)();
+      body.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+      setTimeout(() => { render(); drawNodeScene(); }, r.crashed ? 1200 : 700);
+    };
+    body.querySelector('.md-hi').addEventListener('click', () => guess('hi'));
+    body.querySelector('.md-lo').addEventListener('click', () => guess('lo'));
+    body.querySelector('.md-stop').addEventListener('click', () => { Game.levStop(); SFX.lReward(); render(); drawNodeScene(); });
+  }
+
+  /* ÇEVRİLEN TAŞ: arkası kapalı taş (deste arkası), çevrilince yüzü; flip 3B döner */
+  function flipTileEl(faceEl, down) {
+    const w = document.createElement('div');
+    w.className = 'fl';
+    w.innerHTML = `<div class="fl-in${down ? ' down' : ''}"><div class="fl-f"></div><div class="fl-b"></div></div>`;
+    if (faceEl) w.querySelector('.fl-f').appendChild(faceEl);
+    return w;
+  }
+  const HF_FACES = ['kirmizi', 'mavi', 'sari', 'siyah', 'okey', 'lanet'];
+  function hfRewardTxt(f, E) {
+    return f === 'kirmizi' ? `<b>$${E}</b>` : f === 'mavi' ? `<b>${t('evCurseDown')}</b>` : f === 'sari' ? t('hfR_sari')
+      : f === 'siyah' ? `<b>${t('evPick_rare')}</b>` : f === 'okey' ? t('hfR_okey') : `<b class="bad">${t('evCurseUp')}</b>`;
+  }
+  /* sol panel: eş ödülleri (taş + ödül); bulunan eşler yeşil */
+  function hfLegendHtml(st, got) {
+    const done = new Set((got || []).map((p) => p.face));
+    return `<div class="hf-side"><div class="hf-cap">${t('hfPairsCap')}</div>` + HF_FACES.map((f) =>
+      `<div class="hf-li f-${f}${done.has(f) ? ' got' : ''}"><span class="hf-chip" data-f="${f}"></span><span>${lnHtml(hfRewardTxt(f, st.entry))}</span></div>`).join('') + `</div>`;
+  }
+  function hfChips(body) {
+    body.querySelectorAll('.hf-chip').forEach((x) => x.appendChild(hafizaFace(x.dataset.f)));
+  }
+  function drawHafizaOffer(ov, body, st) {
+    let prev = '';
+    for (let i = 0; i < 12; i++) prev += `<i></i>`;
+    drawMiniOffer(body, hfLegendHtml(st, []), `<div class="hf-mini">${prev}</div>`,
+      [t('hfRule1'), t('hfRule2', LEVENT.hafizaMoves), t('hfRule3')]);
+    hfChips(body);
+  }
+  /* KEMİK HAFIZASI — 12 kapalı taş; tıklanan taş flip eder, eş bulununca iki taş söner ve soldaki ödül yeşile döner */
+  function drawHafiza(ov, body, st) {
+    const h = st.h;
+    let pips = '';
+    for (let i = 0; i < LEVENT.hafizaMoves; i++) pips += `<i class="${i < h.moves ? 'on' : ''}"></i>`;
+    ov.querySelector('.ln-sub').innerHTML = `<span class="hf-moves">${t('hfMovesCap')} ${pips}</span>`;
+    body.innerHTML = `<div class="md2">${hfLegendHtml(st, h.got)}<div class="hf-grid"></div></div>`;
+    hfChips(body);
+    const grid = body.querySelector('.hf-grid');
+    h.cards.forEach((c, i) => {
+      const b = document.createElement('button');
+      b.className = 'hf-card' + (c.gone ? ' gone' : '');
+      const fl = flipTileEl(c.face ? hafizaFace(c.face) : null, !c.face);
+      b.appendChild(fl);
+      if (!c.gone && !c.face) b.addEventListener('click', () => {
+        if (grid.classList.contains('busy')) return;
+        const r = Game.hafizaFlip(i);
+        if (!r.ok) return;
+        SFX.lFlip();
+        fl.querySelector('.fl-f').appendChild(hafizaFace(r.face));
+        fl.querySelector('.fl-in').classList.remove('down');      // taş döner
+        if (r.moves === undefined) return;                          // ilk taş: ikinciyi bekle
+        grid.classList.add('busy');
+        if (r.pair) SFX.lPair(); else if (r.moves !== undefined) SFX.lNoMatch();
+        setTimeout(() => { render(); drawNodeScene(); }, r.pair ? 650 : 1000);   // eş değil: taşlar geri döner
+      });
+      grid.appendChild(b);
     });
-    document.body.appendChild(ov);
-    Hints.show('fal');   // P135 — ilk Kemik Falı (OYNA'dan önce: ezber süresi ipucu kapanınca başlar)
+  }
+  function hafizaFace(face) {
+    if (face === 'lanet') return curseTileEl();
+    if (face === 'okey') return tileEl({ id: -960, color: Game.state.okey.color, number: Game.state.okey.number, isOkeyReal: true }, false);
+    const col = { kirmizi: 'red', mavi: 'blue', sari: 'yellow', siyah: 'black' }[face];
+    return tileEl({ id: -961, color: col, number: { kirmizi: 13, mavi: 1, sari: 7, siyah: 11 }[face] }, false);
+  }
+
+  /* KAYIP OKEY (2026-12-16 yeniden, kullanıcı: "taşların hareketlerini el yapacak, arkaları dönük olacak, açınca flip") —
+     örtü yok: okey ve öbür taşlar açık dizilir; lanetli el her taşı tek tek hızlıca kapatır; sonra her takası el yapar:
+     taşı kavrar, yukarı kaldırır, öbür taşın yerine taşır (öbür taş alttan geçer, taşlar üst üste binmez), bırakır.
+     Seçilen taş flip ile açılır; yanlışsa okeyin taşı da açılır. Motor aynı: takaslar + elin takası, cevap değişmez. */
+  function kyFaces(n, start) {
+    const ok = Game.state.okey, out = [];
+    const kk = Game.state.lnode.ev.k;
+    let seed = ((kk ? kk.step : 0) + 1) * 7 + n;
+    for (let i = 0; i < n; i++) {
+      if (i === start) { out.push({ id: -970, color: ok.color, number: ok.number, isOkeyReal: true }); continue; }
+      seed = (seed * 9301 + 49297) % 233280;
+      let num = 1 + (seed % 13); if (num === ok.number) num = num % 13 + 1;
+      out.push({ id: -971 - i, color: ['red', 'blue', 'black', 'yellow'][(seed >> 3) % 4], number: num });
+    }
+    return out;
+  }
+  /* Kayıp Okey ödülleri: masanın altında yatay basamak şeridi (Merdiven'in dikey merdiveninden ayrı, kullanıcı 2026-12-16) */
+  function kyTrackHtml(st, step) {
+    return `<div class="ky-track">` + st.ladder.map((x, i) => {
+      const cls = i < step ? ' got' : i === step ? ' next' : '';
+      return `<div class="ky-st${cls}${x.pick ? ' pk-' + x.pick : ''}"><b>${i + 1}</b><span>${lnHtml(ladderTxt(x))}</span></div>`;
+    }).join('') + `</div>`;
+  }
+  /* giriş: oyunun kendi düzeni — açık taşlar (okey işaretli), altında ödül şeridi, kurallar ve giriş kartları yan yana */
+  function drawKayipOffer(ov, body, st) {
+    body.innerHTML = `<div class="ky-col"><div class="ky-prev"><div class="ky-p"></div><div class="ky-p ok"></div><div class="ky-p"></div></div>`
+      + kyTrackHtml(st, 0) + `<div class="ky-entry"><ul class="md-rules">${[t('kyRule1'), t('kyRule2'), t('kyRule3')].map((r) => `<li>${lnHtml(r)}</li>`).join('')}</ul><div class="md-enter"></div></div></div>`;
+    const ps = body.querySelectorAll('.ky-p');
+    ps.forEach((p, i) => p.appendChild(flipTileEl(i === 1 ? tileEl({ id: -975, color: Game.state.okey.color, number: Game.state.okey.number, isOkeyReal: true }, false) : tileEl(kyFaces(3, 1)[i], false), false)));
+    miniEntryButtons(body.querySelector('.md-enter'));
+  }
+  function drawKayip(ov, body, st) {
+    const k = st.k, R = k.round;
+    const n = k.cups, TW = 120, GAP = 40, W = n * TW + (n - 1) * GAP;
+    ov.querySelector('.ln-sub').innerHTML = lnHtml(t('kyStep', k.step + 1, LEVENT.ladder.length));
+    body.innerHTML = `<div class="ky-col">`
+      + `<div class="ky-table" style="width:${W}px"><img class="ky-hand" src="assets/game/lanetli-el/el1.png" alt=""></div>`
+      + `<div class="ky-msg">${t('kyWatch')}</div>` + kyTrackHtml(st, k.step)
+      + `<button class="md-stop ky-stop" ${k.step ? '' : 'disabled'}>${k.step ? lnHtml(t('mdStop', ladderTxt(st.ladder[k.step - 1]))) : t('mdStop0')}</button></div>`;
+    const table = body.querySelector('.ky-table'), msg = body.querySelector('.ky-msg'), hand = table.querySelector('.ky-hand');
+    const stopBtn = body.querySelector('.ky-stop');
+    const xOf = (slot) => slot * (TW + GAP);
+    const faces = kyFaces(n, R.start);
+    const tiles = [];   // tiles[i] = başta i. yuvadaki taş; slot = şu an bulunduğu yer
+    for (let i = 0; i < n; i++) {
+      const el = document.createElement('button');
+      el.className = 'ky-t';
+      el.style.left = xOf(i) + 'px';
+      el.disabled = true;
+      el.appendChild(flipTileEl(tileEl(faces[i], false), false));
+      table.appendChild(el);
+      tiles.push({ el, slot: i, okey: i === R.start });
+    }
+    const bySlot = (slot) => tiles.find((x) => x.slot === slot);
+    const speed = R.speed || 1, ms = Math.round(520 / speed);
+    table.style.setProperty('--ky-ms', ms + 'ms');
+    const sleep = (t2) => new Promise((res) => setTimeout(res, t2));
+    const alive = () => document.body.contains(table);
+    const frame = (f) => { hand.src = `assets/game/lanetli-el/el${f}.png`; };
+    const handTo = (slot) => { hand.style.left = (xOf(slot) + TW / 2) + 'px'; };
+    const swap = async (a, b) => {
+      const ta = bySlot(a), tb = bySlot(b);
+      handTo(a); frame(2); await sleep(ms * 0.45); if (!alive()) return;
+      frame(4); hand.classList.add('grab'); ta.el.classList.add('up'); tb.el.classList.add('dip'); SFX.lGrab();
+      await sleep(ms * 0.35);
+      ta.slot = b; tb.slot = a;
+      ta.el.style.left = xOf(b) + 'px'; tb.el.style.left = xOf(a) + 'px'; handTo(b); SFX.lSlide();
+      await sleep(ms * 0.75);
+      ta.el.classList.remove('up'); tb.el.classList.remove('dip'); hand.classList.remove('grab'); frame(5);
+      await sleep(ms * 0.35);
+    };
+    const run = async () => {
+      await sleep(1100); if (!alive()) return;
+      /* el iner, her taşı soldan sağa hızlıca kapatır */
+      handTo(0); frame(1); hand.classList.add('in'); SFX.lHand(); await sleep(320);
+      for (let i = 0; i < n; i++) {
+        if (!alive()) return;
+        handTo(i); frame(3); await sleep(Math.round(190 / speed));
+        frame(4); bySlot(i).el.querySelector('.fl-in').classList.add('down'); SFX.lFlip();
+        await sleep(Math.round(170 / speed));
+      }
+      await sleep(250);
+      for (const [a, b] of [...R.swaps, R.hand]) { if (!alive()) return; await swap(a, b); }
+      frame(6); await sleep(140); frame(1); handTo((n - 1) / 2); hand.classList.add('idle'); await sleep(350); if (!alive()) return;
+      msg.textContent = t('kyPick');
+      table.classList.add('pick');
+      tiles.forEach((x) => { x.el.disabled = false; });
+    };
+    tiles.forEach((x) => x.el.addEventListener('click', () => {
+      tiles.forEach((y) => { y.el.disabled = true; });
+      table.classList.remove('pick'); hand.classList.remove('in', 'idle');
+      const r = Game.kayipPick(x.slot);
+      if (!r.ok) return;
+      x.el.querySelector('.fl-in').classList.remove('down');
+      if (!r.right) { x.el.classList.add('wrong'); setTimeout(() => bySlot(r.answer).el.querySelector('.fl-in').classList.remove('down'), 450); }
+      else x.el.classList.add('right');
+      msg.textContent = r.right ? t('kyRight') : t('kyWrong');
+      (r.right ? SFX.lRight : SFX.lWrong)();
+      stopBtn.disabled = true;
+      setTimeout(() => { render(); drawNodeScene(); }, 1600);
+    }));
+    stopBtn.addEventListener('click', () => { Game.levStop(); render(); drawNodeScene(); });
+    run();
+  }
+
+  /* LANET TAŞI — sayısız taş, kullanıcının çizimi (mini oyunlarda da aynı) */
+  function curseTileEl() {
+    const d = document.createElement('div');
+    d.className = 'tile curse-tile';
+    return d;
   }
 
   function packOverlay(kind, titleKey) {
+    SFX.pack();
     const ov = document.createElement('div');
     ov.id = 'packOv';
     ov.className = `pk-ov tone-${(PACK_DEFS[kind] || PACK_DEFS.special).tone}`;
     ov.innerHTML =
       `<div class="pk-box">` +
-      `<div class="pk-title">${(PACK_DEFS[kind] || PACK_DEFS.special).icon} ${t(titleKey)}</div>` +
+      `<div class="pk-title">${t(titleKey)}</div>` +
       `<div class="pk-sub-title">${t('packName_' + kind)}</div>` +
       `<div class="pk-body"></div>` +
       `<div class="pk-foot"></div></div>`;
@@ -10852,14 +11443,19 @@
       const c = document.createElement('button');
       c.className = `pk-card r-${opt.rarity || 'special'}`;
       c.style.animationDelay = `${oi * 0.11}s`;
-      c.innerHTML = packFaceHtml(opt) + `<div class="pk-desc">${packFaceDesc(opt)}</div>`;
+      /* joker / değnek yalnız çizimiyle; özel taşın çizimi rengini ve sayısını göstermediği için onlar yazılı kalır.
+         Ad ve açıklama ipucunda (kullanıcı 2026-12-13) */
+      if (opt.type === 'joker' || opt.type === 'consum') {
+        c.classList.add('pk-artonly');
+        c.innerHTML = opt.type === 'consum' ? `<div class="col-cs-art cs-${opt.key} bp-art"></div>` : `<div class="col-jk-art jk-${opt.key} bp-art"></div>`;
+      } else c.innerHTML = packFaceHtml(opt);
       packTip(c, opt);
       c.addEventListener('click', () => {
         if (ov.dataset.done) return;
         ov.dataset.done = '1';
         const r = Game.choosePackOption(res.index, oi);
         if (!r.ok) { toast(r.error); delete ov.dataset.done; return; }
-        SFX.coin();
+        SFX.select();
         // seçilmeyenler soluklaşıp düşer, seçilen büyür
         [...body.children].forEach((el2, i) => el2.classList.add(i === oi ? 'pk-won' : 'pk-lost'));
         notify([packOutLine(r.got)], true, { quiet: true });   // çark zaten gösterdi
@@ -10905,7 +11501,7 @@
         const c = document.createElement('div');
         c.className = `pk-rcard r-${x.rarity || 'special'}`;
         c.style.animationDelay = `${i * 0.09}s`;
-        const hasArt = (x.type === 'joker' && JOKER_ART.has(x.key)) || (x.type === 'consum' && CONSUM_ART.has(x.key));
+        const hasArt = (x.type === 'joker' && JOKER_ART.has(x.key)) || x.type === 'consum';
         c.innerHTML = hasArt ? reelFaceHtml(x) : packFaceHtml(x);   // kullanıcı 2026-10-29: çizimli, açıklamasız · P121: ad da yazmaz (üstüne gelince ipucunda)
         packTip(c, x);
         rw.appendChild(c);
@@ -10999,9 +11595,9 @@
     const s = Game.state;
     if (!s.store) return;
     setTimeout(lbRot, 30);
-    document.getElementById('btnAltar')?.remove();   // sunak artık store'dan önce kendiliğinden açılıyor
+    renderCurseBuyBtn();   // Lanetli Run: store'da lanet satın alma
     renderCurse();
-    renderTotems();
+    renderBags();
     hideTip();
     /* P65 — haritanın sol sütunu, $ kutusu, joker paneli ve destesiyle
        BİREBİR aynı içerik (bkz. renderMap). Kalıcı çarpan satırı haritada
@@ -11069,7 +11665,7 @@
       card.innerHTML =
         `<div class="st-frame">` +
         (jArt ? `<div class="s-ico s-jk-art jk-${item.key}"></div>`
-          : `<div class="s-ico ico-${item.rarity}">${disguised ? '🀫' : jokerIcon(item.key)}</div>`) +
+          : `<div class="s-ico ico-${item.rarity}">${disguised ? '🀫' : ''}</div>`) +
         `</div>` +
         (!item.sold && !ownedEver.has(item.key) ? `<span class="badge-new">${t('newBadge')}</span>` : '');
       attachTip(card, { name: T.name(item), desc: T.desc(item), accent: item.rarity,
@@ -11143,20 +11739,12 @@
     const c = s.store.consumable;
     if (c) {
       const card = document.createElement('div');
-      const cArt = CONSUM_ART.has(c.key);
-      card.className = `store-item viz r-consum r-${c.rarity || 'common'}` + (cArt ? ' art-card' : '') + (c.sold ? ' sold-out' : '');
-      /* P41 (kullanıcı isteği 2026-09-14) — ÇİZİMİ OLAN DEĞNEK STORE'DA YALNIZ
-         ÇİZİMİYLE: nadirlik satırı, ad ve etki çipi yok — üstüne gelince
-         tooltip'te zaten yazıyor. Altta Satın Al kalır; Anarşist işareti
-         (⚡) tooltip'in kategori satırına geçti. Çizimi olmayan değnek eski
-         kart düzeninde kalır. */
+      card.className = `store-item viz r-consum r-${c.rarity || 'common'} art-card` + (c.sold ? ' sold-out' : '');
+      /* P41 (kullanıcı isteği 2026-09-14) — DEĞNEK STORE'DA YALNIZ ÇİZİMİYLE: nadirlik satırı, ad ve etki
+         çipi yok — üstüne gelince tooltip'te zaten yazıyor. Altta Satın Al kalır; Anarşist işareti
+         (⚡) tooltip'in kategori satırına geçti. */
       card.classList.add('st-it');
-      card.innerHTML = cArt
-        ? `<div class="st-frame"><div class="s-ico ico-consum cs-art cs-${c.key}"></div></div>`
-        : `<div class="s-rarity">${T.rarity(c.rarity || 'common')} · ${t('consumRarity')}${s.store.anarchist ? ' · Anarşist' : ''}</div>` +
-          `<div class="st-frame"><div class="s-ico ico-consum">${c.icon}</div></div>` +
-          `<div class="s-name">${T.consumName(c.key, c.name)}</div>` +
-          chipsHtml(T.consumDesc(c.key, c.desc));
+      card.innerHTML = `<div class="st-frame"><div class="s-ico ico-consum cs-art cs-${c.key}"></div></div>`;
       /* PLAYTEST 9 · GRUP M: "envanterde en fazla 3 taşınır" cümlesi
          KALDIRILDI — aynı bilgi zaten TÜKETİLEBİLİR başlığının yanındaki
          sayaçta (0/3) duruyor, açıklamada tekrar etmesi gürültüydü. */
@@ -11195,8 +11783,8 @@
        da çizilmiyor. Grup F'te bu kartın altındaki ad yazısı
        kaldırılmıştı; kart tümden gidince o düzeltme de konusuz kaldı. */
 
-    /* Gizli Paketler (Grup D) — üç tür, her biri farklı ikon + renk kodlu
-       kartla çıkar; oyuncu paketi AÇMADAN ÖNCE içinde ne olduğunu bilir. */
+    /* Gizli Paketler (Grup D) — üç tür, her biri kendi Figma çizimiyle (STORE_PAKETLER 655:2,
+       `.pka-<tür>` → assets/game/pack) çıkar; oyuncu paketi AÇMADAN ÖNCE içinde ne olduğunu bilir. */
     (s.store.packs || []).forEach((pk, pi) => {
       const def = PACK_DEFS[pk.kind] || PACK_DEFS.special;
       const card = document.createElement('div');
@@ -11207,7 +11795,7 @@
            "seçim bekleniyor" der — satın alma butonu bir daha çıkmaz. */
         card.innerHTML =
           `<div class="s-rarity">${t('packRarity_' + pk.kind)}</div>` +
-          `<div class="st-frame"><div class="s-ico ico-pack">${def.icon}</div></div>` +
+          `<div class="st-frame"><div class="s-ico ico-pack pka-${def.kind}"></div></div>` +
           `<div class="s-name s-sold">${pk.pending ? t('packPending') : t('opened')}</div>` +
           (pk.contents ? `<div class="s-pack-out">${pk.contents.map(packOutHtml).join('<hr>')}</div>` : '');
         /* P65: çerçeve küçük — paketten çıkanlar üstüne gelince tooltip'te */
@@ -11217,7 +11805,7 @@
       } else {
         card.innerHTML =
           `<div class="s-rarity">${t('packRarity_' + pk.kind)}${s.store.anarchist ? ' · Anarşist' : ''}</div>` +
-          `<div class="st-frame"><div class="s-ico ico-pack">${def.icon}</div></div>` +
+          `<div class="st-frame"><div class="s-ico ico-pack pka-${def.kind}"></div></div>` +
           /* GRUP G (2026-09-07): `.pack-q` gizem tipografisidir (19px,
              harf arası 2px, sallanma) ve yalnız "???" adlı paketlere
              yakışır. 2'li Özel Taş Paketi'nin ADI VAR — normal kart adı
@@ -11322,7 +11910,7 @@
       c.animate([{ transform: 'scaleX(0) translateY(-10px)' }, { transform: 'scaleX(0) translateY(-10px)', offset: .01 },
         { transform: 'scaleX(1.08) translateY(-6px)', offset: .7 }, { transform: 'none' }],
         { duration: 340 * fxK(), delay: i * 90 * fxK(), easing: 'ease-out', fill: 'backwards' });
-      setTimeout(() => beep(700 + i * 120, .04, 'triangle', .05), i * 90 * fxK());
+      setTimeout(() => SFX.shelf(), i * 90 * fxK());
     });
   });
 
@@ -11528,7 +12116,7 @@
     const boss = Game.isBossRound && Game.isBossRound() && s.boss;
     const art = boss && JOKER_ART.has(s.boss.key)
       ? `<div class="ep-def-art art-joker jk-${s.boss.key}"></div>` : '';
-    const why = s.bossFail ? T.ev(s.bossFail)
+    const why = s.bossFail ? emphEv(T.ev(s.bossFail))
       : s.katla ? t('katlaLostBody', s.katla.base, s.target)
       : t('epScoreOf', s.score, s.target);
     const left =
@@ -11561,7 +12149,7 @@
     const res = Game.completeRun();
     const st0 = res.stats || Game.runStats();
     clearSave();
-    SFX.win();
+    SFX.runWin();
     /* GRUP R (P20) — İLK TEMEL RUN TAMAMLANDI: kilitler açılır.
        Trainer run'ı kayıt yazmaz, bu yüzden kilidi de açmaz. */
     let openedModes = [];
@@ -11642,16 +12230,18 @@
      Eskiden `UP_STATS` adlı elle yazılmış bir tablo vardı ve motordaki
      sayılar buff'lanınca güncellenmeyi unuttu: kart "+0.5x" rozetiyle
      "kalıcı +0.8x" açıklamasını yan yana gösteriyordu (Coin Kasası
-     25/40, Zanaatkâr 2/3, Nazar Boncuğu %5/%8 aynı durumdaydı).
+     25/40, Zanaatkâr 2/3, Kırmızı İp %5/%8 aynı durumdaydı).
      Rozetler artık motordaki tanımın `stats` alanından gelir; o alan da
      açıklama metniyle BİRLİKTE tek bir sabitten (UP_VAL) üretilir, yani
      ikisinin ayrışması artık mümkün değil. */
   const UP_REEL_LEN = 9;
 
+  /* güçlendirme çizimleri (Figma 693:525, 2026-12-16) — yolları style.css .up-art.up-<anahtar>; Vitrin,
+     Kırmızı İp, Mihenk Taşı ve Cep Saati'nin çizimi gelene kadar simgesi aynı sekizgende */
+  const upArtHtml = (key, cls = 'up-icon') => `<div class="${cls} up-art up-${key}"></div>`;   // her güçlendirmenin çizimi var (Figma 693:525)
   function upFaceHtml(key) {
     const def = UPGRADE_DEFS[key];
-    return `<div class="up-icon">${def.icon}</div>` +
-      `<div class="up-name">${T.upName(key, def.name)}</div>`;
+    return upArtHtml(key) + `<div class="up-name">${T.upName(key, def.name)}</div>`;
   }
 
   function showUpgradeScene(spin = true) {
@@ -11735,7 +12325,7 @@
   function grantUpgrades() {
     const r = Game.rollStageUpgrades();
     if (!r.ok || r.already) return;
-    SFX.win();
+    SFX.upgrade();
     notify(r.notes);
     el.btnUpContinue.disabled = false;
     el.upCoins.innerHTML = `${COIN}${Game.state.coins}`;   // Coin Kasası anında yansısın
@@ -11846,30 +12436,17 @@
     'hileliZar', 'sansliZar', 'yanki', 'zincir', 'kumarbaz', 'bitki', 'yankee', 'ayna',
     /* 2026-10-29 · Figma COMMON-JOKERLER 520:13 — Common çizimleri (25 kart, 2026-10-30 tamamlandı) */
     'sayiTapinagi', 'anarsist', 'bereket', 'copcu', 'ikizler', 'islemeci', 'kucukTas', 'takim', 'kalabalikPer', 'ciftFirtina', 'renkUstasi', 'uzunKosu', 'kosucu',
-    'ciftVurus', 'sunger', 'fisUstasi', 'fisilti', 'buyukTas', 'mezarci', 'tekRenkRuhu', 'hizliTuketici', 'kartSayici', 'doluEl', 'bosCep', 'seriAcici']);   // Common 25 (P119b: + Timsah, Kart Sayıcı, Dolu Bardak, Boş Bardak, Domino — tüm Common'lar çizildi) · Common 20: + Boks Eldiveni, Kumarhane Fiş Kulesi, Lanetli Sünger / Fısıltı / Mezarcı, Dev Kabak (Figma 'Balkabağı'), Boya Fırçası   // P105 · Figma 488:85 Krupiye (kumarhane Legendary)   // P105 · Figma 485:2 Bungee_gum / 485:35 Renk_körü / 485:21 Two_face
+    'ciftVurus', 'sunger', 'fisUstasi', 'fisilti', 'buyukTas', 'mezarci', 'tekRenkRuhu', 'hizliTuketici', 'kartSayici', 'doluEl', 'bosCep', 'seriAcici',
+    /* 2026-12-10 · Lanetli jokerler (Figma 661:*) — artık her jokerin çizimi var */
+    'karaMum', 'rehinci', 'anomali', 'fosil', 'kabus', 'lanetTaci', 'kuklaUstasi', 'zamanTefecisi']);   // Common 25 (P119b: + Timsah, Kart Sayıcı, Dolu Bardak, Boş Bardak, Domino — tüm Common'lar çizildi) · Common 20: + Boks Eldiveni, Kumarhane Fiş Kulesi, Lanetli Sünger / Fısıltı / Mezarcı, Dev Kabak (Figma 'Balkabağı'), Boya Fırçası   // P105 · Figma 488:85 Krupiye (kumarhane Legendary)   // P105 · Figma 485:2 Bungee_gum / 485:35 Renk_körü / 485:21 Two_face
 
   const SPECIAL_ART = new Set(['altin', 'gumus', 'bakir', 'zumrut',
     'karaDelikTasi', 'aynaTasi', 'yildizTasi', 'zamanTasi', 'ates',
     'yankiTasi', 'ayTasi']);   // ayTasi: 2026-10-29 · Figma 540:4163 (V1)
 
-  /* DEĞNEK GÖRSELLERİ (2026-09-09) — Figma OKEY-101 node 295:176 "TOTEMLER"
-     (9 çizim, 81 × 110). `SPECIAL_ART` / `JOKER_ART` ile birebir aynı desen:
-     küme "bu değneğin çizimi var mı?" sorusunu yanıtlar, YOL BURADA DURMAZ —
-     sınıf adı `cs-<key>` verilir, dosya yolu style.css'teki `--cs-art`
-     satırlarından gelir (standalone derleyicisi yalnız sabit url(...)
-     yazılarını base64'e çevirebiliyor). Eşleşme Figma katman adından:
-     USTURA → zimpara (kartın adı Ustura, anahtar kayıt uyumu için zimpara),
-     KUM_SAATİ → zamanKumu, CORONATION → tac; kalanı adıyla aynı.
-     19 değneğin kalan 10'unun çizimi henüz yok: koleksiyonda BLANK kart
-     arkası (boss joker emsali), store/envanter/pakette emoji ikon. Yeni
-     çizim gelince buraya anahtar, style.css'e bir `--cs-art` satırı. */
-  /* P37 (2026-09-13) — Figma 295:176 güncellendi: 20 değneğin 20'si çizimli.
-     P38b (2026-09-14): frame nadirlik satırlarına ayrıldı, Boya Kabı da eklendi;
-     20 çizim baştan alındı. Figma'daki "DERİN_NEFES" = Derin Nefes (`altinCanak`). */
-  const CONSUM_ART = new Set(['zimpara', 'cekic', 'boya', 'muska', 'kumbara',
-    'yildizTozu', 'gumusVernik', 'zamanKumu', 'tac',
-    'balKupu', 'kopyaci', 'miknatis', 'altinCanak', 'altinOran', 'tacirMektubu',
-    'klonSisesi', 'heybe', 'ferman', 'okeyMuhru', 'simyaSisesi']);
+  /* DEĞNEK GÖRSELLERİ — Figma LUSORIA 295:176 "DEĞNEKLER": her değneğin çizimi var (2026-12-13: 9 lanetli değnek
+     de geldi). Sınıf adı `cs-<key>`, dosya yolu style.css'teki `--cs-art` satırlarından gelir (standalone derleyicisi
+     yalnız sabit url(...) yazılarını base64'e çevirebiliyor). Yeni değnek eklenirse style.css'e bir satır. */
 
   /* P54 (kullanıcı isteği 2026-09-29) — KOLEKSİYON KARTLARI ORTAK KURUCU.
      Trainer kurulumu da jokerleri/değnekleri/özel taşları koleksiyondaki
@@ -11963,18 +12540,60 @@
     ov.addEventListener('click', (e) => { if (e.target === ov) close(); });
     document.addEventListener('keydown', onKey, true);
     document.body.appendChild(ov);
-    SFX.tick();
+    SFX.open();
   }
   function colConsumCard(def) {
     const tile2 = document.createElement('div');
-    const has = CONSUM_ART.has(def.key);
-    tile2.className = 'col-cs-card' + (has ? '' : ' blank');
-    tile2.innerHTML = `<div class="col-cs-art${has ? ' cs-' + def.key : ''}"></div>`;
+    tile2.className = 'col-cs-card';
+    tile2.innerHTML = `<div class="col-cs-art cs-${def.key}"></div>`;
     attachTip(tile2, { name: T.consumName(def.key, def.name),
       rarityText: `${T.rarity(def.rarity || 'common')} · ${t('consumTag')}`,
       accent: def.rarity || 'common',
       desc: T.consumDesc(def.key, def.desc) }, {});
     return tile2;
+  }
+  /* TAŞ HÂLLERİ (prototip koleksiyonu) — Figma'da verilen çizimler, özel taş kartları gibi SAYISIZ; joker ve boss
+     varyantı aynı çizim olduğu için tek kart (ipucunda ikisinin de etkisi). Lanetli Boyut'un taş hâlleri
+     (Çürük, Anomali, Dokunaç Kilidi, Lanetli Taş) yeniden kurgulandığı için burada yok. */
+  function tileVariants() {
+    const V = (key, cls, color, name, tag, desc, o = {}) => ({ key: 'v_' + key, variant: true, cls, color, name, tag, desc, ...o });
+    const f = (k, ...a) => { const v = t(k, ...a); return typeof v === 'function' ? v() : v; };
+    const both = (j, b) => `${j} ${t('bossMarkTag')}: ${b}`;
+    return [
+      V('stoned', 'stoned', 'red', t('stonedName'), t('stonedTag'), t('stonedDesc')),
+      V('ff', 'ff-mark', 'blue', t('ffMarkName'), t('ffMarkTag'), both(t('ffMarkDesc', t('ffMarkValAny')), t('bossFfDesc'))),
+      V('moonTemp', 'sp-ayTasiTam', 'black', t('moonTempName'), t('moonTempTag'), f('moonTempDesc')),
+      V('sewn', 'bm-sewn ta-art ta-dikili', 'yellow', t('bossSewnName'), t('extraTileTag'), both(f('sewnTileDesc'), t('bossSewnDesc'))),
+      V('zombie', 'bm-inf ta-art ta-zombie', 'blue', t('zombieTileName'), t('extraTileTag'), both(f('zombieTileDesc'), t('bossInfectedDesc'))),
+      V('glitch', 'bm-glitch ta-art ta-glitch', 'yellow', t('jokerGlitchName'), t('extraTileTag'), both(f('jokerGlitchDesc'), t('bossGlitchDesc'))),
+      V('alien', 'src-alien ta-art ta-uzayliKopya', 'blue', t('alienTileName'), t('extraTileTag'), f('alienTileDesc')),
+      V('plague', 'src-plague ta-art ta-hasta', 'black', t('plagueTileName'), t('extraTileTag'), f('plagueTileDesc')),
+      V('revived', 'src-revived ta-art ta-diriltilmis', 'yellow', t('revivedTileName'), t('extraTileTag'), f('revivedTileDesc')),
+      V('stitched', 'src-stitched ta-art ta-ucube', 'red', t('stitchedTileName'), t('extraTileTag'), f('stitchedTileDesc')),
+      V('hipno', 'hipno ta-art ta-hipnoz', 'blue', t('hipnoName'), t('hipnoTag'), t('hipnoDesc')),
+      V('apple', 'okey ta-art ta-elma', 'red', t('appleTileName'), t('appleTileTag'), f('appleTileDesc')),
+      V('fossil', 'fossil-tile ta-art ta-fosil', 'black', t('fossilName'), t('cursedTag'), t('fossilDesc', 1)),
+      V('kabus', 'kabus-tile ta-art ta-kabus', 'yellow', t('kabusName'), t('cursedTag'), t('kabusDesc')),
+      V('gum', '', 'blue', t('gumTileName'), t('gumTileTag'), t('gumTileDesc'), { gum: 1 }),
+      V('gumPair', '', 'red', t('gumPairName'), t('gumTileTag'), t('gumTileDesc'), { gum: 2 }),
+    ];
+  }
+  function colVariantCard(v) {
+    const c = document.createElement('div');
+    c.className = 'col-sp-card col-var' + (v.gum === 2 ? ' col-var-pair' : '');
+    const one = () => `<div class="tile ${v.color} ${v.cls}${v.gum ? ' gum' : ''}"><div class="dot"></div>`
+      + (v.gum ? '<span class="gum-ring"></span>' : '') + '</div>';
+    /* ikili sakız: sağdaki taş DOM'da önce (row-reverse), ara parçalı soldaki sonra → ara parça iki sakızın da üstünde
+       (ıstakadaki z-index'in karşılığı; Unity kesimi de DOM sırasıyla çizer) */
+    c.innerHTML = `<div class="col-var-row">${v.gum === 2 ? one() + one() : one()}</div>`;
+    if (v.gum === 2) requestAnimationFrame(() => {
+      const [r, l] = c.querySelectorAll('.col-var-row > .tile');
+      const br = document.createElement('span'); br.className = 'gum-ara';
+      br.style.setProperty('--gum-gap', Math.max(0, r.offsetLeft - (l.offsetLeft + l.offsetWidth)) + 'px');
+      l.appendChild(br);
+    });
+    attachTip(c, { name: v.name, rarityText: v.tag, desc: v.desc }, {});
+    return c;
   }
   function colSpecialCard(def) {
     const tile2 = document.createElement('div');
@@ -12007,8 +12626,8 @@
     .map(x => x.d);
   function colUpgradeTile(def) {
     const tile2 = document.createElement('div');
-    tile2.className = 'joker-tile r-legendary col-tile';
-    tile2.innerHTML = `<div class="col-icon">${def.icon}</div><div class="jt-name">${T.upName(def.key, def.name)}</div>`;
+    tile2.className = 'col-up-card';   // yalnız çizim; ad ve açıklama ipucunda
+    tile2.innerHTML = upArtHtml(def.key, 'col-up-art');
     attachTip(tile2, { name: T.upName(def.key, def.name), rarityText: t('upgradeTag'), desc: T.upDesc(def.key, def.desc) }, {});
     return tile2;
   }
@@ -12071,7 +12690,7 @@
      · KİLİTLİ (asma kilit): kartın ait olduğu mod henüz açılmamış — ipucu hangi modun kilidini açmak gerektiğini söyler.
      · BULUNAMADI (bulunamadi.svg): kart elde edilebilir ama henüz bulunmadı.
      Moda özel kartlar (Kumarhane …) iki durumda da o modun renginde soluk görünür (cm-mode-<mod>). */
-  const cardModeOf = (d) => (d.casino ? 'hizli' : (d.cursed || d._kind === 'totem') ? 'lanetli' : d.mode || null);
+  const cardModeOf = (d) => (d.casino ? 'hizli' : d.cursed ? 'lanetli' : d.mode || null);
   function colLockedCard(catKey, d) {
     const c = document.createElement('div');
     const fin = d.rarity === 'final';
@@ -12083,7 +12702,7 @@
     const desc = fin ? (t('finalLockedHint_' + d.key) || t('finalLockedHint'))
       : modeLocked ? t('colModeLocked', t('modeShort_' + mode))
       : mode ? t('colModeFind', t('modeShort_' + mode))
-      : t('undiscDesc_' + (d.rarity === 'epic' ? 'boss' : catKey));
+      : t('undiscDesc_' + (catKey === 'joker' && d.rarity === 'epic' ? 'boss' : catKey));   // epic özel taşlar (Altın, Yıldız, Ateş) boss değil
     attachTip(c, { name: t(locked ? 'lockedTitle' : 'undiscTitle'), desc }, {});
     return c;
   }
@@ -12110,31 +12729,19 @@
       items: () => [...Object.values(JOKER_DEFS).filter(d => d.rarity === 'final'),
         ...Object.values(JOKER_DEFS).filter(d => d.rarity === 'epic')],
       card: (d) => (d.rarity === 'final' && !Disc.known('joker', d) ? colFinalCard(d) : colJokerCard(d)) },
-    /* 2026-11-16 (kullanıcı) — lanetli değnekler Değnekler'de kendi nadirliklerinde; Lanetli Boyut totemleri
-       değneklerin ardından (keşifleri ayrı 'totem' kaydında: _disc) */
-    /* P140 (kullanıcı 2026-11-25) — jokerlerdeki nadirlik sekmeleri gibi Değnek / Totem sekmeleri;
-       bölümün adı ikisini de kapsayan kısa bir ad: "Tılsımlar" */
-    { key: 'consum', ico: '🪄', disc: 'consum', filters: ['all', 'consum', 'totem'],
-      filterLabel: (f) => t('colF_cursed_' + f),
-      filterFn: (d, f) => (d._kind === 'totem' ? 'totem' : 'consum') === f,
-      items: () => [...byRarity(Object.values(CONSUMABLES)), ...byRarity(Object.values(TOTEM_DEFS)).map(d => ({ ...d, _kind: 'totem', _disc: 'totem' }))],
-      card: (d) => (d._kind === 'totem' ? colCursedTile(d) : d.cursed ? colCursedTile({ ...d, _kind: 'consum' }) : colConsumCard(d)) },
-    { key: 'special', ico: '💠', disc: 'special', items: () => Object.values(SPECIAL_TILES), card: (d) => colSpecialCard(d) },
-    { key: 'upgrade', ico: '⭐', disc: 'upgrade', items: () => Object.values(UPGRADE_DEFS), card: (d) => colUpgradeTile(d) },
+    /* 2026-11-16 (kullanıcı) — lanetli değnekler Değnekler'de kendi nadirliklerinde (totem kategorisi 2026-12-04'te kalktı) */
+    { key: 'consum', ico: '🪄', disc: 'consum',
+      items: () => byRarity(Object.values(CONSUMABLES)),
+      card: (d) => colConsumCard(d) },
+    /* 2026-12-10 — prototipte (betada değil) özel taşların ardından taşın bütün hâlleri (efektli taşlar, Heykel, Freedom,
+       Bungie sakızı, Dolunay Taşı); keşif gerektirmez, açıklaması ipucunda */
+    { key: 'special', ico: '💠', disc: 'special', items: () => [...Object.values(SPECIAL_TILES), ...(BETA ? [] : tileVariants())],
+      card: (d) => (d.variant ? colVariantCard(d) : colSpecialCard(d)) },
+    { key: 'upgrade', ico: '⭐', disc: 'upgrade', onePage: true, items: () => Object.values(UPGRADE_DEFS), card: (d) => colUpgradeTile(d) },
     { key: 'modes', ico: '🎮', items: () => Modes.statusRows(), card: null },
     { key: 'music', ico: '🎵', filters: ['all', 'tema', 'store', 'boss'], filterLabel: (f) => t('musF_' + f),
       items: () => musicCatalog(), card: (d) => colMusicCard(d) },
   ];
-  function colCursedTile(d) {   // lanetli değnek / totem: çizimler gelene kadar simge
-    const totem = d._kind === 'totem';
-    const c = document.createElement('div');
-    c.className = `joker-tile r-${d.rarity || 'common'} col-tile`;
-    const nm = totem ? d.name : T.consumName(d.key, d.name);
-    c.innerHTML = `<div class="col-icon">${d.icon}</div><div class="jt-name">${nm}</div>`;
-    attachTip(c, { name: nm, accent: d.rarity, rarityText: `${totem ? t('totemTag') : t('consumTag')} · ${T.rarity(d.rarity)}`,
-      desc: totem ? `${d.desc}<br><b>${t('totemCost')}</b> ${d.cost}` : T.consumDesc(d.key, d.desc) }, {});
-    return c;
-  }
   /* P67 — sayfa/kategori değişimi pencereyi YENİDEN açmaz: openScene giriş
      animasyonunu sıfırdan oynatıyordu, ekran bir an kaybolup geri geliyordu. */
   function colOpen() {
@@ -12154,7 +12761,7 @@
        üstte toplam keşif çubuğu, solda büyük Jokerler plakası (keşfedilen jokerlerin kendi çizimleri
        yelpaze), sağda kategori plakaları: ad + sayı + keşif çubuğu. */
     const colStat = (c) => {
-      const it = c.items();
+      const it = c.items().filter((d) => !d.variant);   // taş hâlleri (prototip) keşif sayısına girmez
       return c.disc ? { k: it.filter((d) => Disc.known(d._disc || c.disc, d)).length, n: it.length } : { k: null, n: it.length };
     };
     const colBar = (k, n) => `<span class="col-prog"><i style="width:${n ? Math.round((k / n) * 100) : 0}%"></i></span>`;
@@ -12201,7 +12808,7 @@
     /* P101 — keşifli bölümde çip yalnız o filtreden EN AZ BİR keşfedilmiş kart
        varsa görünür (hiç keşif yokken kaç Mythic olduğu belli olmasın);
        tek çip bile açılınca başına "Hepsi" gelir. */
-    const knownOf = (d) => !cat.disc || Disc.known(d._disc || cat.disc, d);
+    const knownOf = (d) => !cat.disc || d.variant || Disc.known(d._disc || cat.disc, d);
     const fitF = (d, f) => (cat.filterFn ? cat.filterFn(d, f) : d.rarity === f);
     let filters = cat.filters;
     if (filters && cat.disc) {
@@ -12239,11 +12846,12 @@
     }
     let items = cat.items();
     if (cat.filters && colFilter !== 'all') items = items.filter(d => knownOf(d) && fitF(d, colFilter));
-    const pages = Math.max(1, Math.ceil(items.length / COL_PAGE));
+    const per = cat.onePage ? Math.max(1, items.length) : COL_PAGE;   // güçlendirmeler tek sayfada (kullanıcı 2026-12-16)
+    const pages = Math.max(1, Math.ceil(items.length / per));
     colPage = Math.min(Math.max(0, colPage), pages - 1);
     const grid = document.createElement('div');
     grid.className = 'col-page-grid col-well col-cat-' + cat.key;
-    for (const d of items.slice(colPage * COL_PAGE, (colPage + 1) * COL_PAGE))
+    for (const d of items.slice(colPage * per, (colPage + 1) * per))
       grid.appendChild(knownOf(d) ? cat.card(d) : colLockedCard(cat.disc, d));
     el.colBody.appendChild(grid);
     if (cat.key === 'music') colMusicSync();
@@ -12257,7 +12865,7 @@
     pager.querySelectorAll('.col-pip').forEach((p) => p.addEventListener('click', () => { colPage = +p.dataset.p; showCollection(colView); }));
     pager.querySelector('.col-prev').addEventListener('click', () => { colPage = (colPage - 1 + pages) % pages; showCollection(colView); });
     pager.querySelector('.col-next').addEventListener('click', () => { colPage = (colPage + 1) % pages; showCollection(colView); });
-    el.colBody.appendChild(pager);
+    if (!cat.onePage) el.colBody.appendChild(pager);
     colOpen();
   }
 
@@ -12322,27 +12930,18 @@
       }
       el.colBody.appendChild(grid);
     }
-    /* LANETLİ BOYUT rafı: lanetli jokerler + değnekler + totemler (çizimler gelene kadar simgeyle) */
+    /* LANETLİ BOYUT rafı: lanetli jokerler + değnekler (çizimler gelene kadar simgeyle) */
     {
       const cj = Object.values(JOKER_DEFS).filter((d) => d.cursed).sort((x, y) => order.indexOf(x.rarity) - order.indexOf(y.rarity));
       const cc = Object.values(CONSUMABLES).filter((d) => d.cursed);
-      const ct = Object.values(TOTEM_DEFS);
       const head = document.createElement('div');
       head.className = 'col-rar-head tr-legendary col-casino-head col-cursed-head';
-      head.innerHTML = `🜏 ${t('colCursed')} <span>${t('colCount', cj.length + cc.length + ct.length)}</span><small>${t('colCursedNote')}</small>`;
+      head.innerHTML = `${t('colCursed')} <span>${t('colCount', cj.length + cc.length)}</span><small>${t('colCursedNote')}</small>`;
       el.colBody.appendChild(head);
       const grid = document.createElement('div');
       grid.className = 'col-grid tr-col-tiles col-casino col-cursed';
       for (const d of cj) grid.appendChild(colJokerCard(d));
-      for (const d of [...cc, ...ct]) {
-        const c = document.createElement('div');
-        c.className = `joker-tile r-${d.rarity || 'common'} col-tile`;
-        c.innerHTML = `<div class="col-icon">${d.icon}</div><div class="jt-name">${d.cost ? d.name : T.consumName(d.key, d.name)}</div>`;
-        attachTip(c, { name: d.cost ? d.name : T.consumName(d.key, d.name), accent: d.rarity,
-          rarityText: `${d.cost ? t('totemTag') : t('consumTag')} · ${T.rarity(d.rarity)}`,
-          desc: d.cost ? `${d.desc}<br><b>${t('totemCost')}</b> ${d.cost}` : T.consumDesc(d.key, d.desc) }, {});
-        grid.appendChild(c);
-      }
+      for (const d of cc) grid.appendChild(colConsumCard(d));
       el.colBody.appendChild(grid);
     }
     // Grup M — Tüketilebilirler (prototip: hepsi baştan görünür)
@@ -13128,13 +13727,14 @@
   }
   /* haritadaki SEÇ düğmesiyle aynı giriş: boss sesi, Kumarhane'de kör bahis,
      raund başı olayları + pop-up'lar, Rulet/yan bahis panelleri */
-  function enterTrainerRound() {
+  function enterTrainerRound(then) {
     SFX.boss();
     const go = () => {
       dealHand();   // P118
       showScreen('game');
       flushRoundStart();
-      setTimeout(kumarStartPanels, 1500);
+      if (then) setTimeout(then, 900);   // trainer kısayolu (Katla / kazanılmış raund): yan bahis teklifi gelmez
+      else setTimeout(kumarStartPanels, 1500);
     };
     if (Game.needsBet && Game.needsBet()) showBetPicker(go);
     else go();
@@ -13145,7 +13745,7 @@
     const b = s.boss || {};
     const name = T.bossName(b.key, b.name);
     const has = JOKER_ART.has(b.key);
-    const why = won ? '' : (s.bossFail ? T.ev(s.bossFail) : t('btNoTarget'));
+    const why = won ? '' : (s.bossFail ? emphEv(T.ev(s.bossFail)) : t('btNoTarget'));
     const row = (l, v) => `<div class="ep-row"><span class="ep-lbl">${l}</span><span class="ep-val">${v}</span></div>`;
     const ov = document.createElement('div');
     ov.id = 'bossTestEnd';
@@ -13328,17 +13928,19 @@
   else { showScreen('menu'); bootSplash(); }
 
   /* test kancaları (Playwright otomasyonu) — prototip aşamasında açık */
-  if (!BETA) window.__test = { PFX,   // P126 — efekt katmanı (testler)
+  if (!BETA) window.__test = { PFX, SFX, sfxTheme, sfxBank,   // ses dosyaları (testler)
+      // P126 — efekt katmanı (testler)
     disc: Disc, pickBuyDest, fuzyonMenu, showUseChooser, render, renderStore, openStore, showUpgradeScene, showScreen, startNewRun, LStats, showSettings, showBeltPicker, TUT,
     showRoundEnd, showRunComplete, showPilePopup, fitLabels: fitActionLabels,
     pickOkeySlot,   // okey yerleşim penceresi (görsel test)
-    showFeda, showCocukBanner,   // Lanetli Çocuk (görsel test)
+    showFeda, showCocukBanner, pixIcon,   // Lanetli Çocuk (görsel test), yol haritası simgeleri (kesim aracı)
     showTuccarOffer,   // P142 — teklif penceresi (görsel test)
+    KB_ICO_TOP,   // rozet katman sırası (Unity kesim aracı)
     // Playtest 17 — Grup A/F doğrulaması için
     notify, showCoinFlip, pickFuzyon, flushRoundStart,
     // Playtest 19 — Grup E: Füzyon kullanım menüsü
     fuzyonMenu,
-    stealFlash, goNextRound,
+    stealFlash, goNextRound, showNodeScene,   // Lanetli Run durak sayfası
     // P37 — bildirim kartları kapalı; eski testler kendi kontrolleri için açar
     setNotes: (on) => { NOTES_ENABLED = !!on; },
     // Playtest 18 — Grup E: dil değişimini test tarafında da gerçek akışla uygula
@@ -13350,5 +13952,5 @@
     // P61 — Kumarhane hissi
     Music, applyRunTheme,
     showBj, showSideBet, showRuletPick, showZarCheat, showBetPicks, kumarStartPanels, showJackpot, pickRunMode, showSettings, showRunPick,
-    collectionView: (v) => showCollection(v), showRitim, ritimPattern, ritimJudge };
+    collectionView: (v) => showCollection(v), tileVariants, showRitim, ritimPattern, ritimJudge };
 })();

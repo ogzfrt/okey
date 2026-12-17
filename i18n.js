@@ -100,7 +100,8 @@
       trSummary: (j, c, sp) => `Kadro: ${j} joker · ${c} değnek · ${sp} özel taş`,
       trBadgeBoss: 'BOSS TESTİ',
       trBarBoss: 'Boss', trBarStage: 'Stage', trBarOkey: 'Okey', trBarUses: 'Süre',
-      trGoBoss: 'BOSS\'A GİT',
+      trGo: 'GİT', trBarNode: 'Durak', trBarCurse: 'Lanet', trNodeEvAny: 'OLAY (RASTGELE)', trCurseSet: (n) => `Lanet ${n}`,
+      trBarKumar: 'Raunda gir', trKumarKatla: 'Katla teklifiyle', trKumarWin: 'Kazanılmış (sonuç, Blackjack)',
       trGoBossTip: 'Bu stage\'in boss raunduna hemen gir (aradaki raundlar ve ödülleri atlanır).',
       btWon: 'BOSS YENİLDİ', btLost: 'BOSS KAZANDI', btBoss: 'Boss',
       btScore: 'Skor', btTurn: 'Tur', btStage: 'Stage',
@@ -118,12 +119,12 @@
       colConsumHead: 'Değnekler',
       colHubSub: 'Bir kategori seç — kartların üzerine gelerek incele.',
       colCat_jokers: 'Jokerler', colCat_boss: 'Boss Jokerleri', colCat_casino: 'Kumarhane Jokerleri', colF_boss: 'Boss', colF_finalBoss: 'Final Boss',
-      colCat_consum: 'Tılsımlar', colCat_special: 'Özel Taşlar', colCat_upgrade: 'Güçlendirmeler', colCat_modes: 'Oyun Modları',
+      colCat_consum: 'Değnekler', colCat_special: 'Özel Taşlar', colCat_upgrade: 'Güçlendirmeler', colCat_modes: 'Oyun Modları',
       colCatSub_jokers: 'Store ve paketlerden gelen jokerler — nadirliğe göre süz.',
       colCatSub_boss: 'Yendiğin boss\'un kartı ödül olarak gelir; final boss jokeri kalıcı açılır.',
       colCatSub_casino: 'Yalnız Kumarhane Run\'da çıkar.',
-      colCatSub_consum: 'Tek kullanımlık değnekler ve Lanetli Boyut totemleri.',
-      colCat_cursed: 'Lanetli Boyut', colCatSub_cursed: 'Yalnız Lanetli Boyut Run’da çıkan eşyalar.', colF_cursed_all: 'Hepsi', colF_cursed_joker: 'Joker', colF_cursed_consum: 'Değnek', colF_cursed_totem: 'Totem',
+      colCatSub_consum: 'Tek kullanımlık değnekler.',
+      colCat_cursed: 'Lanetli Boyut', colCatSub_cursed: 'Yalnız Lanetli Boyut Run’da çıkan eşyalar.',
       colCatSub_special: 'Destene kalıcı eklenen özel taşlar.',
       colCatSub_upgrade: 'Stage sonu ödül çarkındaki kalıcı güçlendirmeler.',
       colCatSub_modes: 'Run modlarının durumu.',
@@ -219,7 +220,7 @@
       okBtn: 'Devam',
       /* MADDE D4 — açılış çarkı */
       openReelTitle: 'AÇILIŞ JOKERLERİ',
-      openReelBody: (n) => `Kumarhane Run ${n} jokerle başlar.`,
+      openReelBody: (n, m) => `${m} ${n} jokerle başlar.`,
       /* MADDE D3 — run sonu özeti */
       sumTitle: 'RUN ÖZETİ',
       sumMissing: 'Hedefe kalan puan',
@@ -241,46 +242,82 @@
       /* P62 — run seçim ekranı */
       rpName_base: 'Kozmik Run', rpName_hizli: 'Kumarhane Run', rpName_lanetli: 'Lanetli Boyut',
       rpDesc_lanetli: 'Oyunu kıracak kadar güçlü lanetli eşyalar, ağır bedellerle. Lanet büyüdükçe hedefler şişer; her stage başında Güvenli ya da Lanetli yolu seç.',
-      rpStats_lanetli: '6 Stage · 18 Raund',
-      modeShort_lanetli: 'Lanetli Boyut Run', modeName_lanetli: 'Lanetli Boyut Run (6 Stage)',
-      curseLbl: 'LANET', cursePathOn: 'Lanetli yol: hedef ×1.3',
-      /* kullanıcı 2026-10-29: "açıklamadan hiçbir şey anlamadım" — düz anlatım: ne yapar, ne artırır, ne azaltır */
-      curseTip: (pct, st, ca) => `Lanet yükseldikçe raund hedefleri büyür: şu an bütün hedefler %${pct} daha yüksek.<br>`
-        + `Artıran: Lanetli yolu seçmek, bazı değnekler. Azaltan: Güvenli yol ve Sessiz Raundu ilk turda bitirmek.<br>`
-        + (ca ? `Elindeki lanetli eşyalar da sayılır (şu an ${ca}); onları satarsan düşer.` : `Elinde lanetli eşya tutarsan her biri laneti 1 artırır.`),
-      pathTitle: (n) => `Stage ${n}: Yolunu Seç`, pathSub: (lv) => `Lanet Seviyesi ${lv}. Yol bu stage'in üç raundunu belirler.`,
-      pathSafe: 'Güvenli Yol', pathSafeDesc: (c) => `Normal hedefler. Lanet 1 arınır. Stage sonunda +${c} coin.`,
-      pathCursed: 'Lanetli Yol', pathCursedDesc: 'Hedefler ×1.3, lanet +1. Stage sonunda 3 karttan birini seç (en az Rare, Legendary şansı).',
-      pathTarget: (v, p) => `1. raund hedefi ${v} (+%${p})`,
-      pmTitle: 'YOL HARİTASI', pmFinal: 'FİNAL', mapTitlePath: 'YOLU SEÇ', pmBoss: 'BOSS', pmRound: (n) => `RAUND ${n}`, pmEvLeg: 'STAGE SONU OLAYI', pmFirstTarget: 'İLK HEDEF',
-      rotTag: 'Çürük Taş', rotName1: 'Taze Çürük', rotName2: 'Olgun Çürük', rotName3: 'Çürük', rotName4: 'Çöp Taş',
-      rotDesc1: 'Açılımda bu taş +0.3x. Elinde bekledikçe olgunlaşır.',
-      rotDesc2: 'Açılımda bu taş +0.6x. Bir tur daha beklersen Çürük olur ve sağındaki taşa bulaşır.',
-      rotDesc3: 'Açılımda bu taş +1.2x. Sağındaki taşa bulaştı. Bu tur açmazsan Çöp olur.',
-      rotDesc4: 'Hiçbir gruba giremez; yer kaplar. Atabilirsin.',
-      silentName: 'SESSİZ RAUND', silentDesc: 'Hedef yarı. İlk turda bitirirsen birikmiş lanet 1 azalır; geç bitirirsen bir lanetli eşyan sonraki raund susar.',
-      altarBtn: 'ADAK SUNAĞI', altarBtnSub: (n) => n ? `${n} teklif` : 'kapandı', altarTitle: 'ADAK SUNAĞI',
-      altarSub: (lv) => `Bir bedel öde, bir lanetli eşya al. Yalnız birini seçebilirsin. Aldığın eşya elinde durdukça laneti 1 artırır (şu an ${lv}).`,
-      kbPact: 'ADAK BEDELİ', kbPactPerm: 'KALICI BEDELLER', pactChipLeft: (n) => `Bu raund etkin, sonra ${n} raund daha sürecek.`, pactChipLast: 'Bu raund son kez etkin.',
-      altarShort: 'KISA BEDEL', altarPerm: 'KALICI BEDEL', altarAccept: 'KABUL ET', altarTaken: 'ALINDI', altarCant: 'ŞU AN ÖDENEMEZ', altarLeave: 'GEÇ',
-      pact_tur_short: '2 raund boyunca her raund 1 tur eksik', pact_el_short: '2 raund boyunca raunda 1 eksik taşla başla',
-      pact_el_perm: 'Run boyunca her raund 1 eksik taşla başla', pact_coin_short: 'Coin’inin %30’u gider',
-      pact_coin_perm: 'Run boyunca joker slotun 1 eksik', pact_ruh_short: 'Kalıcı çarpanından 0.25x gider', pact_ruh_perm: 'Kalıcı çarpanından 0.5x gider',
-      altarPickTitle: 'SUNAĞIN ARMAĞANI', altarPickSub: 'Bedelini ödedin, kartın seni bekliyor', altarPickHint: 'Karta tıkla, rafına koy.', pathPickTitle: 'LANETLİ YOL ÖDÜLÜ',
-      totemTag: 'TOTEM', totemCost: 'Bedel:', totemsTitle: 'Totemler',
+      rpStats_lanetli: '6 Haritalı Stage',
+      modeShort_lanetli: 'Lanetli Boyut Run', modeName_lanetli: 'Lanetli Boyut Run (6 Haritalı Stage)',
+      curseLbl: 'LANET',
+      curseTip: (pct, cp, n, ca) => `Lanet arttıkça raund hedefleri <b>%${pct}</b>, raund coin'i <b>%${cp}</b> büyür; her raund <b>${n} Lanet Taşı</b> destene karışır.<br>`
+        + `Artıran: Lanetli Raund, sunak, değnekler, olaylar. Azaltan: Pınar, store'da lanet satın alma, bazı olaylar.<br>`
+        + (ca ? `Elindeki lanetli eşyalar da sayılır (şu an ${ca}); onları satarsan düşer.` : `Elinde tuttuğun her lanetli joker laneti 1 artırır.`),
+      thLine1: 'Kuru El (her tur 4 taş), Kan Pazarı (store +%30) · <b>Kanlı Açılım</b> (her açılım +1.0x)',
+      thLine2: 'Kısa Gece (raund 3 tur) · <b>Son Nefes</b> (son turda açılan gruplar ×2)',
+      thLine3: 'Okeysiz, Çürüyen Jokerler (her raund 2 yaşlanır) · <b>Lanetin Efendisi</b> (Lanet Taşı okey gibi)',
+      rule_kuruEl: 'Kuru El', rule_kanPazari: 'Kan Pazarı', rule_kanliAcilim: 'Kanlı Açılım', rule_kisaGece: 'Kısa Gece',
+      rule_sonNefes: 'Son Nefes', rule_okeysiz: 'Okeysiz', rule_curuyen: 'Çürüyen Jokerler', rule_efendi: 'Lanetin Efendisi',
+      ruleDesc_kuruEl: 'Her tur 5 yerine 4 taş çekersin.', ruleDesc_kanPazari: 'Store fiyatları %30 pahalı.',
+      ruleDesc_kanliAcilim: 'Her açılım +1.0x.', ruleDesc_kisaGece: 'Raund 4 yerine 3 tur.',
+      ruleDesc_sonNefes: 'Son turda açtığın gruplar ×2.', ruleDesc_okeysiz: 'Okey belirlenmez, eline gelmez.',
+      ruleDesc_curuyen: 'Jokerlerin her raund 1 yerine 2 yaşlanır.', ruleDesc_efendi: 'Lanet Taşları gruba okey gibi girer.',
+      rulesNone: (th) => `Henüz eşik yok. Lanet ${th} olunca ilk kurallar açılır.`,
+      curseTileName: 'Lanet Taşı', curseTileDesc: (p) => `Hiçbir gruba giremez, ıstakada yer kaplar. Atabilirsin; attığın tur işlek riski +%${p}.`,
+      curseTileWild: 'Bu raund okey gibi davranır: istediğin taşın yerine geçer.',
+      canChipT: 'SESSİZ ÇAN', canChip: 'Bu raund lanet eşikleri susuyor. Raund sonunda lanet +1.',
+      kalpChipT: 'LANET KALBİ', kalpChip: 'Bu raund Lanet Taşları okey gibi. Raund sonunda lanet +1.',
+      mapTitleNode: 'DURAĞINI SEÇ', pmStage: (n) => `STAGE ${n}`, pmFinal: 'FİNAL', pmBoss: 'BOSS',
+      pmFinalDesc: 'Lanetli Boyut’un sonu. Lanetli Çocuk burada bekliyor.',
+      pmHere: 'Şu an buradasın.', pmDone: 'Geçtiğin yol.', pmClosed: 'Bu düğüme artık yol yok.', pmOpen: 'İleride gidebileceğin bir durak.',
+      ln_raund: 'RAUND', ln_elit: 'LANETLİ RAUND', ln_store: 'STORE', ln_pinar: 'PINAR', ln_sunak: 'ADAK SUNAĞI', ln_olay: 'OLAY',
+      ln_raundDesc: 'Normal raund. Kazanırsan coin alırsın.',
+      ln_elitDesc: (p) => `Hedef <b>+%${p}</b>, girerken <b>lanet +1</b>. Kazanırsan 3 lanetli eşyadan birini seçersin.`,
+      ln_storeDesc: 'Alışveriş yap. Coin ile laneti de satın alabilirsin.',
+      ln_pinarDesc: (c, n) => `Laneti düşür (<b>$${c}</b> / −1, en çok −${n}) ya da bir stage güçlendirmesi seç.`,
+      ln_sunakDesc: 'Bir bedel öde, karşılığında belli bir eşya al.',
+      ln_olayDesc: 'Bir mini oyun ya da kısa bir olay. İstersen geçersin.',
+      lnCoins: 'COIN', lnBack: 'HARİTAYA DÖN', lnSkip: 'GEÇ', lnSkipEv: 'GEÇ', lnOr: 'YA DA',
+      pinarSub: 'Yalnız birini seçebilirsin.', pinarCleanseH: 'LANETİ DÜŞÜR', pinarUpH: 'GÜÇLENDİRME SEÇ',
+      pinarCleanse: (n) => `Lanet −${n}`, pinarDone: (n, c) => `Lanet −${n} ($${c})`,
+      pinarBlocked_sunger: 'Sünger elindeyken Pınar laneti düşüremez.', pinarBlocked_lanetTaci: 'Lanet Tacı elindeyken lanet azalmaz.',
+      altarTitle: 'ADAK SUNAĞI', altarSub: () => 'Bir bedel öde, kartta yazan eşyayı al. Yalnız biri.',
+      kbPact: 'ADAK BEDELİ', pactChipLeft: (n) => `Bu raund etkin, sonra ${n} raund daha sürecek.`, pactChipLast: 'Bu raund son kez etkin.',
+      altarShort: 'KISA BEDEL', altarPerm: 'KALICI BEDEL', altarAccept: 'AL', altarTaken: 'ALINDI', altarCant: 'ŞU AN ÖDENEMEZ', altarClosed: 'KAPANDI',
+      pact_tur_short: '−1 tur (2 raund)', pact_el_short: '−2 taş (2 raund)', pact_coin_short: 'Coin’inin %30’u', pact_lanet_short: 'Lanet +2',
+      pact_el_perm: '−1 taş (her raund)', pact_slot_perm: '−1 joker slotu',
+      altarPickTitle: 'SUNAĞIN ARMAĞANI', altarPickSub: 'Bedelini ödedin, kartın seni bekliyor', altarPickHint: 'Karta tıkla, rafına koy.', pathPickTitle: 'LANETLİ ÖDÜL', pathPickSub: (n) => `${n} karttan birini seç`,
+      curseBuyBtn: 'LANETİ SATIN AL', curseBuyDone: 'alındı', curseBuyTip: (b, p) => `Lanet −1. Fiyat: ${b} + ${p} × lanet coin. Store başına bir kez.`,
+      curseBought: (c, l) => `Lanet satın alındı: −$${c}, lanet ${l}`,
+      ev_merdiven: 'LANET MERDİVENİ', ev_hafiza: 'KEMİK HAFIZASI', ev_kayipOkey: 'KAYIP OKEY', ev_kanliPazarlik: 'KANLI PAZARLIK',
+      evStory_merdiven: 'Torbadan taş çekilir. Sıradaki taş büyük mü, küçük mü?',
+      evStory_hafiza: 'Kemik taşlar kapalı dizildi. Eşlerini bul.',
+      evStory_kayipOkey: 'Okey taşların arasına karışır. Lanetli el taşları kapatıp yerlerini değiştirir.',
+      evStory_kanliPazarlik: 'Bir tüccar jokerlerinden birini istiyor.',
+      evEnterCoin: (e) => `GİR: <b>$${e}</b>`, evEnterCurse: 'GİR: <b>lanet +1</b>',
+      pzHead: 'Hangi jokeri vereceksin? Karşılığını seç.', pzCurse: (n) => `LANET −${n}`, pzNone: 'Verecek jokerin yok.', pzLocked: 'Verilemez', pzBackup: 'BACKUP',
+      lnWhy_coin: 'Coin yetmiyor', lnWhy_noCurse: 'Düşecek lanet yok',
+      evCurseDown: 'lanet −1', evCurseUp: 'lanet +1', evPick_rare: 'Rare seçimi', evPick_legendary: 'Legendary seçimi',
+      evRes_gec: 'Geçtin.', evRes_crash: (c) => c ? 'Çöktü. Basamaklar yandı, <b>lanet +1</b>.' : 'Çöktü. Basamaklar yandı.',
+      evRes_stop0: 'Hiç basamak çıkmadan bıraktın.', evRes_win: (n, x) => `${n}. basamak: <b>${x}</b>`,
+      evRes_hafiza: (x) => `Bulduğun çiftler: ${x}`, evRes_hafiza0: 'Hiç çift bulamadın.',
+      evRes_kanliPazarlik_coin: (c, l, j) => `${j} gitti: <b>+$${c}</b>`, evRes_kanliPazarlik_curse: (c, l, j) => `${j} gitti: <b>lanet ${l}</b>`,
+      hfOkey: 'okey', hfMovesCap: 'HAMLE', hfPairsCap: 'EŞ ÖDÜLLERİ', hfR_sari: 'güçlendirme', hfR_okey: 'iki çiftin ödülü',
+      hfRule1: '12 taş kapalı dizilir. İki taş çevir: <b>eşse ödül hemen gelir</b>.', hfRule2: (m) => `<b>${m} hamlen</b> var; her iki taş bir hamle.`, hfRule3: 'Lanet Taşı çifti <b>lanet +1</b>: ondan kaçın.',
+      kyRule1: 'Okey ve taşlar açık dizilir; lanetli el hepsini <b>kapatır</b>.', kyRule2: 'El taşların yerini değiştirir. <b>Okeyi takip et</b>, seç, taş döner.', kyRule3: 'Her basamakta taş artar, el hızlanır. Yanlışta basamaklar yanar, <b>lanet +1</b>.',
+      kyRight: 'Buldun!', kyWrong: 'Okey orada değil.', mdBagCap: 'TORBA', mdOpenCap: 'AÇIK TAŞ', mdStep: (a, n) => `Basamak <b>${a}</b> / ${n}`, mdFits: (n) => `<b>${n}</b> taş tutar`,
+      mdRule1: 'Sıradaki taş <b>büyük mü, küçük mü?</b> Eşit doğru sayılır.', mdRule2: 'Yanlış tahminde basamaklar <b>yanar</b>. İstediğin an BIRAK.', mdRule3: (n) => `Torbada ${n} Lanet Taşı var: gelirse ayrıca <b>lanet +1</b>.`,
+      mdHi: 'BÜYÜK / EŞİT', mdLo: 'KÜÇÜK / EŞİT',
+      mdStop: (x) => `BIRAK: ${x}`, mdStop0: 'BIRAK',
+      kyStep: (s, n) => `Basamak <b>${s}</b> / ${n}`, kyWatch: 'Okeyi izle…', kyPick: 'Okey hangisi? Bir taş seç.',
+      consumTab: 'Değnek', deckTab: 'Deste',
       colCursed: 'LANETLİ BOYUT', colCursedNote: 'Yalnız Lanetli Boyut Run’da çıkar',
-      abBury: 'Çöpleri göm', abWhisper: (d) => `Yön: ${d}`, abLight: (n) => `Alev yak (${n})`, abBorrow: 'Tur ödünç al',
+      abBury: 'Lanet Taşlarını göm', abLight: (n) => `Alev yak (${n})`, abBorrow: 'Tur ödünç al',
       kuklaPickSub: 'Bu raund hangi jokerin etkisi ×5 olsun? O joker raund sonunda 2 raund yaşlanır.',
       pactSub: 'İmzanı seç. Geri dönüş yok.', pactEasy: 'KOLAY İMZA', pactEasyDesc: 'Bu raund hedef −%40. Lanet +1.',
       pactHard: 'ZOR İMZA', pactHardDesc: 'Bu raund hedef +%40. Kazanırsan 2× coin + lanetli eşya.',
-      nobetciSub: 'Nöbetçi taşını seç: o taşın her kopyası açılımda +1.0x; atarsan işleğe düşer.',
       cursedTag: 'Lanetli', fossilName: 'Fosil', fossilDesc: (a) => `Açınca +${(a * 1.0).toFixed(1)}x (yaş ${a}). Atılamaz.`,
       kabusName: 'Kâbus Taşı', kabusDesc: 'Okey gibi kullanılır; açılımda +2.0x. Raund sonuna kadar açmazsan lanet +1.',
       anomName: 'Anomali', anomDesc: (a, b2) => `Bu raund hem ${a} hem ${b2} gibi sayılır.`,
-      sentName: 'Nöbetçi Taş', sentDesc: 'Açılımda +1.0x. Atarsan işleğe düşer (%100).',
+      
       mumChip: 'Kara Mum yanıyor: sonraki açılımın ×1.5.', doomChip: 'Kıyamet Saati: ilk 2 tur açılım yok, son tur açtıkların ×3.',
       rehinChip: 'Rehinci: bu raund her açılım +8.0x.', kuklaChip: (n) => `Kukla: ${n} bu raund ×5.`, mirrorChip: (n) => `Ruh Aynası: ${n} bu raund ×2.`,
-      mezarciChip: (m) => `Mezarcı: gömülen Çöp’ler bu raund +${m}x.`,
+      mezarciChip: (m) => `Mezarcı: gömülen Lanet Taşları bu raund +${m}x.`,
       cocukLockName: 'Dokunaç Kilidi', cocukLockDesc: (n) => `Lanetli Çocuk'un dokunacı bu taşı sardı: ${n} tur daha ne açılır ne atılır.`,
       cocukPhaseTitle: (n) => `LANETLİ ÇOCUK · FAZ ${n}`,
       cocukPhase1: (h) => `İllüzyon Gözlükleri: tek turlarda taş sayıları 2 sn görünüp kaybolur. Puanın ${h}'ü geçince Faz 2.`,
@@ -295,22 +332,6 @@
       toyTip: (m) => `Attığın taşlar işlek yerine bu kutuya düşer (en çok 6, dolunca en eskisi gider) ve raundlar arası kalır. Kutuda Per ya da Sıralı oluşunca sonraki açılımına eklenir; katkısı ×${m}. Her grupta çarpan +1 büyür.`,
       finalLockedHint_lanetliCocuk: 'Lanetli Boyut finalinde Lanetli Çocuk\'u yen',
       mus_b_lanetliCocuk: 'Lanetli Boyut finali: ninni tamamen bozulur; fazlarla katman ekler.',
-      takasPickTitle: 'KUTUDAN ÇIKAN', takasTitle: 'KARANLIK TAKAS', takasSub: 'Üç kutudan birini seçmek zorundasın: birinde lanetli eşya, birinde coin, birinde ceza var. Kutular fısıldar ama her zaman doğruyu söylemez.',
-      takasPick: 'SEÇ', takasPeek: (c) => `İçine bak · ${c} coin`, takasPeekHint: (c) => `Bir kutunun içine bir kez bakabilirsin (${c} coin).`, takasPickHint: 'Seçimini yap.', takasGo: 'DEVAM',
-      takasHint_voice: 'İçinden ses geliyor', takasHint_moves: 'Kıpırdıyor', takasHint_heavy: 'Ağır', takasHint_jingle: 'Şıngırdıyor', takasHint_warm: 'Sıcak', takasHint_breath: 'Nefes alıyor',
-      takasPen_target: 'Sonraki stage hedefleri +%30', takasPen_curse: 'Lanet +2',
-      takasRes_item: () => 'Bir lanetli eşya kazandın.', takasRes_coin: (c) => `+${c} coin kazandın.`, takasRes_pen: (c, p) => `Ceza: ${p}.`,
-      falTitle: 'KEMİK FALI', falSub: '6 taş 2 saniye görünür, sonra kapanır. 10 saniyede geçerli bir grup (Per ya da Sıralı) kuran 3 taşı seç. Bilirsen o 3 taşla boss’a başlarsın; yanlış seçtiğin her taş için boss’a 1 taş eksik başlarsın.',
-      falSkip: 'GEÇ', falPlay: 'OYNA', falWatch: 'Ezberle…', falPick: '3 taşı seç!', falWin: 'Doğru! Bu 3 taş boss raunduna elinde başlıyor.',
-      falLose: (n) => `Yanlış. Boss raunduna ${n} taş eksik başlıyorsun.`, falNone: 'Ne ödül ne ceza.',
-      skipBtn: 'ATLA', skipNote: 'Atlarsan: raund coin’i yok, store yok.', skipDone: (x) => `Raund atlandı · ${x}`,
-      skipRw_kese: 'Kese: +25 coin', skipRw_arinma: 'Arınma: lanet −2', skipRw_degnek: 'Değnek: rastgele Rare+ değnek', skipRw_fis: 'Tacir Fişi: sonraki store’da bir joker bedava',
-      pmFinalDesc: 'Lanetli Boyut’un sonu. Final boss burada bekliyor.',
-      pmEv_takas: 'Karanlık Takas', pmEv_fal: 'Kemik Falı', pmEv_sunak: 'Ekstra Sunak', pmEvSoon: '',
-      pmEvDesc_takas: 'stage sonunda 3 kapalı kutudan birini seçersin (eşya, coin ya da ceza).',
-      pmEvDesc_fal: 'boss raundundan önce isteğe bağlı hafıza oyunu: bilirsen hazır bir grupla başlarsın.',
-      pmEvDesc_sunak: 'bu stage’in Adak Sunağı’nda 3. bir teklif çıkar.',
-      pmClick: 'Seçmek için tıkla.', pmHere: 'Şu an buradasın.', pmDone: 'Geçtiğin yol.', pmClosed: 'Bu düğüme artık yol yok.', pmOpen: 'İleride gidebileceğin bir düğüm.',
       rpDesc_base: 'Bulutsular arasında klasik ilerleyiş: her raund sonunda store açılır, jokerlerini 8 stage boyunca kurarsın. Finalde Orion seninle yarışır; sonra Sonsuz Mod.',
       rpDesc_hizli: 'Her raund kör bahis koy, hedefi tutturunca Katla. Yan bahis, Blackjack ve kendine özel jokerler. Store yalnız stage sonunda.',
       rpBack: 'Geri', rpNew: 'Yeni Run', rpCont: 'Devam Et', rpPlay: 'OYNA', rpContinueBtn: 'DEVAM ET',
@@ -360,7 +381,7 @@
       finalsResetLabel: 'HEPSİNİ KİLİTLE', finalsReset: 'Sıfırla (yenilmemiş gibi)', finalsResetNone: 'Açık final yok',
       finalsResetConfirm: 'Emin misin? Tekrar bas', finalsResetDone: 'Final kilitleri sıfırlandı — hiçbir final yenilmemiş sayılıyor',
       hintsLabel: 'İpuçları', hintsReset: 'Yeniden göster', hintsResetDone: 'İpuçları sıfırlandı — yeniden görünecekler',
-      sfxSetLabel: 'SES EFEKTLERİ',
+      sfxSetLabel: 'SES EFEKTLERİ', voiceSetLabel: 'MASKOT SESİ', voiceSample: 'Merhaba! Ben buradayım, sana yol göstereceğim.',
       cosmicThemeLabel: 'KOZMİK TEMA', cosmicThemeOnToast: 'Kozmik tema açık — Kozmik Run bulutsular arasında', cosmicThemeOffToast: 'Kozmik tema kapalı — seçtiğin renk teması',
       casinoThemeLabel: 'KUMARHANE TEMASI',
       finalJokerLabel: 'FİNAL JOKERLERİ STORE’DA', finalJokerLocked: 'Bir final boss’u yenince açılır',
@@ -381,8 +402,6 @@
       rpMusic: (m) => `Müzik: ${m}`,
       hint_yanBahis: '<b>YAN BAHİS</b>: ana bahis kördü, bunu elini görerek oynarsın. 3 tekliften birine 5 coin yatır; raundu kazanır ve koşulu tutarsan oran kadar öder (3:1 → +20). İlk hamlende teklif kapanır.',
       hint_bj: '<b>BLACKJACK</b>: bu raundun coin kazancıyla Kasa\'ya karşı oynarsın. 21\'e en çok yaklaşan kazanır, 21\'i geçen kaybeder. Taş Çek / Dur; ilk iki taşta Katla bahsi ikiye katlar. Oynamadan coinini alıp geçebilirsin.',
-      hint_store: 'Store raund sonunda açılır (Kumarhane Run’da yalnız stage sonunda). Bir ürünü ücretsiz <b>kilitleyebilirsin</b>: kilitli ürün yenilemede ve sonraki store’da kaybolmaz.',
-      hint_jokerAge: 'Jokerlerin bir <b>süresi</b> var: her raund sonunda azalır, bitince kart yok olur. Kartın köşesindeki sayı kalan raundu gösterir.',
       hint_expired: 'Bir jokerinin süresi doldu. Tahtayı dolu tutmak sürekli harcama ister; ucuz kartlar da işe yarar, hepsi Legendary olmak zorunda değil.',
       hint_interest: '<b>FAİZ</b>: store açılırken cebinde tuttuğun her 5 coin sana +1 coin '
         + 'kazandırır (en çok +3). Yani 15 coin biriktirmenin somut bir ödülü var.',
@@ -409,49 +428,35 @@
       hint_catchUp: 'ACİL RAF: paran azaldığı için en ucuz kart indirime girdi ve bu '
         + 'store’da yenileme bedava. Stage başına bir kez olur.',
       /* P135 (kullanıcı 2026-11-16) — Lanetli Boyut ipuçları + öğreticinin anlatmadıkları (değnek, backup) */
-      hint_lanetliRun: '<b>LANETLİ BOYUT RUN</b>: 6 stage + final.\n'
-        + '<b>Lanet Seviyesi</b>(soldaki LANET paneli) yükseldikçe bütün hedefler büyür: her seviye +%8.\n'
-        + 'Her stage sonunda Yol Haritası’nda <b>Güvenli</b>ya da <b>Lanetli</b>yolu seçersin.\n'
-        + 'Store her raunddan sonra açılır; boss’tan sonra <b>Adak Sunağı</b>lanetli eşyalar sunar.\n'
-        + 'Çürük taşları, sessiz raundları ve mini oyunları ilk geldiklerinde anlatacağım. Bol şans!',
-      hint_lanetliPath: '<b>YOLUNU SEÇ</b>: haritada sıradaki stage’in düğümlerinden birine tıkla.\n'
-        + 'Güvenli: normal hedefler, lanet 1 azalır, stage sonunda +8 coin.\n'
-        + 'Lanetli: hedefler ×1.3, lanet +1; stage sonunda 3 karttan birini seçersin (en az Rare).\n'
-        + 'Düğümün köşesindeki küçük simge o stage’in sonundaki olaydır: Karanlık Takas, Kemik Falı ya da Ekstra Sunak.',
-      hint_lanetliSkip: '<b>RAUNDU ATLA</b>: Raund 1 ve 2’yi oynamadan geçebilirsin. Karşılığında kartta yazan ödülü alırsın '
-        + '(coin, lanet arınması, değnek ya da bedava joker fişi), ama o raundun coin’i ve store’u gelmez.',
-      hint_rot: '<b>ÇÜRÜK TAŞ</b>: her raund eline ve destene 4 çürük taş gelir.\n'
-        + '• Elinde bekledikçe olgunlaşır: Taze +0.3x → Olgun +0.6x → Çürük +1.2x (açılımda taş başına).\n'
-        + '• Çürük olunca sağındaki taşa bulaşır.\n'
-        + '• Bir tur daha beklersen <b>Çöp</b> olur: hiçbir gruba giremez.\n'
-        + 'Ne zaman açacağını iyi seç!',
-      hint_silent: '<b>SESSİZ RAUND</b>: lanetin yüksekken bazı raundlar sessiz gelir ve hedef yarıya iner.'
-        + 'İlk turda bitirirsen lanet 1 azalır; geç bitirirsen lanetli eşyalarından biri sonraki raund susar.',
-      hint_altar: '<b>ADAK SUNAĞI</b>: bir bedel öde, bir lanetli eşya al.\n'
+      hint_lanetliRun: '<b>LANETLİ BOYUT RUN</b>: 6 stage, her stage kendi haritası.\n'
+        + 'Her stage’de boss’tan önce 3 durak seçersin: raund, Lanetli Raund, store, Pınar, sunak ya da olay. Coin yalnız raundlardan gelir.\n'
+        + '<b>Lanet</b> (soldaki LANET paneli) yükseldikçe hedefler ve raund coin’i büyür, destene Lanet Taşı karışır.\n'
+        + 'Lanet 3, 6 ve 9’da hem bedel hem avantaj getiren kurallar açılır. Bol şans!',
+      hint_lanetliMap: '<b>DURAĞINI SEÇ</b>: parlayan duraklardan birine tıkla. Her duraktan sonraki satırda iki durağa yol var.\n'
+        + 'Raund coin verir; Lanetli Raund daha zor ama lanetli eşya ödülü var; Pınar laneti düşürür ya da güçlendirme verir.\n'
+        + 'Üç durağın sonunda boss seni bekler.',
+      hint_curseTile: '<b>LANET TAŞI</b>: lanetinin yarısı kadar her raund destene karışır.\n'
+        + '• Hiçbir gruba giremez, ıstakada yer kaplar.\n'
+        + '• Atabilirsin, ama attığın tur işlek riski artar.\n'
+        + '• Lanet 9’da (Lanetin Efendisi) okey gibi kullanılır.',
+      hint_altar: '<b>ADAK SUNAĞI</b>: bir bedel öde, kartta yazan eşyayı al.\n'
         + '• Kısa bedel birkaç raund sürer ve Rare eşya verir; kalıcı bedel run boyunca sürer ve Legendary verir.\n'
-        + '• Lanetli eşyalar çok güçlüdür ama elinde durdukça laneti 1 artırır.\n'
-        + '• <b>Totemler</b> joker slotu kaplamaz, kendi rafında durur; her birinin kendi bedeli vardır.\n'
-        + 'İstemezsen GEÇ.',
-      hint_takas: '<b>KARANLIK TAKAS</b>: üç kutudan birini seçmek zorundasın. Birinde lanetli eşya, birinde 15-25 coin, '
-        + 'birinde ceza var (sonraki stage hedefleri +%30 ya da lanet +2).\n'
-        + '• Kutuların fısıltısı çoğu zaman doğrudur, ama her zaman değil.\n'
-        + '• Coin ödeyip bir kutunun içine bir kez bakabilirsin.',
-      hint_fal: '<b>KEMİK FALI</b>: boss’tan önce isteğe bağlı bir hafıza oyunu.\n'
-        + '• OYNA’ya basınca 6 taş 2 saniye görünür, sonra kapanır.\n'
-        + '• 10 saniyede Per ya da Sıralı kuran 3 taşı seç.\n'
-        + '• Bilirsen o 3 taş boss raundunda elinde olur; yanlış seçtiğin her taş için 1 eksik taşla başlarsın. İstemezsen GEÇ.',
+        + '• Yalnız bir kart alınır. İstemezsen GEÇ.',
       hint_cocuk: '<b>FİNAL: LANETLİ ÇOCUK</b>, üç fazlı bir boss.\n'
         + 'Faz 1: tek turlarda taş sayıları 2 sn görünüp kaybolur.\n'
         + 'Faz 2: puanın hedefin yarısını geçince en yüksek 3 taşın 2 tur kilitlenir.\n'
-        + 'Faz 3: hedefi geçen açılımda Çocuk en değerli değneğini ya da totemini kırar, hedef %20 artar ve bir tur daha alırsın.\n'
+        + 'Faz 3: hedefi geçen açılımda Çocuk en değerli değneğini kırar, hedef %20 artar ve bir tur daha alırsın.\n'
         + 'Hangi fazda olduğun TUR’un altındaki rozetinde yazar.',
+      hint_okeySwap: '<b>OKEY\'İ AL</b>: masadaki bir grupta okey, elindeki bir taşın yerini tutuyor.\n'
+        + '• <b>Okey\'i Al</b>\'a basınca gerçek taş gruba girer, okey eline döner.\n'
+        + '• Okeyi yeni bir grupta yeniden kullanabilirsin.',
       hint_degnek: '<b>DEĞNEK</b>: tek kullanımlık eşya, kullanana kadar Değnek sekmesinde bekler.\n'
         + '• Kullanmak için kartına tıkla.\n'
         + '• Taş ya da joker seçmesi gerekiyorsa değnek yeşil parlar; sonra hedefe tıklarsın.\n'
         + '• Ne yaptığını görmek için kartın üstüne gel.',
       /* P137 — deste jokerleri ve Kozmik / Kumarhane finalleri */
-      hint_deckJoker: '<b>DESTE JOKERİ</b>(köşesinde deste yazan kartlar): slota oturmaz, <b>taş olarak destene karışır</b>.\n'
-        + '• Çekip eline geldiği raund etkisi çalışır; gelmezse o raund ne çalışır ne de süresi azalır.\n'
+      hint_deckJoker: '<b>DESTE JOKERİ</b> (köşesinde deste yazan kartlar): slota oturmaz, <b>her raund başında taş olarak eline gelir</b>.\n'
+        + '• Etkisi, o raund elindeyken çalışır.\n'
         + '• Elindeki joker taşının üstüne gelince ne yaptığını görürsün.',
       hint_finalOrion: '<b>FİNAL: ORION</b>, seninle yarışan bir rakip.\n'
         + '• Orion da yanında 21 taşla oynar; puanı ORION panelinde yazar.\n'
@@ -473,7 +478,7 @@
       stageFinal: 'FİNAL', mapFinal: 'FİNAL',
       /* denetim3 #26 — yenilen final boss'un adı (Orion'u yenince de "Lady Luck" yazıyordu) */
       finalUnlocked: (n = 'Lady Luck') => `${n} artık store'da çok ucuza çıkabilir!`,
-      finalStart: (n, u, i) => `${i || ''} ${n} seninle (${u} raund)`,
+      finalStart: (n, u) => `${n} seninle (${u} raund)`,
       finalLockedHint: 'Kumarhane finalinde Lady Luck\'ı yen',
       finalLockedHint_ladyLuck: 'Kumarhane finalinde Lady Luck\'ı yen',
       finalLockedHint_orion: 'Kozmik Run finalinde Orion\'u yen',
@@ -700,7 +705,7 @@
       islenebilir: 'işlenebilir',
       /* Bungie Gum (Playtest 10): taşları ele geri çekilen açılım kapanır */
       gumClosedTag: 'kapandı',
-      isleBtn: '+ İşle', isleTitle: 'Seçili taşları bu gruba ekle (+0.2x/taş)',
+      isleBtn: (n) => `+ İşle +${(0.2 * n).toFixed(1).replace('.', ',')}x`, isleTitle: 'Seçili taşları bu gruba ekle (+0.2x/taş)',
       noteDismiss: 'Kapatmak için tıkla',
       /* Grup F/23 — bekleyen Füzyon (slot işgal etmez) */
       fzPendingBtn: 'Füzyon', fzPendingTitle: 'Bekleyen Füzyon: iki jokerini birleştir',
@@ -716,7 +721,7 @@
       kumarEdgeTitle: 'KUMARBAZ — PARA DİK DURDU',
       kumarEdgeFace: 'DİK',
       isleAdded: 'İşleme eklendi (+0.2x/taş)',
-      isleUndo: (n) => `işleme ${n}`,
+      isleUndo: 'Geri al', isleUndoTitle: 'Bu gruba son eklediğin taşları ele geri al',
       comboUndo: 'Geri al',
       multiStaged: (n) => `${n} grup birden sahnelendi`,
       /* denetim SY-09 — yalnız işleme onaylanınca "0 grup" yazıyordu */
@@ -814,6 +819,7 @@
       gossipNeedOne: 'Önce elinden takas edeceğin TEK taşı seç.',
       /* taş rozetleri (Grup A1 / A7) */
       ffMarkName: 'İşaretli Taş', ffMarkTag: 'FREEDOM FIGHTERS',
+      ffMarkValAny: 'sayısının 10 katı',
       ffMarkDesc: (v) => `Freedom Fighters bu taşı işaretledi: eline geldiğinde +${v} puan.`,
       ffMarkPaid: 'Freedom Fighters işareti — bonusu bu raund zaten ödendi.',
       extraTileTag: 'ASIL DESTE DIŞI',
@@ -827,8 +833,6 @@
       /* Playtest 11 · Grup F — Pandora varyantlarının taşları */
       plagueTileName: 'Hasta Taş',   // P142 — Pandora (Salgın) açıklamasıyla aynı ad
       plagueTileDesc: () => `Pandora (Salgın) bu taşa bulaştı. Açılımda kullanırsan +${(typeof PANDORA_SALGIN_MULT !== 'undefined' ? PANDORA_SALGIN_MULT.toFixed(1) : '?')}x verir; elde beklersen her tur −${(typeof PANDORA_SALGIN_BURN !== 'undefined' ? PANDORA_SALGIN_BURN : '?')} puan yakar.`,
-      giftTileName: 'Armağan Taşı',
-      giftTileDesc: 'Pandora (Armağan) bu taşı Altın Taş’a çevirdi, değeri 13. Girdiği grubun puanı %30 artar.',
       stitchedTileName: 'Ucube Taş',   // P142 (kullanıcı): Terzi'nin "Dikili Taş"ıyla karışmasın
       stitchedTileDesc: () => `Dr. Frankenstein en düşük 2 taşını tek taşta birleştirdi. Açılımda +${(typeof FRANK_STITCH_MULT !== 'undefined' ? FRANK_STITCH_MULT.toFixed(1) : '?')}x verir.`,
       moddedTileName: 'Dönüştürülmüş Taş',
@@ -846,8 +850,8 @@
       discardPopupEmpty: 'Henüz taş atılmadı.',
       /* tooltipler */
       deckJokerTag: 'DESTE',   // kullanıcı 2026-10-23: 'EPIC · DESTE'
-      fakeOkeyName: 'Sahte Okey', fakeOkeyTag: 'JOKER DEĞİL',
-      fakeOkeyDesc: (o) => `Okey ${o} olduğu için bu taş yalnızca normal bir ${o} gibi oynanır — başka hiçbir taşın yerine geçemez. Gerçek ${o} taşları ise her taşın yerine geçen jokerdir.`,
+      fakeOkeyName: 'Sahte Okey',
+      fakeOkeyDesc: (o) => `Normal bir ${o} yerine geçer, başka özelliği yok.`,
       hipnoName: 'Transtaki Taş', hipnoTag: 'HİPNOTİZÖR — TOPLU HİPNOZ',
       hipnoDesc: 'Bu sayı bu raund transta: açılımda ÇİFT değer sayılır.',
       hipnoBadge: (n) => `Bu raund transtaki sayı: ${n}`,
@@ -855,8 +859,15 @@
       upgradeTag: 'STAGE SONU GÜÇLENDİRMESİ',
       stonedName: 'Heykel Taş', stonedTag: 'MEDUSA',
       stonedDesc: 'Medusa taşa çevirdi: her renkle grup kurar (sayısı aynı kalır), işlek cezası yemez, açılımda +2.0x ve +80 puan verir.',
+      appleTileName: 'Elma', appleTileTag: 'ADEM İLE HAVVA',
+      appleTileDesc: () => `Adem ile Havva’nın elması: okey gibi her taşın yerine geçer. Tek Elmalı açılım ×${typeof APPLE_SOLO_MULT !== 'undefined' ? APPLE_SOLO_MULT : '?'}; iki Elmayı aynı açılımda açarsan ×${typeof APPLE_PAIR_MULT !== 'undefined' ? APPLE_PAIR_MULT : '?'}, ama raundun kalan turlarında taş çekemezsin.`,
+      gumTileName: 'Sakızlı Taş', gumTileTag: 'BUNGIE GUM',
+      gumTileDesc: 'Bungie Gum: açtığın bu taş puan verdikten sonra sakıza yapıştı ve ıstakana geri döndü, yeniden açabilirsin. Yan yana duran sakızlı taşların sakızı birleşir.',
+      gumPairName: 'Sakızlı Taşlar (yan yana)',
+      moonTempName: 'Dolunay Taşı', moonTempTag: 'ÖTEKİ DÜNYA',
+      moonTempDesc: () => `Ay Kuyusu’ndan gelen raund içi Ay Taşı: açılımda +${typeof AY !== 'undefined' ? AY.tempMult.toFixed(1) : '?'}x verir, Dolunay turunda okey olur. Raund sonunda kaybolur.`,
       consumTag: 'DEĞNEK',
-      consumPickTile: (n) => `${n}: elinden bir taşa tıkla (vazgeçmek için Kullan'a tekrar bas)`,
+      consumPickTile: (n) => `${n}: elinden bir taşa tıkla (vazgeçmek için değneğe tekrar tıkla)`,
       consumPickColor: 'Taşın yeni rengini seç:',
       /* P29 · Grup O — store'da sunulan rastgele taşlar */
       storePickTile: 'Destenden rastgele 10 taş: etkiyi hangisine uygulayalım?',
@@ -914,9 +925,7 @@
       kaptanCurse: (p) => `Lanetli Kaptan laneti: hedef +%${p}`,
       sellToast: (n, g) => `${n} satıldı: +${g} coin`,
       fuseBtn: 'Birleştir',
-      useBtn: 'Kullan',
       /* Grup C (P22) — değnek satışı */
-      sellConsumBtn: (p, c) => `Sat +${c}${p}`,
       sellConsumFail: 'Değnek satılamadı.',
       useFail: 'Kullanılamadı',
       /* store */
@@ -970,11 +979,11 @@
       packTake: 'Ödülü Al',
       packPending: 'Seçim bekleniyor…',
       packOut: (i, n, c, num) => `Paketten çıktı: ${i} ${n} (${c} ${num}) — desteye eklendi`,
-      packOutConsum: (i, n) => `Paketten çıktı: ${i} ${n} — envanterine eklendi`,
+      packOutConsum: (n) => `Paketten çıktı: ${n} — envanterine eklendi`,
       /* PLAYTEST 20 · GRUP N — yer yoksa ödül coin'e çevrilir */
       packConverted: 'yer yoktu, coin oldu',
       packConvertedLine: (c) => `Paketten çıkan ödüle yer yoktu — +${c} coin`,
-      packOutJoker: (i, n, d) => `Paketten çıktı: ${i} ${n} — ${d}`,
+      packOutJoker: (n, d) => `Paketten çıktı: ${n} — ${d}`,
       destMain: 'Ana Slot', destBackup: 'Backup',
       /* store satır başlıkları (Grup D) */
       okeyStandIn: (own, v) => `OKEY (gerçekte ${own}) — bu grupta ${v} yerine geçiyor`,
@@ -1039,14 +1048,12 @@
       fzPutMain: 'Füzyon Ana Slot’a kondu — istediğin zaman "Birleştir"e bas.',
       fzPutBackup: 'Füzyon Backup Slot’a kondu — istediğin zaman "Birleştir"e bas.',
       fzLater: 'Şimdi değil',
-      fzInBackup: 'backup',
       fzStep1: '1/2 — birleştireceğin <b>İLK</b> jokeri seç',
       fzStep2: '2/2 — <b>İKİNCİ</b> jokeri seç (ikisi de Füzyon kartının altına girer)',
       fzCancel: 'Vazgeç (slotta beklesin)',
       /* PLAYTEST 26 · GRUP E — ilk seçimi geri alma */
       fzUndo: 'Seçimi Geri Al',
       fzUndone: 'Seçim geri alındı — ilk jokeri yeniden seç.',
-      fzRounds: (n) => `${n} raund`,
       okeySlotTitle: 'Okey Nereye Otursun?',
       okeySlotBody: 'Okey sıranın iki ucuna da oturabilir. Boş yerlerden birine tıkla.',
       terziTitle: 'BUKALEMUN — Rengini Seç',
@@ -1091,7 +1098,7 @@
       savedBy: (n) => `<b style="color:#FF3CAC">${n}</b> raundu kurtardı!`,
       epicReward: (n) => `BOSS ÖDÜLÜ: ${n}`,
       placedSlot: "(Ana Slot'a eklendi)", placedBackup: "(Backup'a eklendi)",
-      placedDeck: '( her raund başında eline gelir)',
+      placedDeck: '(her raund başında eline gelir)',
       placedSold: "(slotlar dolu — 8 coin'e satıldı)",
       winBody: (s, o, p) => `<b>${s}</b> puan — hedefin <b>${o}</b> puan (%${p}) üstünde`,
       wonOnTurn: (t) => `<b>${t}.</b> turda geçildi`,
@@ -1101,7 +1108,7 @@
       rwScore: 'SKOR', rwTurn: 'TUR', rwTurnSub: 'turda geçtin',
       rwTargetLine: (t, p) => `hedef ${t} · +%${p}`,
       rwCoins: 'COIN KAZANCI', rwTotal: 'TOPLAM',
-      rwBase: (t, boss) => `Raund ödülü (${t}. tur${boss ? ' · boss' : ''})`,
+      rwBase: (t, boss) => `${boss ? 'Boss' : 'Raund'} ödülü (${t}. tur)`,   // tek satıra sığsın (değerle çakışmasın)
       rwBonus: (p) => `Hedef üstü bonus (%${p})`,
       rwPenalty: (n) => `El açmadan geçilen ${n} tur`,
       rwJoker: 'Joker bonusu', rwPerm: 'Coin Kasası', rwInterest: 'Faiz',
@@ -1145,15 +1152,9 @@
       /* ---- TUTORIAL (oynanabilir Stage 1) ---- */
       tutSkip: 'Öğreticiyi Bitir',
       tutOk: 'İLERİ',
-      tutDoneHint: 'Harika!',
-      tutFinishTitle: 'ÖĞRETİCİ TAMAMLANDI!',
-      tutFinishBody: 'İlk stage\'ını bitirdin: grup açtın, işleme yaptın, joker aldın ve bir boss devirdin. Gerçek run\'da hedefler daha yüksek, boss\'lar daha çetin. Bol şans!',
       tutFinishPlay: 'Oyuna Başla',
       tutFinishMenu: 'Ana Menü',
-      tutLostTitle: 'RAUND KAZANILAMADI',
-      tutLostBody: 'Sorun değil — öğreticide raund baştan başlar. Bu kez daha fazla grubu aynı turda açmayı dene: çarpan büyür!',
       tutLostBtn: 'Tekrar Dene',
-      tutStoreLocked: 'Öğreticiyi bitirmek için önce boss raundunu oyna!',
       tut: {
         welcome: `Merhaba! Ben <b>Mühür</b>, sana oynamayı göstereceğim. Her stage 3 raunddur, sonuncusu <b>BOSS</b>.<br>Başlamak için <b>OYNA</b>'ya bas!`,
         goal: `Amacın: <b>4 turda</b> bu puana ulaşmak. Kaç tur kaldığını sağ üstteki <b>TUR</b> kutularından takip et.`,
@@ -1174,14 +1175,14 @@
         okey: `Bu taş bu stage'in <b>OKEY</b>'i. Her taşın yerine geçebilir, sakın atma!`,
         freeplay: `Artık sıra sende! Hedefe ulaşana kadar aç, işle, at. Açacak grubun yoksa <b>Pas</b>'a bas: bu tur açmadan yalnız taş atarsın.`,
         islekHit: `Eyvah! Attığın taş <b>işleğe</b> düştü ve puan kaybettin. Büyük taşları atarken dikkatli ol.`,
-        store1: `Burası <b>STORE</b>. Coinlerinle joker alırsın, jokerler puanını büyütür. <b>Büyüteç</b>'i al!`,
-        store2: `Kartın köşesindeki sayı, jokerin kaç raund kalacağını gösterir. Raftaki kartları beğenmezsen <b>Yenile</b> ile coin karşılığı yenilerini getirebilirsin. Hazırsan <b>DEVAM</b>'a bas.`,
+        store1: `Burası <b>STORE</b>. Coinlerinle joker alırsın, jokerler puanını büyütür. <b>Kilit</b> kartı ücretsiz saklar: yenilemede ve sonraki store'da kaybolmaz. <b>Büyüteç</b>'i al!`,
+        store2: `Kartın köşesindeki sayı, jokerin kaç raund kalacağını gösterir. Raftaki kartları beğenmezsen <b>Yenile</b> ile coin karşılığı yenilerini getirebilirsin. Jokeri satmak için <b>sağ tıkla</b>. Hazırsan <b>DEVAM</b>'a bas.`,
         jokerPreview: `Hesap çubuğu yalnız <b>grubun kendi değerini</b> gösterir. Jokerlerin bonusu <b>onayladıktan sonra</b> sırayla eklenir. <b>Onayla</b>'ya bas ve izle!`,
         jokerFire: `İşte böyle! Jokerin sırası gelince zıpladı ve bonusunu ekledi; toplam en sonda belli oldu.`,
         bossIntro: `Sırada <b>BOSS</b> var! Her boss'un özel bir kuralı vardır. Bu <b>Ahtapot</b>, puanının bir kısmını emer. <b>OYNA</b>'ya bas!`,
         bossBanner: `Boss'un kuralı hep burada yazar.`,
         badges: `TUR'un altındaki küçük simgeler raundun <b>canlı bilgileridir</b>: boss'un durumu, jokerlerin görevleri, bahisler. Köşedeki sayı değişince simge parlar. Üstüne gel ya da dokun, ne yazdığını oku. Bol şans!`,
-        finish: `Harika, artık hazırsın!`,
+        finish: `Harika, artık hazırsın! Gerçek run'da hedefler daha yüksek ve <b>kaybettiğin raund run'ı bitirir</b>. Bol şans!`,
         lost: `Bu raundu kaçırdık, sorun değil! Raund baştan başlıyor. Bu kez bir turda daha çok grup açmayı dene.`,
       },
     },
@@ -1265,7 +1266,8 @@
       trSummary: (j, c, sp) => `Loadout: ${j} jokers · ${c} wands · ${sp} special tiles`,
       trBadgeBoss: 'BOSS TEST',
       trBarBoss: 'Boss', trBarStage: 'Stage', trBarOkey: 'Okey', trBarUses: 'Uses',
-      trGoBoss: 'GO TO BOSS',
+      trGo: 'GO', trBarNode: 'Stop', trBarCurse: 'Curse', trNodeEvAny: 'EVENT (RANDOM)', trCurseSet: (n) => `Curse ${n}`,
+      trBarKumar: 'Enter round', trKumarKatla: 'With Double-or-Nothing offer', trKumarWin: 'Already won (result, Blackjack)',
       trGoBossTip: 'Enter this stage\'s boss round now (skipped rounds give no rewards).',
       btWon: 'BOSS DEFEATED', btLost: 'THE BOSS WON', btBoss: 'Boss',
       btScore: 'Score', btTurn: 'Turn', btStage: 'Stage',
@@ -1282,12 +1284,12 @@
       colConsumHead: 'Wands',
       colHubSub: 'Pick a category — hover the cards to inspect.',
       colCat_jokers: 'Jokers', colCat_boss: 'Boss Jokers', colCat_casino: 'Casino Jokers', colF_boss: 'Boss', colF_finalBoss: 'Final Boss',
-      colCat_consum: 'Charms', colCat_special: 'Special Tiles', colCat_upgrade: 'Upgrades', colCat_modes: 'Game Modes',
+      colCat_consum: 'Wands', colCat_special: 'Special Tiles', colCat_upgrade: 'Upgrades', colCat_modes: 'Game Modes',
       colCatSub_jokers: 'Jokers from the shop and packs — filter by rarity.',
       colCatSub_boss: 'A beaten boss gives its card as a reward; final boss jokers unlock for good.',
       colCatSub_casino: 'Only appear in Casino Run.',
-      colCatSub_consum: 'Single-use wands and Cursed Dimension totems.',
-      colCat_cursed: 'Cursed Dimension', colCatSub_cursed: 'Items found only in the Cursed Dimension Run.', colF_cursed_all: 'All', colF_cursed_joker: 'Joker', colF_cursed_consum: 'Wand', colF_cursed_totem: 'Totem',
+      colCatSub_consum: 'Single-use wands.',
+      colCat_cursed: 'Cursed Dimension', colCatSub_cursed: 'Items found only in the Cursed Dimension Run.',
       colCatSub_special: 'Special tiles added to your deck for good.',
       colCatSub_upgrade: 'Permanent upgrades from the stage-end reward wheel.',
       colCatSub_modes: 'Status of the run modes.',
@@ -1380,7 +1382,7 @@
       backBtn: 'Back',
       okBtn: 'Continue',
       openReelTitle: 'OPENING JOKERS',
-      openReelBody: (n) => `Casino Run starts with ${n} jokers.`,
+      openReelBody: (n, m) => `${m} starts with ${n} joker${n > 1 ? 's' : ''}.`,
       sumTitle: 'RUN SUMMARY',
       sumMissing: 'Points short of target',
       sumCoinFlow: 'Coins in / out',
@@ -1398,45 +1400,82 @@
       /* P62 — run select screen */
       rpName_base: 'Cosmic Run', rpName_hizli: 'Casino Run', rpName_lanetli: 'Cursed Dimension',
       rpDesc_lanetli: 'Game-breaking cursed items for heavy prices. The bigger the curse, the bigger the targets; pick the Safe or Cursed path at every stage.',
-      rpStats_lanetli: '6 Stages · 18 Rounds',
-      modeShort_lanetli: 'Cursed Dimension Run', modeName_lanetli: 'Cursed Dimension Run (6 Stages)',
-      curseLbl: 'CURSE', cursePathOn: 'Cursed path: target ×1.3',
-      curseTip: (pct, st, ca) => `The higher your curse, the bigger the round targets: right now every target is ${pct}% higher.<br>`
-        + `Raised by: choosing a Cursed path, some wands. Lowered by: the Safe path and finishing a Silent Round on the first turn.<br>`
-        + (ca ? `Cursed items you hold count too (now ${ca}); selling them lowers it.` : `Each cursed item you hold raises it by 1.`),
-      pathTitle: (n) => `Stage ${n}: Choose Your Path`, pathSub: (lv) => `Curse Level ${lv}. The path sets this stage's three rounds.`,
-      pathSafe: 'Safe Path', pathSafeDesc: (c) => `Normal targets. Curse cleanses by 1. +${c} coins at stage end.`,
-      pathCursed: 'Cursed Path', pathCursedDesc: 'Targets ×1.3, curse +1. Pick 1 of 3 cards at stage end (Rare or better, Legendary chance).',
-      pathTarget: (v, p) => `Round 1 target ${v} (+${p}%)`,
-      pmTitle: 'PATH MAP', pmFinal: 'FINAL', mapTitlePath: 'PATH', pmBoss: 'BOSS', pmRound: (n) => `ROUND ${n}`, pmEvLeg: 'STAGE-END EVENT', pmFirstTarget: 'FIRST TARGET',
-      rotTag: 'Rotten Tile', rotName1: 'Fresh Rot', rotName2: 'Ripe Rot', rotName3: 'Rotten', rotName4: 'Waste Tile',
-      rotDesc1: 'This tile gives +0.3x when opened. It ripens while it waits in your hand.',
-      rotDesc2: 'This tile gives +0.6x when opened. One more turn and it rots and infects the tile to its right.',
-      rotDesc3: 'This tile gives +1.2x when opened. It infected the tile to its right. Open it this turn or it becomes Waste.',
-      rotDesc4: 'Cannot join any group; it takes up space. You can discard it.',
-      silentName: 'SILENT ROUND', silentDesc: 'Half target. Finish on the first turn and your gathered curse drops by 1; finish later and one cursed item is silenced next round.',
-      altarBtn: 'OFFERING ALTAR', altarBtnSub: (n) => n ? `${n} offers` : 'closed', altarTitle: 'OFFERING ALTAR',
-      altarSub: (lv) => `Pay one price, take one cursed item. You can choose only one. The item raises your curse by 1 while you hold it (now ${lv}).`,
-      kbPact: 'ALTAR PRICE', kbPactPerm: 'LASTING PRICES', pactChipLeft: (n) => `Active this round, then ${n} more round${n > 1 ? 's' : ''}.`, pactChipLast: 'Active for the last time this round.',
-      altarShort: 'SHORT PRICE', altarPerm: 'LASTING PRICE', altarAccept: 'ACCEPT', altarTaken: 'TAKEN', altarCant: 'CAN’T PAY NOW', altarLeave: 'LEAVE',
-      pact_tur_short: '1 fewer turn each round for 2 rounds', pact_el_short: 'Start 2 rounds with 1 fewer tile',
-      pact_el_perm: 'Start every round with 1 fewer tile for the rest of the run', pact_coin_short: 'Lose 30% of your coins',
-      pact_coin_perm: '1 fewer joker slot for the rest of the run', pact_ruh_short: 'Lose 0.25x permanent mult', pact_ruh_perm: 'Lose 0.5x permanent mult',
-      altarPickTitle: 'THE ALTAR’S GIFT', altarPickSub: 'You paid the price; your card awaits', altarPickHint: 'Click the card to take it.', pathPickTitle: 'CURSED PATH REWARD',
-      totemTag: 'TOTEM', totemCost: 'Price:', totemsTitle: 'Totems',
+      rpStats_lanetli: '6 Mapped Stages',
+      modeShort_lanetli: 'Cursed Dimension Run', modeName_lanetli: 'Cursed Dimension Run (6 Mapped Stages)',
+      curseLbl: 'CURSE',
+      curseTip: (pct, cp, n, ca) => `The higher your curse, the bigger round targets (<b>${pct}%</b>) and round coins (<b>${cp}%</b>); every round <b>${n} Curse Tiles</b> join your deck.<br>`
+        + `Raised by: Cursed Rounds, the altar, wands, events. Lowered by: the Spring, buying it off in the store, some events.<br>`
+        + (ca ? `Cursed items you hold count too (now ${ca}); sell them and it drops.` : `Each cursed joker you hold adds 1 curse.`),
+      thLine1: 'Dry Hand (draw 4 per turn), Blood Market (store +30%) · <b>Bloody Opening</b> (every opening +1.0x)',
+      thLine2: 'Short Night (3-turn rounds) · <b>Last Breath</b> (last-turn groups ×2)',
+      thLine3: 'Okeyless, Rotting Jokers (age 2 per round) · <b>Master of the Curse</b> (Curse Tiles act as okey)',
+      rule_kuruEl: 'Dry Hand', rule_kanPazari: 'Blood Market', rule_kanliAcilim: 'Bloody Opening', rule_kisaGece: 'Short Night',
+      rule_sonNefes: 'Last Breath', rule_okeysiz: 'Okeyless', rule_curuyen: 'Rotting Jokers', rule_efendi: 'Master of the Curse',
+      ruleDesc_kuruEl: 'You draw 4 tiles per turn instead of 5.', ruleDesc_kanPazari: 'Store prices are 30% higher.',
+      ruleDesc_kanliAcilim: 'Every opening +1.0x.', ruleDesc_kisaGece: 'Rounds last 3 turns instead of 4.',
+      ruleDesc_sonNefes: 'Groups you open on the last turn ×2.', ruleDesc_okeysiz: 'No okey is declared; none reaches your hand.',
+      ruleDesc_curuyen: 'Your jokers age 2 per round instead of 1.', ruleDesc_efendi: 'Curse Tiles join groups like an okey.',
+      rulesNone: (th) => `No thresholds yet. The first rules open at curse ${th}.`,
+      curseTileName: 'Curse Tile', curseTileDesc: (p) => `Cannot join any group and takes up rack space. You can discard it; the turn you do, işlek risk +${p}%.`,
+      curseTileWild: 'This round it acts like an okey: it stands in for any tile.',
+      canChipT: 'SILENT BELL', canChip: 'Curse thresholds are silent this round. Curse +1 at round end.',
+      kalpChipT: 'CURSED HEART', kalpChip: 'Curse Tiles act like okeys this round. Curse +1 at round end.',
+      mapTitleNode: 'PICK A STOP', pmStage: (n) => `STAGE ${n}`, pmFinal: 'FINAL', pmBoss: 'BOSS',
+      pmFinalDesc: 'The end of the Cursed Dimension. The Cursed Child waits here.',
+      pmHere: 'You are here.', pmDone: 'Your path so far.', pmClosed: 'No path leads here anymore.', pmOpen: 'A stop you can still reach.',
+      ln_raund: 'ROUND', ln_elit: 'CURSED ROUND', ln_store: 'STORE', ln_pinar: 'SPRING', ln_sunak: 'OFFERING ALTAR', ln_olay: 'EVENT',
+      ln_raundDesc: 'A normal round. Win it for coins.',
+      ln_elitDesc: (p) => `Target <b>+${p}%</b>, <b>curse +1</b> on entry. Win to pick 1 of 3 cursed items.`,
+      ln_storeDesc: 'Go shopping. You can also buy off curse with coins.',
+      ln_pinarDesc: (c, n) => `Lower your curse (<b>$${c}</b> / −1, up to −${n}) or pick a stage boost.`,
+      ln_sunakDesc: 'Pay a price and take a specific item.',
+      ln_olayDesc: 'A mini game or a short event. You can always skip.',
+      lnCoins: 'COINS', lnBack: 'BACK TO MAP', lnSkip: 'SKIP', lnSkipEv: 'SKIP', lnOr: 'OR',
+      pinarSub: 'You can pick only one.', pinarCleanseH: 'LOWER CURSE', pinarUpH: 'PICK A BOOST',
+      pinarCleanse: (n) => `Curse −${n}`, pinarDone: (n, c) => `Curse −${n} ($${c})`,
+      pinarBlocked_sunger: 'While you hold the Sponge, the Spring cannot lower curse.', pinarBlocked_lanetTaci: 'While you hold the Curse Crown, curse never drops.',
+      altarTitle: 'OFFERING ALTAR', altarSub: () => 'Pay a price, take the item on the card. Only one.',
+      kbPact: 'ALTAR PRICE', pactChipLeft: (n) => `Active this round, then ${n} more round${n > 1 ? 's' : ''}.`, pactChipLast: 'Active for the last time this round.',
+      altarShort: 'SHORT PRICE', altarPerm: 'LASTING PRICE', altarAccept: 'ACCEPT', altarTaken: 'TAKEN', altarCant: 'CAN’T PAY NOW', altarClosed: 'CLOSED',
+      pact_tur_short: '−1 turn (2 rounds)', pact_el_short: '−2 tiles (2 rounds)', pact_coin_short: '30% of your coins', pact_lanet_short: 'Curse +2',
+      pact_el_perm: '−1 tile (every round)', pact_slot_perm: '−1 joker slot',
+      altarPickTitle: 'THE ALTAR’S GIFT', altarPickSub: 'You paid the price; your card awaits', altarPickHint: 'Click the card to take it.', pathPickTitle: 'CURSED REWARD', pathPickSub: (n) => `Pick 1 of ${n} cards`,
+      curseBuyBtn: 'BUY OFF CURSE', curseBuyDone: 'bought', curseBuyTip: (b, p) => `Curse −1. Price: ${b} + ${p} × curse coins. Once per store.`,
+      curseBought: (c, l) => `Curse bought off: −$${c}, curse ${l}`,
+      ev_merdiven: 'CURSE LADDER', ev_hafiza: 'BONE MEMORY', ev_kayipOkey: 'LOST OKEY', ev_kanliPazarlik: 'BLOOD BARGAIN',
+      evStory_merdiven: 'A tile is drawn from the bag. Is the next one higher or lower?',
+      evStory_hafiza: 'Bone tiles lie face down. Find the pairs.',
+      evStory_kayipOkey: 'The okey hides among the tiles. A cursed hand turns them over and moves them around.',
+      evStory_kanliPazarlik: 'A trader wants one of your jokers.',
+      evEnterCoin: (e) => `ENTER: <b>$${e}</b>`, evEnterCurse: 'ENTER: <b>curse +1</b>',
+      pzHead: 'Which joker will you give? Pick what you get.', pzCurse: (n) => `CURSE −${n}`, pzNone: 'You have no joker to give.', pzLocked: 'Can’t give', pzBackup: 'BACKUP',
+      lnWhy_coin: 'Not enough coins', lnWhy_noCurse: 'No curse to lower',
+      evCurseDown: 'curse −1', evCurseUp: 'curse +1', evPick_rare: 'Rare pick', evPick_legendary: 'Legendary pick',
+      evRes_gec: 'You moved on.', evRes_crash: (c) => c ? 'It collapsed. Steps burned, <b>curse +1</b>.' : 'It collapsed. Steps burned.',
+      evRes_stop0: 'You stopped before the first step.', evRes_win: (n, x) => `Step ${n}: <b>${x}</b>`,
+      evRes_hafiza: (x) => `Pairs found: ${x}`, evRes_hafiza0: 'No pairs found.',
+      evRes_kanliPazarlik_coin: (c, l, j) => `${j} is gone: <b>+$${c}</b>`, evRes_kanliPazarlik_curse: (c, l, j) => `${j} is gone: <b>curse ${l}</b>`,
+      hfOkey: 'okey', hfMovesCap: 'MOVES', hfPairsCap: 'PAIR REWARDS', hfR_sari: 'boost', hfR_okey: 'two pairs’ rewards',
+      hfRule1: '12 tiles lie face down. Turn two: <b>a pair pays at once</b>.', hfRule2: (m) => `You have <b>${m} moves</b>; each two tiles is one move.`, hfRule3: 'A Curse Tile pair is <b>curse +1</b>: avoid it.',
+      kyRule1: 'The okey and other tiles lie face up; the cursed hand <b>turns them all down</b>.', kyRule2: 'The hand swaps the tiles. <b>Follow the okey</b>, pick, the tile turns.', kyRule3: 'Each step adds a tile and speed. A miss burns your steps, <b>curse +1</b>.',
+      kyRight: 'Found it!', kyWrong: 'The okey is not there.', mdBagCap: 'BAG', mdOpenCap: 'OPEN TILE', mdStep: (a, n) => `Step <b>${a}</b> / ${n}`, mdFits: (n) => `<b>${n}</b> tiles fit`,
+      mdRule1: 'Is the next tile <b>higher or lower?</b> Equal counts as right.', mdRule2: 'A wrong guess <b>burns</b> your steps. STOP any time.', mdRule3: (n) => `The bag holds ${n} Curse Tiles: one also brings <b>curse +1</b>.`,
+      mdHi: 'HIGHER / EQUAL', mdLo: 'LOWER / EQUAL',
+      mdStop: (x) => `STOP: ${x}`, mdStop0: 'STOP',
+      kyStep: (s, n) => `Step <b>${s}</b> / ${n}`, kyWatch: 'Watch the okey…', kyPick: 'Which one is the okey? Pick a tile.',
+      consumTab: 'Wands', deckTab: 'Deck',
       colCursed: 'CURSED DIMENSION', colCursedNote: 'Only appears in the Cursed Dimension Run',
-      abBury: 'Bury waste', abWhisper: (d) => `Direction: ${d}`, abLight: (n) => `Light flame (${n})`, abBorrow: 'Borrow a turn',
+      abBury: 'Bury Curse Tiles', abLight: (n) => `Light flame (${n})`, abBorrow: 'Borrow a turn',
       kuklaPickSub: 'Which joker works ×5 this round? It ages 2 rounds at round end.',
       pactSub: 'Choose your signature. No going back.', pactEasy: 'EASY SIGNATURE', pactEasyDesc: 'This round target −40%. Curse +1.',
       pactHard: 'HARD SIGNATURE', pactHardDesc: 'This round target +40%. Win for 2× coins + a cursed item.',
-      nobetciSub: 'Choose your sentinel tile: each copy gives +1.0x when opened; discard one and it always hits the penalty.',
       cursedTag: 'Cursed', fossilName: 'Fossil', fossilDesc: (a) => `+${(a * 1.0).toFixed(1)}x when opened (age ${a}). Cannot be discarded.`,
       kabusName: 'Nightmare Tile', kabusDesc: 'Works like an okey; +2.0x when opened. Leave it unopened until round end and curse +1.',
       anomName: 'Anomaly', anomDesc: (a, b2) => `This round it counts as both ${a} and ${b2}.`,
-      sentName: 'Sentinel Tile', sentDesc: '+1.0x when opened. Discard it and it always hits the penalty.',
+      
       mumChip: 'Black Candle lit: your next opening ×1.5.', doomChip: 'Doom Clock: no openings for 2 turns, last-turn openings ×3.',
       rehinChip: 'Pawnbroker: every opening this round +8.0x.', kuklaChip: (n) => `Puppet: ${n} ×5 this round.`, mirrorChip: (n) => `Soul Mirror: ${n} ×2 this round.`,
-      mezarciChip: (m) => `Gravedigger: buried waste +${m}x this round.`,
+      mezarciChip: (m) => `Gravedigger: buried Curse Tiles +${m}x this round.`,
       cocukLockName: 'Tentacle Lock', cocukLockDesc: (n) => `The Cursed Child's tentacle wraps this tile: it can't be melded or discarded for ${n} more turn(s).`,
       cocukPhaseTitle: (n) => `THE CURSED CHILD · PHASE ${n}`,
       cocukPhase1: (h) => `Illusion Glasses: on odd turns tile numbers show for 2 s, then vanish. Pass ${h} points for Phase 2.`,
@@ -1451,22 +1490,6 @@
       toyTip: (m) => `Discards fall into this box instead of the open pile (6 max, the oldest drops out) and stay between rounds. When the box holds a Run or Set it joins your next meld at ×${m}. The multiplier grows by 1 per group.`,
       finalLockedHint_lanetliCocuk: 'Beat the Cursed Child in the Cursed Dimension finale',
       mus_b_lanetliCocuk: 'Cursed Dimension finale: the lullaby fully breaks and adds layers with each phase.',
-      takasPickTitle: 'FROM THE BOX', takasTitle: 'DARK TRADE', takasSub: 'You must pick one of three boxes: one holds a cursed item, one coins, one a penalty. The boxes whisper, but not always the truth.',
-      takasPick: 'PICK', takasPeek: (c) => `Peek · ${c} coins`, takasPeekHint: (c) => `You may peek inside one box once (${c} coins).`, takasPickHint: 'Make your pick.', takasGo: 'CONTINUE',
-      takasHint_voice: 'A voice inside', takasHint_moves: 'It moves', takasHint_heavy: 'Heavy', takasHint_jingle: 'It jingles', takasHint_warm: 'Warm', takasHint_breath: 'It breathes',
-      takasPen_target: 'Next stage targets +30%', takasPen_curse: 'Curse +2',
-      takasRes_item: () => 'You won a cursed item.', takasRes_coin: (c) => `You won +${c} coins.`, takasRes_pen: (c, p) => `Penalty: ${p}.`,
-      falTitle: 'BONE READING', falSub: '6 tiles show for 2 seconds, then turn over. Within 10 seconds pick the 3 tiles that form a valid group (Set or Run). Get it right and you start the boss with those 3; each wrong tile costs you 1 tile in the boss round.',
-      falSkip: 'SKIP', falPlay: 'PLAY', falWatch: 'Memorise…', falPick: 'Pick 3 tiles!', falWin: 'Correct! You start the boss round with these 3 tiles.',
-      falLose: (n) => `Wrong. You start the boss round ${n} tiles short.`, falNone: 'No reward, no penalty.',
-      skipBtn: 'SKIP', skipNote: 'If you skip: no round coins, no store.', skipDone: (x) => `Round skipped · ${x}`,
-      skipRw_kese: 'Purse: +25 coins', skipRw_arinma: 'Cleanse: curse −2', skipRw_degnek: 'Wand: random Rare+ wand', skipRw_fis: 'Trader Token: one joker free in the next store',
-      pmFinalDesc: 'The end of the Cursed Dimension. The final boss waits here.',
-      pmEv_takas: 'Dark Trade', pmEv_fal: 'Bone Reading', pmEv_sunak: 'Extra Altar', pmEvSoon: '',
-      pmEvDesc_takas: 'at stage end you pick one of 3 closed boxes (item, coins or a penalty).',
-      pmEvDesc_fal: 'optional memory game before the boss: get it right and start with a ready group.',
-      pmEvDesc_sunak: 'this stage’s Offering Altar has a 3rd offer.',
-      pmClick: 'Click to choose.', pmHere: 'You are here.', pmDone: 'Your path so far.', pmClosed: 'No path leads here anymore.', pmOpen: 'A node you can still reach.',
       rpDesc_base: 'The classic climb through the nebulae: the shop opens after every round and you build your jokers over 8 stages. Orion races you in the finale; then Endless Mode.',
       rpDesc_hizli: 'Place a blind bet every round and Double when you hit the target. Side bets, Blackjack and its own jokers. Shop only at stage end.',
       rpBack: 'Back', rpNew: 'New Run', rpCont: 'Continue', rpPlay: 'PLAY', rpContinueBtn: 'CONTINUE',
@@ -1516,7 +1539,7 @@
       finalsResetLabel: 'LOCK ALL', finalsReset: 'Reset (as if never beaten)', finalsResetNone: 'No finals unlocked',
       finalsResetConfirm: 'Sure? Press again', finalsResetDone: 'Final unlocks reset — no final counts as beaten',
       hintsLabel: 'Tips', hintsReset: 'Show again', hintsResetDone: 'Tips reset — they will show again',
-      sfxSetLabel: 'SOUND EFFECTS',
+      sfxSetLabel: 'SOUND EFFECTS', voiceSetLabel: 'MASCOT VOICE', voiceSample: 'Hello! I am here, I will show you the way.',
       cosmicThemeLabel: 'COSMIC THEME', cosmicThemeOnToast: 'Cosmic theme on — the Cosmic Run travels the nebulae', cosmicThemeOffToast: 'Cosmic theme off — your colour theme',
       casinoThemeLabel: 'CASINO THEME',
       finalJokerLabel: 'FINAL JOKERS IN STORE', finalJokerLocked: 'Unlocks after beating a final boss',
@@ -1537,8 +1560,6 @@
       rpMusic: (m) => `Music: ${m}`,
       hint_yanBahis: '<b>SIDE BET</b>: the main bet was blind, this one you place seeing your hand. Put 5 coins on one of 3 offers; win the round and meet the condition to get paid the odds (3:1 → +20). The offer closes on your first move.',
       hint_bj: '<b>BLACKJACK</b>: you play this round’s coin winnings against the House. Closest to 21 wins, over 21 loses. Hit / Stand; Double on your first two tiles doubles the bet. You can skip and keep your coins.',
-      hint_store: 'The shop opens after a round (in Casino Run only at the end of a stage). You can <b>lock</b> an item for free: locked items survive rerolls and carry to the next shop.',
-      hint_jokerAge: 'Jokers have a <b>lifespan</b>: it drops every round and the card is gone when it runs out. The number in the card corner shows the rounds left.',
       hint_expired: 'One of your jokers expired. Keeping the board full costs money all the time; cheap cards are useful too, they don’t all need to be Legendary.',
       hint_interest: '<b>INTEREST</b>: every 5 coins you hold when the shop opens earns +1 coin '
         + '(max +3). Saving up to 15 has a concrete payoff.',
@@ -1563,49 +1584,35 @@
       hint_catchUp: 'RELIEF SHELF: you were low on coins, so the cheapest card is '
         + 'discounted and this shop\'s reroll is free. Once per stage.',
       /* P135 — Cursed Dimension hints + what the tutorial does not cover (wands, backup) */
-      hint_lanetliRun: '<b>CURSED DIMENSION RUN</b>: 6 stages + a final.\n'
-        + 'As your <b>Curse Level</b>(the CURSE panel on the left) rises, every target grows: +8% per level.\n'
-        + 'At the end of each stage you pick the <b>Safe</b>or <b>Cursed</b>path on the Path Map.\n'
-        + 'The shop opens after every round; after the boss the <b>Offering Altar</b>offers cursed items.\n'
-        + 'I will explain rotten tiles, silent rounds and the mini games when they first show up. Good luck!',
-      hint_lanetliPath: '<b>PICK YOUR PATH</b>: click one of the next stage’s nodes on the map.\n'
-        + 'Safe: normal targets, curse −1, +8 coins at stage end.\n'
-        + 'Cursed: targets ×1.3, curse +1; pick 1 of 3 cards at stage end (Rare or better).\n'
-        + 'The small icon on a node’s corner is that stage’s end event: Dark Trade, Bone Reading or Extra Altar.',
-      hint_lanetliSkip: '<b>SKIP THE ROUND</b>: you can skip Round 1 and 2. You get the reward on the card '
-        + '(coins, curse cleansing, a wand or a free joker token), but you lose that round’s coins and shop.',
-      hint_rot: '<b>ROTTEN TILES</b>: 4 rotten tiles reach your hand and deck every round.\n'
-        + '• They ripen while you hold them: Fresh +0.3x → Ripe +0.6x → Rotten +1.2x (per tile in a meld).\n'
-        + '• Once Rotten it infects the tile to its right.\n'
-        + '• Wait one more turn and it turns into <b>Trash</b>: it fits no group.\n'
-        + 'Pick your moment!',
-      hint_silent: '<b>SILENT ROUND</b>: when your curse is high some rounds go silent and the target is halved.'
-        + 'Finish on the first turn and your curse drops by 1; finish later and one cursed item is silenced next round.',
-      hint_altar: '<b>OFFERING ALTAR</b>: pay a price, take a cursed item.\n'
-        + '• A short price lasts a few rounds and gives a Rare item; a permanent price lasts the whole run and gives a Legendary.\n'
-        + '• Cursed items are very strong, but each one raises your curse by 1 while you hold it.\n'
-        + '• <b>Totems</b> take no joker slot; they sit on their own shelf and each has its own price.\n'
-        + 'If you do not want one, SKIP.',
-      hint_takas: '<b>DARK TRADE</b>: you must pick one of three boxes. One holds a cursed item, one 15-25 coins, '
-        + 'one a penalty (next stage targets +30% or curse +2).\n'
-        + '• The boxes’ whispers are usually right, but not always.\n'
-        + '• You can pay coins to peek inside one box once.',
-      hint_fal: '<b>BONE READING</b>: an optional memory game before the boss.\n'
-        + '• Press PLAY and 6 tiles show for 2 seconds, then turn over.\n'
-        + '• Within 10 seconds pick the 3 tiles that form a Set or a Run.\n'
-        + '• Get it right and those 3 tiles start the boss round in your hand; each wrong tile costs you 1 tile. If you do not want to play, SKIP.',
+      hint_lanetliRun: '<b>CURSED DIMENSION RUN</b>: 6 stages, each with its own map.\n'
+        + 'Before each boss you pick 3 stops: a round, a Cursed Round, a store, the Spring, the altar or an event. Coins come only from rounds.\n'
+        + 'As your <b>curse</b> (the CURSE panel on the left) rises, targets and round coins grow and Curse Tiles join your deck.\n'
+        + 'At curse 3, 6 and 9 rules open that bring both a price and an edge. Good luck!',
+      hint_lanetliMap: '<b>PICK A STOP</b>: click one of the glowing stops. From each stop two paths lead to the next row.\n'
+        + 'Rounds pay coins; a Cursed Round is harder but rewards a cursed item; the Spring lowers curse or gives a boost.\n'
+        + 'After three stops the boss is waiting.',
+      hint_curseTile: '<b>CURSE TILE</b>: every round, half your curse in Curse Tiles joins your deck.\n'
+        + '• It fits no group and takes up rack space.\n'
+        + '• You can discard it, but that turn your işlek risk rises.\n'
+        + '• At curse 9 (Master of the Curse) it works like an okey.',
+      hint_altar: '<b>OFFERING ALTAR</b>: pay a price, take the item on the card.\n'
+        + '• A short price lasts a few rounds and gives a Rare item; a lasting price stays all run and gives a Legendary.\n'
+        + '• You take only one card. If you do not want one, SKIP.',
       hint_cocuk: '<b>FINAL: THE CURSED CHILD</b>, a three-phase boss.\n'
         + 'Phase 1: on odd turns tile numbers show for 2 seconds, then vanish.\n'
         + 'Phase 2: once you pass half the target, your 3 highest tiles are locked for 2 turns.\n'
-        + 'Phase 3: on the meld that passes the target the Child breaks your most valuable wand or totem, the target rises 20% and you get one more turn.\n'
+        + 'Phase 3: on the meld that passes the target the Child breaks your most valuable wand, the target rises 20% and you get one more turn.\n'
         + 'The badge under TURN shows which phase you are in.',
+      hint_okeySwap: '<b>TAKE THE OKEY</b>: in a group on the table the okey stands in for a tile you hold.\n'
+        + '• Press <b>Take the Okey</b>: the real tile goes into the group and the okey returns to your hand.\n'
+        + '• You can use the okey again in a new group.',
       hint_degnek: '<b>WAND</b>: a one-use item that waits in the Wand tab until you use it.\n'
         + '• Click its card to use it.\n'
         + '• If it needs a tile or a joker, the wand glows green; then click the target.\n'
         + '• Hover the card to see what it does.',
       /* P137 — deck jokers and the Cosmic / Casino finals */
-      hint_deckJoker: '<b>DECK JOKER</b>(cards marked deck): it takes no slot; it <b>shuffles into your deck as a tile</b>.\n'
-        + '• It works in the rounds you draw it; in a round it does not reach your hand it neither works nor loses lifespan.\n'
+      hint_deckJoker: '<b>DECK JOKER</b> (cards marked deck): it takes no slot; it <b>joins your hand as a tile at each round start</b>.\n'
+        + '• It works while it is in your hand that round.\n'
         + '• Hover the joker tile in your hand to see what it does.',
       hint_finalOrion: '<b>FINAL: ORION</b>, a rival who races you.\n'
         + '• Orion plays beside you with 21 tiles; his score is on the ORION panel.\n'
@@ -1626,7 +1633,7 @@
       modeUnlocked: (n) => `New mode unlocked: ${n}`,
       stageFinal: 'FINAL', mapFinal: 'FINAL',
       finalUnlocked: (n = 'Lady Luck') => `${n} can now show up very cheap in the store!`, // denetim3 #26
-      finalStart: (n, u, i) => `${i || ''} ${n} is with you (${u} rounds)`,
+      finalStart: (n, u) => `${n} is with you (${u} rounds)`,
       finalLockedHint: 'Beat Lady Luck in the Casino finale',
       finalLockedHint_ladyLuck: 'Beat Lady Luck in the Casino finale',
       finalLockedHint_orion: 'Beat Orion in the Cosmic Run finale',
@@ -1814,7 +1821,7 @@
       typeCift: 'Pair', typePer: 'Set', typeSirali: 'Run',
       islenebilir: 'extendable',
       gumClosedTag: 'closed',
-      isleBtn: '+ Extend', isleTitle: 'Add selected tiles to this group (+0.2x per tile)',
+      isleBtn: (n) => `+ Extend +${(0.2 * n).toFixed(1)}x`, isleTitle: 'Add selected tiles to this group (+0.2x per tile)',
       noteDismiss: 'Click to dismiss',
       /* Group F/23 — pending Fusion (takes no slot) */
       fzPendingBtn: 'Fusion', fzPendingTitle: 'Pending Fusion: merge two of your jokers',
@@ -1827,7 +1834,7 @@
       kumarEdgeTitle: 'GAMBLER — IT LANDED ON EDGE',
       kumarEdgeFace: 'EDGE',
       isleAdded: 'Extension added (+0.2x per tile)',
-      isleUndo: (n) => `extension ${n}`,
+      isleUndo: 'Undo', isleUndoTitle: 'Return the tiles you last added to this group to your hand',
       comboUndo: 'Undo',
       multiStaged: (n) => `${n} groups staged at once`,
       /* denetim SY-09 — "0 groups" (yalnız işleme) ve "1 groups" düzeldi */
@@ -1912,6 +1919,7 @@
       gossipUsed: 'No swap left this turn',
       gossipNeedOne: 'First select exactly ONE tile from your hand to trade.',
       ffMarkName: 'Marked Tile', ffMarkTag: 'FREEDOM FIGHTERS',
+      ffMarkValAny: '10× its number',
       ffMarkDesc: (v) => `Freedom Fighters marked this tile: +${v} pts when it reaches your hand.`,
       ffMarkPaid: 'Freedom Fighters mark — the bonus was already paid this round.',
       extraTileTag: 'NOT PART OF THE BASE DECK',
@@ -1923,8 +1931,6 @@
       revivedTileDesc: () => `Raised by Dr. Frankenstein: a tile you discarded came back with +3 value. Worth +${(typeof FRANK_REVIVE_FLAT !== 'undefined' ? FRANK_REVIVE_FLAT : '?')} pts when melded.`,
       plagueTileName: 'Sick Tile',
       plagueTileDesc: () => `Pandora (Plague) infected this tile. Meld it for +${(typeof PANDORA_SALGIN_MULT !== 'undefined' ? PANDORA_SALGIN_MULT.toFixed(1) : '?')}x; hold it and it burns ${(typeof PANDORA_SALGIN_BURN !== 'undefined' ? PANDORA_SALGIN_BURN : '?')} pts every turn.`,
-      giftTileName: 'Gift Tile',
-      giftTileDesc: 'Pandora (Gifts) turned this into a Gold Tile worth 13. The group you meld it in scores +30%.',
       stitchedTileName: 'Freak Tile',
       stitchedTileDesc: () => `Dr. Frankenstein fused your two lowest tiles into one. Worth +${(typeof FRANK_STITCH_MULT !== 'undefined' ? FRANK_STITCH_MULT.toFixed(1) : '?')}x when melded.`,
       moddedTileName: 'Altered Tile',
@@ -1939,8 +1945,8 @@
       discardPopupSub: 'In discard order (newest last).',
       discardPopupEmpty: 'Nothing discarded yet.',
       deckJokerTag: 'DECK',
-      fakeOkeyName: 'Fake Okey', fakeOkeyTag: 'NOT A JOKER',
-      fakeOkeyDesc: (o) => `Since the okey is ${o}, this tile plays only as a normal ${o} — it cannot substitute for anything. The real ${o} tiles are the wild jokers.`,
+      fakeOkeyName: 'Fake Okey',
+      fakeOkeyDesc: (o) => `Plays as a normal ${o}, nothing more.`,
       hipnoName: 'Tile in Trance', hipnoTag: 'HYPNOTIST — MASS HYPNOSIS',
       hipnoDesc: 'This number is in trance this round: counts DOUBLE value when melded.',
       hipnoBadge: (n) => `Number in trance this round: ${n}`,
@@ -1948,8 +1954,15 @@
       upgradeTag: 'STAGE-END UPGRADE',
       stonedName: 'Stone Tile', stonedTag: 'MEDUSA',
       stonedDesc: 'Turned to stone by Medusa: it fits groups of any color (the number stays), is safe from the trap, and gives +2.0x and +80 pts when melded.',
+      appleTileName: 'Apple', appleTileTag: 'ADAM & EVE',
+      appleTileDesc: () => `Adam & Eve’s apple: like a joker it stands in for any tile. A meld with one Apple ×${typeof APPLE_SOLO_MULT !== 'undefined' ? APPLE_SOLO_MULT : '?'}; meld both Apples together for ×${typeof APPLE_PAIR_MULT !== 'undefined' ? APPLE_PAIR_MULT : '?'}, but you can’t draw for the rest of the round.`,
+      gumTileName: 'Gum Tile', gumTileTag: 'BUNGIE GUM',
+      gumTileDesc: 'Bungie Gum: this tile scored in a meld, stuck to the gum and came back to your rack, so you can meld it again. Gum tiles side by side share one gum.',
+      gumPairName: 'Gum Tiles (side by side)',
+      moonTempName: 'Full Moon Tile', moonTempTag: 'THE OTHER WORLD',
+      moonTempDesc: () => `A round-only Moon Tile from the Moon Well: +${typeof AY !== 'undefined' ? AY.tempMult.toFixed(1) : '?'}x when melded, and it becomes an okey on a Full Moon turn. Gone at round end.`,
       consumTag: 'WAND',
-      consumPickTile: (n) => `${n}: click a tile in your hand (press Use again to cancel)`,
+      consumPickTile: (n) => `${n}: click a tile in your hand (click the wand again to cancel)`,
       consumPickColor: "Pick the tile's new color:",
       storePickTile: '10 random tiles from your deck — which one should this affect?',
       consumPickJoker: 'Pick the joker to extend:',
@@ -2004,8 +2017,6 @@
       kaptanCurse: (p) => `Cursed Captain's curse: target +${p}%`,
       sellToast: (n, g) => `${n} sold: +${g} coins`,
       fuseBtn: 'Fuse',
-      useBtn: 'Use',
-      sellConsumBtn: (p, c) => `Sell +${p} ${c}`,
       sellConsumFail: 'Wand could not be sold.',
       useFail: 'Cannot use',
       storeTitle: 'STORE', storeSub: 'Between-round shopping',
@@ -2051,10 +2062,10 @@
       packTake: 'Take Reward',
       packPending: 'Waiting for your pick…',
       packOut: (i, n, c, num) => `From the pack: ${i} ${n} (${c} ${num}) — added to deck`,
-      packOutConsum: (i, n) => `From the pack: ${i} ${n} — added to inventory`,
+      packOutConsum: (n) => `From the pack: ${n} — added to inventory`,
       packConverted: 'no room, turned into coins',
       packConvertedLine: (c) => `No room for the pack reward — +${c} coins`,
-      packOutJoker: (i, n, d) => `From the pack: ${i} ${n} — ${d}`,
+      packOutJoker: (n, d) => `From the pack: ${n} — ${d}`,
       destMain: 'Main Slot', destBackup: 'Backup',
       okeyStandIn: (own, v) => `OKEY (actually ${own}) — standing in for ${v} in this group`,
       okeyStandInFull: (c, n) => `OKEY — standing in for ${c} ${n} in this group`,
@@ -2112,13 +2123,11 @@
       fzPutMain: 'Fusion placed in your Main Slot — hit "Fuse"whenever you like.',
       fzPutBackup: 'Fusion placed in your Backup Slot — hit "Fuse"whenever you like.',
       fzLater: 'Not now',
-      fzInBackup: 'backup',
       fzStep1: '1/2 — pick the <b>FIRST</b> joker to fuse',
       fzStep2: '2/2 — pick the <b>SECOND</b> joker (both go under the Fusion card)',
       fzCancel: 'Cancel (keep it in slot)',
       fzUndo: 'Undo Selection',
       fzUndone: 'Selection undone — pick the first joker again.',
-      fzRounds: (n) => `${n} rounds`,
       okeySlotTitle: 'Where Does the Joker Go?',
       okeySlotBody: 'The joker fits either end of the run. Click one of the empty spots.',
       terziTitle: 'CHAMELEON — Pick a Color',
@@ -2157,7 +2166,7 @@
       savedBy: (n) => `<b style="color:#FF3CAC">${n}</b> saved the round!`,
       epicReward: (n) => `BOSS REWARD: ${n}`,
       placedSlot: '(added to Main Slot)', placedBackup: '(added to Backup)',
-      placedDeck: '( joins your hand at each round start)',
+      placedDeck: '(joins your hand at each round start)',
       placedSold: '(slots full — sold for 8 coins)',
       winBody: (s, o, p) => `<b>${s}</b> pts — <b>${o}</b> pts (${p}%) above target`,
       wonOnTurn: (t) => `Cleared on turn <b>${t}</b>`,
@@ -2166,7 +2175,7 @@
       rwScore: 'SCORE', rwTurn: 'TURN', rwTurnSub: 'turn cleared',
       rwTargetLine: (t, p) => `target ${t} · +${p}%`,
       rwCoins: 'COINS EARNED', rwTotal: 'TOTAL',
-      rwBase: (t, boss) => `Round reward (turn ${t}${boss ? ' · boss' : ''})`,
+      rwBase: (t, boss) => `${boss ? 'Boss' : 'Round'} reward (turn ${t})`,
       rwBonus: (p) => `Overshoot bonus (${p}%)`,
       rwPenalty: (n) => `${n} turn(s) without melding`,
       rwJoker: 'Joker bonus', rwPerm: 'Coin Vault', rwInterest: 'Interest',
@@ -2205,15 +2214,9 @@
       rarityEpic: 'Epic',   // kullanıcı 2026-10-23: 'Boss (Epic)' değil yalnız Epic
       tutSkip: 'End Tutorial',
       tutOk: 'NEXT',
-      tutDoneHint: 'Great!',
-      tutFinishTitle: 'TUTORIAL COMPLETE!',
-      tutFinishBody: 'You finished your first stage: opened melds, extended groups, bought a joker and beat a boss. In a real run targets are higher and bosses are meaner. Good luck!',
       tutFinishPlay: 'Start Playing',
       tutFinishMenu: 'Main Menu',
-      tutLostTitle: 'ROUND LOST',
-      tutLostBody: 'No worries — in the tutorial the round restarts. This time try opening more groups in a single turn: the multiplier grows!',
       tutLostBtn: 'Try Again',
-      tutStoreLocked: 'Play the boss round first to finish the tutorial!',
       tut: {
         welcome: `Hi! I'm <b>Seal</b>, and I'll show you how to play. Every stage has 3 rounds, and the last one is the <b>BOSS</b>.<br>Press <b>PLAY</b> to start!`,
         goal: `Your goal: reach this score <b>in 4 turns</b>. Track the turns left in the <b>TURN</b> boxes at the top right.`,
@@ -2234,14 +2237,14 @@
         okey: `This tile is this stage's <b>OKEY</b>. It can stand in for any tile, so never drop it!`,
         freeplay: `Your turn now! Open, extend and drop until you reach the target. No group to open? Press <b>Pass</b>: you skip opening this turn and just drop a tile.`,
         islekHit: `Oops! Your tile landed on the <b>trap</b> and you lost points. Be careful when dropping big tiles.`,
-        store1: `This is the <b>STORE</b>. Spend coins on jokers, and jokers boost your score. Buy the <b>Magnifying Glass</b>!`,
-        store2: `The number in the card's corner shows how many rounds the joker stays. Don't like the shelf? <b>Reroll</b> brings new cards for a few coins. When you're ready, press <b>CONTINUE</b>.`,
+        store1: `This is the <b>STORE</b>. Spend coins on jokers, and jokers boost your score. A <b>lock</b> keeps a card for free through rerolls and into the next shop. Buy the <b>Magnifying Glass</b>!`,
+        store2: `The number in the card's corner shows how many rounds the joker stays. Don't like the shelf? <b>Reroll</b> brings new cards for a few coins. <b>Right-click</b> a joker to sell it. When you're ready, press <b>CONTINUE</b>.`,
         jokerPreview: `The score bar only shows <b>the group's own value</b>. Your jokers add their bonuses <b>after you confirm</b>, one by one. Press <b>Confirm</b> and watch!`,
         jokerFire: `That's it! Your joker jumped in turn and added its bonus; the total showed up at the end.`,
         bossIntro: `The <b>BOSS</b> is next! Every boss has a special rule. This is the <b>Octopus</b>, it drains part of your score. Press <b>PLAY</b>!`,
         bossBanner: `The boss rule is always written here.`,
         badges: `The small icons under TURN are the round's <b>live info</b>: the boss's state, joker tasks, bets. An icon glows when its corner number changes. Hover or tap one to read it. Good luck!`,
-        finish: `Great, you're ready!`,
+        finish: `Great, you're ready! In a real run targets are higher and <b>losing a round ends the run</b>. Good luck!`,
         lost: `We missed this round, no problem! The round starts over. This time try opening more groups in one turn.`,
       },
     },
@@ -2257,10 +2260,10 @@
   })[tr] || tr;
   const JOKER_EN = {
     /* Lanetli Boyut (Cursed Dimension) */
-    sunger: { name: 'Sponge', desc: '+0.8x per Curse Level. The Safe path no longer lowers curse.' },
+    sunger: { name: 'Sponge', desc: '+0.8x per Curse Level. Price: the Spring cannot lower your curse.' },
     lanetTaci: { name: 'Cursed Crown', desc: '+1.0x per Curse Level. Curse never drops and rises by 1 each stage.' },
-    mezarci: { name: 'Gravedigger', desc: 'Click the card to bury the Waste Tiles in your hand (no discard used); each buried Waste Tile gives +2.0x this round. Rotten Tiles rot one turn faster.' },
-    fisilti: { name: 'Whisper', desc: 'You choose which way rot spreads (click the card: ← / →); the infected tile starts Ripe. Every rotten tile in a meld gives an extra +1.0x. Cannot be sold.' },
+    mezarci: { name: 'Gravedigger', desc: 'Click the card to bury the Curse Tiles in your hand (no discard used); each gives +2.0x this round. Price: 1 extra Curse Tile every round.' },
+    fisilti: { name: 'Whisper', desc: 'Every Curse Tile you hold gives your openings +1.0x. Cannot be sold.' },
     karaMum: { name: 'Black Candle', desc: '8 flames for the run: click to light one and your next meld is ×1.5. When the flames run out the candle dies and curse +2.' },
     fosil: { name: 'Fossil', desc: 'The highest tile left in hand at round end fossilises: it starts in your hand each round and grows by 1; open it for +1.0x per age. Cannot be discarded.' },
     rehinci: { name: 'Pawnbroker', desc: 'Once per round (click the card): sell 0.25x of permanent mult for +8.0x on every meld this round.' },
@@ -2273,7 +2276,7 @@
     sansliZar: { name: 'Lucky Die', desc: `When you’re about to lose the round a die is rolled: 5-6 and you scrape through (no bet reward). The card breaks either way.` },
     kartSayici: { name: 'Card Counter', desc: 'You can see the next 2 tiles you will draw from the deck.' },
     fisUstasi: { name: 'Chip Tower', desc: 'A won Safe bet gives a permanent +0.2x.'},
-    rulet: { name: 'Roulette', desc: `Pick or at each round start: +0.3x per tile of that color in your meld, −1x if there are none.`},
+    rulet: { name: 'Roulette', desc: `Pick red or black at each round start: +0.3x per tile of that color in your meld, −1x if there are none.`},
     hileliZar: { name: 'Loaded Dice', desc: `A die is rolled each turn (1-13): each tile of that number you meld gives +0.4x. Once per round you may turn the die to any number; each cheat permanently adds +0.05x per tile.` },   // denetim3 #29
     martingale: { name: 'Golden Chip', desc: `A lost side bet doubles the next payout (up to ×8). A win gives a permanent +0.2x per step.` },
     bereket: { name: 'Magnifying Glass', desc: '+1.5x on every meld.' },
@@ -2397,14 +2400,15 @@
 
   const CONSUM_EN = {
     /* Lanetli Boyut (Cursed Dimension) */
-    sessizCan: { name: 'Silent Bell', desc: 'This round becomes a Silent Round: half target; finish on the first turn for curse −1, otherwise a cursed item is silenced.' },
+    sessizCan: { name: 'Silent Bell', desc: 'Curse threshold rules are silent this round. Curse +1 at round end.' },
     kemikler: { name: 'Bones', desc: 'This round every tile in your hand shifts by a random ±2. Curse +1.' },
-    curukAsi: { name: 'Rot Vaccine', desc: 'Rotten Tiles\' clocks turn back 1 turn. 2 Rotten Tiles are added to the deck.' },
     kanSozlesmesi: { name: 'Blood Pact', desc: 'Pick a signature: target −40% and curse +1, or target +40%; win for 2× coins and a cursed item.' },
-    kaderIpi: { name: 'Thread of Fate', desc: 'Draw any tile you want from the deck. No draw next turn, curse +1.' },
-    ruhAynasi: { name: 'Soul Mirror', desc: 'A copy of the chosen joker works this round (its effect ×2). The original ages 1 extra round.' },
+    ruhAynasi: { name: 'Soul Mirror', desc: 'The chosen joker works twice this round; it ends one round earlier.' },
     kiyametSaati: { name: 'Doom Clock', desc: 'No melds for the first two turns this round; groups opened on the last turn are ×3.' },
-    boyutYirtigi: { name: 'Dimension Rift', desc: 'Shuffle your hand into the deck and draw the same number; 3 of them are Ripe Rotten Tiles and this round\'s target −25%. Hand is 1 tile smaller for the rest of the run.' },
+    boyutYirtigi: { name: 'Dimension Rift', desc: 'This round\'s target −25%. Price: your hand is 1 tile smaller for the rest of the run.' },
+    kanKadehi: { name: 'Blood Chalice', desc: 'Every Curse Tile in your hand is destroyed, +6 coins each. Curse +1.' },
+    lanetKalbi: { name: 'Cursed Heart', desc: 'Curse Tiles in your hand act like okeys this round. Curse +1 at round end.' },
+    ebediAlev: { name: 'Eternal Flame', desc: 'This round\'s first meld ×2. Curse +1.' },
     /* Grup K v2 — kalıcı tek seferlik tüketilebilirler */
     boya: { name: 'Paint Bucket', desc: 'Pick a tile: its color changes permanently.' },
     /* GRUP G (P26): TR adi 'Zimpara' -> 'Ustura' oldu; EN karsiligi da
@@ -2433,7 +2437,7 @@
   const SPECIAL_EN = {
     altin: { name: 'Gold Tile', desc: 'Joins your deck permanently. +60 pts when melded.' },
     gumus: { name: 'Silver Tile', desc: 'Joins your deck permanently. Meld it for +3 coins at round end.' },
-    yankiTasi: { name: 'Water Tile', desc: `Joins your deck permanently. In any group its color doesn’t matter; only its number counts.` },
+    yankiTasi: { name: 'Water Tile', desc: `Joins your deck permanently. Like water it has no color: it takes the color of whatever group you put it in; only its number matters.` },
     bakir: { name: 'Copper Tile', desc: 'Joins your deck permanently. +0.5x when melded.' },
     zumrut: { name: 'Emerald Tile', desc: 'Joins your deck permanently. +1.5x when melded.' },
     karaDelikTasi: { name: 'Black Hole Tile', desc: `Joins your deck permanently. +80 pts when melded, +25 more with each use (up to +300), and safe from the trap when discarded.` },
@@ -2451,17 +2455,17 @@
     cekis:   { name: 'Extra Draw', desc: 'Permanently draw +1 extra tile every turn.' },
     el:      { name: 'Wide Rack', desc: 'Permanently start rounds with +2 tiles.' },
     zanaat:  { name: 'Artisan', desc: 'All your jokers gain +2 rounds of remaining time.' },
-    raf:     { name: 'Extra Shelf', desc: 'A permanent extra joker shelf opens in the store. This store included.' },
+    raf:     { name: 'Display Case', desc: 'A permanent extra joker shelf opens in the store. This store included.' },
     kasa:    { name: 'Coin Vault', desc: 'Instant +20 coins. Then +2 coins at every round end.' },
-    tilsimU: { name: 'Evil Eye Bead', desc: `Trap risk drops 10% permanently.` },
+    tilsimU: { name: 'Red String', desc: `Trap risk drops 10% permanently.` },
     usta:    { name: 'Master Hand', desc: `Your group count per turn counts double on the multiplier table.` },
-    altinDamar: { name: 'Gold Vein', desc: 'Every meld gains a permanent +10% raw score.' },
-    bileme:  { name: 'Whetstone', desc: `+1.2x on every turn where you meld 2 or more groups.` },
-    uzunSoluk: { name: 'Long Breath', desc: 'A permanent +1 turn every round.' },
-    sigorta: { name: 'Insurance Policy', desc: 'Jokers you sell pay 75% of their purchase price.' },
+    altinDamar: { name: 'Touchstone', desc: 'Every meld gains a permanent +10% raw score.' },
+    bileme:  { name: 'Twin Daggers', desc: `+1.2x on every turn where you meld 2 or more groups.` },
+    uzunSoluk: { name: 'Pocket Watch', desc: 'A permanent +1 turn every round.' },
+    sigorta: { name: 'Insurance', desc: 'Jokers you sell pay 75% of their purchase price.' },
     ikinciSans: { name: 'Second Chance', desc: 'Once per run: the round you lose restarts instead.' },
     kayipSandik: { name: 'Lost Chest', desc: 'Instantly a powerful wand and +8 coins.' },
-    ustaninMuhru: { name: "Master's Seal", desc: 'Your rarest joker never loses duration again.' },
+    ustaninMuhru: { name: "Eternal Seal", desc: 'Your rarest joker never loses duration again.' },
   };
 
   const CORP_EN = {
@@ -2707,7 +2711,7 @@
     [/^El boş — taş atmadan tur sonlandı$/, 'Hand empty — turn ended without a discard'],
     [/^◈ (.+?) atıldı: -100 puan$/, '◈ $1 discarded: -100 pts'],
     [/^Okey atıldı: -100 puan$/, 'Okey discarded: -100 pts'],
-    [/^🛡 Sigorta Poliçesi: bundan sonra jokerler alış fiyatının %(\d+)'ine satılır$/, '🛡 Insurance Policy: from now on jokers sell for $1% of their price'],
+    [/^🛡 Sigorta: bundan sonra jokerler alış fiyatının %(\d+)'ine satılır$/, '🛡 Insurance: from now on jokers sell for $1% of their price'],
     [/^⭐ Kuzey Yıldızı: (.+?) eline geldi$/, '⭐ North Star: $1 came to your hand'],
     [/^Heykel (.+?) atıldı — işlek cezası yok$/, 'Stone $1 discarded — no trap penalty'],
     [/^İŞLEK! (.+?) → -(\d+) puan$/, 'TRAP! $1 → -$2 pts'],
@@ -2780,7 +2784,7 @@
     [/^🖐️ Istakan büyüdü: raundlara artık (\d+) taşla başlıyorsun$/, (m) => `🖐️ Your rack grew: rounds now start with ${m[1]} tiles`],
     [/^🔧 Zanaatkâr: (\d+) jokerin süresi \+(\d+) raund uzadı$/, '🔧 Artisan: $1 jokers gained +$2 rounds'],
     [/^💰 Coin Kasası: \+(\d+) coin ve her raund sonunda kalıcı \+(\d+) coin$/, '💰 Coin Vault: +$1 coins and a permanent +$2 coins at round end'],
-    [/^🧿 Nazar Boncuğu: işlek riski kalıcı -%(\d+)$/, '🧿 Evil Eye Bead: trap risk permanently -$1%'],
+    [/^🧵 Kırmızı İp: işlek riski kalıcı -%(\d+)$/, '🧵 Red String: trap risk permanently -$1%'],
     [/^🀄 Usta Eli: grup sayın artık çarpan tablosunda iki kat sayılıyor$/, '🀄 Master Hand: your group count now counts double on the multiplier table'],
     [/^Yenileme hakkı kullanıldı\.$/, 'Reroll already used.'],
     [/^Geçersiz seçim\.$/, 'Invalid choice.'],

@@ -124,7 +124,7 @@ const LADY_STAR_MULT = 2;    // P71 — Sahnenin Yıldızı: seçilen jokerin ka
    Faz 1 İllüzyon Gözlükleri: tek turlarda taş sayıları tur başında 2 sn görünür, sonra yalnız renk kalır; o tur en çok 2
           geçersiz deneme (sonra o tur açılım yok).
    Faz 2 Dokunaç Kilidi: puan hedefin yarısını geçince elin en yüksek 3 taşı 2 tur ne açılır ne atılır.
-   Faz 3 Nihai Feda: hedefi geçen açılımda (bir kez) en yüksek nadirlikteki değnek/totem kırılır (yoksa en değerli joker),
+   Faz 3 Nihai Feda: hedefi geçen açılımda (bir kez) en yüksek nadirlikteki değnek kırılır (yoksa en değerli joker),
           puan kalır, hedef %20 artar, son turdaysa +1 tur. Hedef botla (COCUK.target). */
 const COCUK = { target: (typeof process !== 'undefined' && process.env && +process.env.COCUK_T) || 5600, fogTries: 2, fogShowMs: 2000, lockAt: 0.5, lockTiles: 3, lockTurns: 2, fedaMult: 1.2 };
 /* Final jokeri OYUNCAK KUTUSU: atılan taşlar işlek yerine kutuya (en çok 6, dolunca en eskisi düşer); kutuda Per/Sıralı
@@ -234,104 +234,64 @@ const RUN_MODES = {
     openJokers: 2,                                              // P61: 3 → 2
     openRarity: { common: 0.35, rare: 0.50, legendary: 0.15 },  // P61: eskisi %20 / %45 / %35
   },
-  /* LANETLİ BOYUT RUN (kullanıcı onayı 2026-10-28, rapor "Lanetli Boyut Run — Tasarım Raporu").
-     Aşama 1: 6 stage, store her raund (Kozmik gibi), Adak Sunağı (Aşama 3) stage sonunda, Lanet Seviyesi, Güvenli /
-     Lanetli yol. Final (Lanetli Çocuk) Aşama 6'da eklenir; o zamana kadar run S6 boss'unda biter.
-     Hedefler Kozmik eğrisinin 6 stage'e sıkıştırılmış hâli (S1 aynı, S6 boss = Kozmik S8 boss 4900,
-     boss adımı ≈ ×1.44); R1 kuralı: R1(n) önceki stage'in R2'si ile boss'u arasında. Botla kesinleşir. */
+  /* LANETLİ RUN (yeniden kurgu 2026-12-05/11, docs/LANETLI_RUN_TASARIM.md): 5 stage + FİNAL stage = 6 haritalı stage.
+     Her stage haritası: boss'tan önce 3 adım; raund hedefi haritadaki adıma göre (adım 1 = R1, 2 = R1/R2 ortası,
+     3 = R2). Final stage'in raundları 6. satırdan, boss'u Lanetli Çocuk. El/nadirlik eğrisi 6 stage'e göre gerilir. */
   lanetli: {
     key: 'lanetli',
-    stages: 6,
+    stages: 5,
+    curveN: 6,
     targets: [
-      [ 300,  550,  800],
-      [ 700,  950, 1150],
-      [1050, 1350, 1650],
-      [1500, 1950, 2350],
-      [2150, 2800, 3400],
-      [3100, 4000, 4900],
-      [4900, 4900, COCUK.target],   // S7 FİNAL — yalnız 3. sütun (Lanetli Çocuk)
+      [ 300,  500,  750],
+      [ 650,  850, 1050],
+      [ 900, 1100, 1400],
+      [1250, 1600, 1950],
+      [1800, 2350, 2850],
+      [2600, 3300, COCUK.target],   // S6 FİNAL — raundları 2600 / 3300, boss Lanetli Çocuk
     ],
-    coinMult: 1,
+    coinMult: 1.7,   // denge 2026-12-11: yalnız boss dışı raundlara (stage başına raund ~3 → ~2)
     priceMult: 1,
     handBonus: 0,
     startPermMult: 0,
-    curveStretch: true,     // 6 stage, 8 stage'lik el/nadirlik eğrisine eşlenir
-    /* kullanıcı 2026-10-28: store HER RAUND sonunda (Kozmik gibi), Adak Sunağı yalnız stage sonunda.
-       İlk ölçüm (store yalnız stage sonu): S1 boss geçişi %2 — oyuncu ilk boss'a jokersiz giriyordu. */
+    curveStretch: true,
     stageStore: false,
     lanetli: true,
-    finalBoss: 'lanetliCocuk',   // Aşama 6 (2026-10-29)
+    finalBoss: 'lanetliCocuk',
+    /* açılış jokeri yok (kullanıcı 2026-12-14: Kumarhane'nin açılış çarkı/jokeri bu moda girmez) */
+    openJokers: 0,
   },
 };
-/* LANETLİ BOYUT — Lanet Seviyesi ve yollar (rapor §Lanet Seviyesi, §Yollar). */
-const CURSE = { max: 10, targetPer: 0.08, cursedPathMult: 1.3, safeCoin: 8, legendaryChance: 0.2 };
-/* Raund atlama ödülleri (kullanıcı 2026-10-28, Balatro'daki blind atlama gibi): Lanetli Boyut, Raund 1-2.
-   kese = coin · arinma = lanet azalır · degnek = rastgele Rare+ değnek (yer yoksa coin) · fis = sonraki store'da bir joker bedava.
-   Ölçüm 1 (300 run): kese 12 / arınma 1 / herhangi değnek → akıllı atlayan bot bitirme %6 → %3 (bir raundun coin'i + store ≈ 25 coin).
-   Ölçüm 2 (400 run, bot S2'den itibaren R1'i ödüle göre atlar): Güvenli yol ort. stage 2.95 → 2.94, akıllı yol 2.42 → 2.51 — denk seçim. */
-/* ÇÜRÜK TAŞ — Çürüme Saati (rapor, Aşama 2): elde geçen tura göre Taze +0.3x → Olgun +0.6x → Çürük +1.2x (açılımda
-   taş başına); Çürük olduğu tur başında ıstakada SAĞINDAKİ taşa bulaşır (o taş Taze Çürük olur, kendi saati işler);
-   4. tur Çöp: hiçbir gruba giremez, yer kaplar, atılabilir. Okey / deste jokeri / özel taş çürümez, bulaşma atlar.
-   Raund başına 4 tane — hepsi raund içinde ele gelsin diye 1'i açılış elinde, 3'ü destenin ilk çekişlerinde. */
-/* Rapor 0.5/1.0/2.0 diyordu; bot (400 run) Güvenli yolda ort. stage 2.90 → 3.40 (bitirme %4 → %7) ölçtü — çürüğü planlamayan
-   bot bile kolaylaşıyordu. 0.3/0.6/1.2 → 2.98 (akıllı yol 2.28 → 2.54): planlayan oyuncu kazanır, mod kolaylaşmaz. */
-const ROT = { perRound: 4, inHand: 1, drawZone: 12, mult: [0.3, 0.6, 1.2], cols: 17 };
-/* SESSİZ RAUND — lanet 4+ iken boss olmayan raundun %20'si: hedef yarı; ilk turda bitirirsen birikmiş lanet −1,
-   geç bitirirsen rastgele bir lanetli eşyan bir sonraki raund susar (eşyalar Aşama 4'te). */
-const SILENT = { minCurse: 4, chance: 0.2 };
-/* ADAK SUNAĞI (rapor, Aşama 3) — her stage sonunda store'un yanında; iki teklif: KISA bedel → Rare, KALICI bedel →
-   Legendary. Yenileme yok; her ödenen bedel birikmiş lanet +1; sınırına gelmiş bedel türü teklif edilmez; aynı tür en
-   fazla 2 kez üst üste. Ödüller lanetli eşyalar gelene kadar (Aşama 4) normal havuzdan joker.
-   Bedeller:  tur  — kısa: 3 raund 1 tur eksik (en az 3 tur)
-              el   — kısa: 3 raund 2 eksik taşla başla · kalıcı: her raund 1 eksik taş (el en az 17)
-              coin — kısa: coin'in %50'si gider · kalıcı: joker slotu −1 (en az 3 slot)
-              ruh  — kısa: kalıcı çarpandan −0.5x · kalıcı: −1.0x (0'ın altına inmez → yetmiyorsa teklif edilmez) */
-/* denge turu 4 (2026-10-29): her teklifi körlemesine alan bot bile zarardaydı → bedeller hafifledi (kısa bedel 3 → 2 raund,
-   el 2 → 1 taş, coin %50 → %30, ruh 0.5/1.0 → 0.25/0.5) ve bedel ayrıca lanet ARTIRMAZ (alınan lanetli eşya zaten taşır).
-   Sonuç: körlemesine alan bot nötr, düşünerek seçen oyuncu kazançlı. */
-const ALTAR = { rounds: 2, maxSame: 2, minTurns: 3, minHand: 17, minSlots: 3, turCut: 1, handCutShort: 1, handCutPerm: 1,
-  coinPct: 0.3, slotCut: 1, ruhShort: 0.25, ruhPerm: 0.5, curse: 0 };
-/* LANETLİ EŞYALAR (rapor, Aşama 4) — yalnız Lanetli Boyut'ta çıkar; elde olduğu sürece taşınan lanet +1 (joker + totem;
-   değnek elde beklerken saymaz). Parti 1 değerleri: */
-/* Parti 2 değerleri (rapor): */
-/* Denge turu 1 (2026-10-29, eşya başına 300 run): çoğu eşya taşınan lanet (+%8 hedef) bedelini karşılamıyordu —
-   lanet kapalıyken bile Sünger/Rehinci/Tefeci/Kukla/Anomali tabanın altındaydı. Değerler büyütüldü (eski → yeni):
-   mezarci 1.0→2.0 · fosilPer 0.5→1.0 · rehinMult 3→6 · kabusPct .05→.02 (+ açınca kabusOpen) · kuklaK 3→4 · nobetci .5→1.0
-   + fisiltiRot (yeni) + anomOpen (yeni). Tefeci faizi kalktı. */
-/* denge turu 2: rehinCost .5→.25 · kuklaAge 1→0 · tefeci tur borcu yerine coin faizi (tefeciCoin) · nobetci 1→2 · fisiltiRot .5→.6 her
-   çürük aşamasında · anomOpen 1→2 */
-/* denge turu 3: rehinMult 6→8 · kuklaK 4→5 · tefeciCoin 6→3 · fisiltiRot .6→1.0 */
-const CURSED2 = { mezarci: 2.0, mumFlames: 8, mumMult: 1.5, mumCurse: 2, fosilPer: 1.0, rehinCost: 0.25, rehinMult: 8.0,
-  kabusOpen: 2.0, kuklaK: 5, kuklaAge: 0, tefeciMax: 2, tefeciCoin: 3, aynaK: 2, kiyametK: 3, kiyametLock: 2, yirtikCut: 0.25, yirtikRot: 3,
-  kanEasy: 0.4, kanHard: 0.4, kanLose: 0.5, nobetci: 2.0, fisiltiRot: 1.0, anomOpen: 2.0 };
-/* denge turu 1: sungerPer .25→.6 · kemikTaht 1.0→1.5 · kadehCoin 3→5, kadehPerm .2→.5, kadehPrice 1.25→1.15 · kokRotMult 2.5→3.0, kokJunkCap 10→6 */
-const CURSED = { sungerPer: 0.8, tacPer: 1.0, kemikTaht: 1.5, ebediAlev: 1.5, kadehCoin: 6, kadehPerm: 0.8, kadehPrice: 1.1,
-  kokRot: 8, kokInHand: 2, kokZone: 20, kokRotMult: 4.0, kokJunkCap: 4, kemiklerShift: 2, asiAdd: 2 };
-/* TOTEMLER — slot kaplamaz, run boyu kalıcı, kalıcı bir bedel taşır; değnek panelinin altında ayrı satır (kapasiteye sayılmaz).
-   Yalnız Adak Sunağı ve Lanetli yol ödülünden çıkar. */
-const TOTEM_DEFS = {
-  curukKok: { key: 'curukKok', name: 'Çürük Kök', rarity: 'rare', icon: '🌿',
-    desc: 'Her raund 4 yerine 8 Çürük Taş; Çürük aşaması +4.0x.', cost: 'Çöp olan her taş desteye kalıcı Çöp Taş olarak döner.' },
-  kemikTaht: { key: 'kemikTaht', name: 'Kemik Taht', rarity: 'rare', icon: '🦴',
-    desc: 'Her açılım +1.5x.', cost: 'Her raund 1 taş eksik başlarsın.' },
-  kanKadehi: { key: 'kanKadehi', name: 'Kan Kadehi', rarity: 'rare', icon: '🍷',
-    desc: 'Her bedel ödeyişinde (sunak, değnek, Lanetli yol) +6 coin ve kalıcı +0.8x.', cost: 'Store fiyatları %10 artar.' },
-  lanetKalbi: { key: 'lanetKalbi', name: 'Lanet Kalbi', rarity: 'legendary', icon: '🫀',
-    desc: 'Lanet Seviyesi hedefleri artırmaz.', cost: 'Birikmiş lanet hiç azalmaz ve her stage sonunda 1 artar.' },
-  nobetci: { key: 'nobetci', name: 'Nöbetçi', rarity: 'rare', icon: '🗿',
-    desc: 'İlk raund bir taş seçersin (renk + sayı); o taşın her kopyası açılımda +2.0x.', cost: 'O taşın kopyalarını atarsan işleğe düşer (%100).' },
-  ebediAlev: { key: 'ebediAlev', name: 'Ebedi Alev', rarity: 'legendary', icon: '🔥',
-    desc: 'Her raund ilk açılımın ×1.5.', cost: 'Run boyunca joker slotu −1.' },
+/* LANETLİ RUN (yeniden kurgu, kullanıcı kararları 2026-12-04/05, denge planı 2026-12-11 — docs/LANETLI_RUN_TASARIM.md).
+   Lanet 0-10: hedef ve raund coin'i seviye başına +%10; her raund ceil(lanet/2) Lanet Taşı ilk çekişlere karışır.
+   Eşikler: 3 Kuru El (4 taş çekilir) + Kan Pazarı (store +%30) / Kanlı Açılım (her açılım +1.0x) ·
+            6 Kısa Gece (3 tur) / Son Nefes (son tur gruplar ×2) ·
+            9 Okeysiz + Çürüyen Jokerler (her raund 2 yaşlanır) / Lanetin Efendisi (Lanet Taşı okey gibi). */
+const CURSE = { max: 10, targetPer: 0.10, coinPer: 0.10, tileZone: 15, tileIslek: 0.15, tileIslekVal: 10,
+  th1: 3, th2: 6, th3: 9, kuruElDraw: 1, kanPazari: 0.30, kanliAcilim: 1.0, kisaGece: 3, sonNefes: 2, curuyenAge: 1,
+  eliteMult: 1.3, legBase: 0.20, legPer: 0.05, pinarPrice: 8, pinarMax: 2, buyBase: 10, buyPer: 2 };
+/* STAGE HARİTASI (M1): boss'tan önce 3 satır × 3 şerit; her düğümden sonraki satırda 2 düğüme gidilir. */
+/* roundScale: boss dışı raund hedefi tablonun ×0.8'i (raund kaybı run'ı bitirir; raund oynamak ölüm riski olarak cezalanmasın) */
+const LMAP = { roundScale: 0.8, rows: 3, lanes: 3, w: { raund: 40, elit: 15, olay: 15, store: 15, pinar: 10, sunak: 8 } };
+/* ADAK SUNAĞI (e): 3 kart (2 kısa → Rare, 1 kalıcı → Legendary), yalnız biri alınır. */
+const ALTAR = { rounds: 2, turCut: 1, handShort: 2, coinPct: 0.3, curseShort: 2, handPerm: 1, slotCut: 1,
+  minTurns: 2, minHand: 17, minSlots: 3 };
+/* OLAYLAR (d): havuz 4 (kullanıcı 2026-12-16: Unutulmuş Mezar, Kara Ayna, Kan Kuyusu, Lanetli Hediye kalktı), run'da tekrar yok. Mini oyun girişi E = 6 + 2 × stage coin ya da lanet +1.
+   Merdiven / Kayıp Okey basamakları E'nin katı (simülasyon: iyi oyunda beklenen değer ≈ E + 6..15). */
+const LEVENT = {
+  pool: ['merdiven', 'hafiza', 'kayipOkey', 'kanliPazarlik'],
+  mini: ['merdiven', 'hafiza', 'kayipOkey'],
+  entryBase: 6, entryPer: 2,
+  ladder: [2, 3.5, 5, 7, 7, 7],        // basamak coin'i × E; 3. basamak lanet −1, 5. Rare, 6. Legendary seçimi
+  merdivenCurse: 2, hafizaMoves: 5, kayipCups: [3, 4, 5, 5, 5, 5],
+  pazarlikMult: 3, pazarlikCurse: 2,
 };
-/* MİNİ OYUNLAR (rapor, Aşama 5) — Yol Haritası'nda düğümün olay rozetine göre:
-   takas — stage sonu (boss'tan sonra, sunaktan önce) ZORUNLU: 3 kapalı kutu (Rare lanetli eşya / 15-25 coin / ceza:
-           sonraki stage hedef +%30 ya da birikmiş lanet +2). Her kutu fısıldar, ipucu %70 doğru. Güvenli bakış: 5 + lanet×2 coin, tek.
-   fal   — boss raunduna girmeden önce İSTEĞE BAĞLI: 6 taş 2 sn açık, kapanır; 10 sn'de geçerli bir grup (per/sıralı) kuran 3 taşı seç.
-           Başarı: o 3 taş boss raunduna elinde başlar. Ceza: yanlış taş başına boss raunduna 1 taş eksik.
-   sunak — o stage'in Adak Sunağı'nda 3. teklif (yine yalnız biri alınır). */
-const TAKAS = { hintTrue: 0.7, coinMin: 15, coinMax: 25, penTarget: 0.3, penCurse: 2, peekBase: 5, peekPer: 2 };
-const FAL = { tiles: 6, showMs: 2000, pickMs: 10000 };
-const SKIP_REWARDS = { kese: { coin: 25 }, arinma: { curse: 2 }, degnek: { fallbackCoin: 10 }, fis: {} };
+/* LANETLİ EŞYALAR — yalnız Lanetli Run'da çıkar; elde tutulan her lanetli joker laneti 1 fazla sayar. */
+const CURSED2 = { mumFlames: 8, mumMult: 1.5, mumCurse: 2, fosilPer: 1.0, rehinCost: 0.25, rehinMult: 8.0,
+  kabusOpen: 2.0, kuklaK: 5, kuklaAge: 0, tefeciMax: 2, tefeciCoin: 3, aynaK: 2, kiyametK: 3, kiyametLock: 2, yirtikCut: 0.25,
+  kanEasy: 0.4, kanHard: 0.4, kanLose: 0.5, anomOpen: 2.0 };
+/* kullanıcı 2026-12-05 (f/g): Kan Kadehi elindeki Lanet Taşlarını coin'e çevirir, Lanet Kalbi onları okey yapar;
+   Mezarcı Lanet Taşı gömer (her raund 1 Lanet Taşı fazla), Fısıltı tutulan Lanet Taşı başına çarpan verir. */
+const CURSED = { sungerPer: 0.8, tacPer: 1.0, kadehPer: 6, alevK: 2, kemiklerShift: 2, mezarciPer: 2.0, fisiltiPer: 1.0, mezarciExtra: 1 };
 function runModeOf(s) {
   return RUN_MODES[s?.runMode] || RUN_MODES.base;
 }
@@ -348,11 +308,11 @@ function runModeOf(s) {
    Ödül sayıları bot ölçümüyle seçildi (GDD 22.1b-15).
    ========================================================================== */
 const BETS = {
-  guvenli: { key: 'guvenli', name: '🟢 Güvenli', targetMult: 1,   coinMult: 1, picks: 0, pick: null,        perm: 0 },
+  guvenli: { key: 'guvenli', name: 'Güvenli', targetMult: 1,   coinMult: 1, picks: 0, pick: null,        perm: 0 },
   /* P61 — ödül stage'e göre büyür (permByStage / pickByStage, bkz. betReward) */
-  riskli:  { key: 'riskli',  name: '🟡 Riskli',  targetMult: 1.5, coinMult: 2, picks: 1, pick: 'any',       perm: 0.5,
+  riskli:  { key: 'riskli',  name: 'Riskli',  targetMult: 1.5, coinMult: 2, picks: 1, pick: 'any',       perm: 0.5,
     permByStage: [0.25, 0.5, 0.75, 1.0], pickByStage: ['low', 'any', 'any', 'any'] },
-  olumcul: { key: 'olumcul', name: '🔴 Ölümcül', targetMult: 2,   coinMult: 3, picks: 1, pick: 'legendary', perm: 1.0,
+  olumcul: { key: 'olumcul', name: 'Ölümcül', targetMult: 2,   coinMult: 3, picks: 1, pick: 'legendary', perm: 1.0,
     permByStage: [0.5, 1.0, 1.5, 2.0], pickByStage: ['rare', 'legendary', 'legendary', 'legendary'] },
 };
 /* ÖDÜL KALİBRASYONU (uzman bot, 800 run, KATLA=smart, run bitirme):
@@ -454,7 +414,7 @@ const SANSLI_ZAR_MIN = 5;   // 5-6 kurtarır (1/3)
    Temel run'da (stages == TOTAL_STAGES) sonuç stage'in kendisidir. */
 function curveStage(s, stage) {
   const m = runModeOf(s);
-  const n = m.stages || TOTAL_STAGES;
+  const n = m.curveN || m.stages || TOTAL_STAGES;
   if (!m.curveStretch || n === TOTAL_STAGES) return stage;
   return Math.round(stage * TOTAL_STAGES / n);
 }
@@ -1524,7 +1484,7 @@ const ATES_STEAL_ISLEK = 0.10; // bedava alımın sonraki raunda işlek borcu
 const MAX_BACKUP = 2;   // GDD 7.4 — Backup Slot
 /* denetim3 (kullanıcı kararı 2026-10-23) — backup jokeri artık zorla ana slota geçmez (false). */
 const BACKUP_FORCED_MOVE = false;
-/* P51 · Grup B — Sigorta Poliçesi artık TAM değil %75 iade eder (al-sat döngüsü kârsız kalsın). */
+/* P51 · Grup B — Sigorta artık TAM değil %75 iade eder (al-sat döngüsü kârsız kalsın). */
 const SIGORTA_RATE = 0.75;
 /* denetim3 #20 (kullanıcı: "boss jokerini satınca çoğu zaman 0 coin") — Sigorta'da satış alış fiyatının %75'i;
    boss/final jokerinin alış fiyatı 0 olduğu için 0 coin veriyordu. Satış hiçbir zaman normal satış değerinin altına inmez. */
@@ -1577,21 +1537,23 @@ const KUMBARA_COIN = 8;   // P51 · Grup B: Kumbara 12 → 8
 const CONSUMABLES = {
   /* LANETLİ BOYUT (Aşama 4) — lanetli değnekler: yalnız Lanetli Boyut'ta; bedel kullanıldığı anda ödenir */
   sessizCan: { key: 'sessizCan', name: 'Sessiz Çan', icon: '🔕', price: 4, rarity: 'common', target: null, cursed: true,
-    desc: 'Bu raund Sessiz Raund olur: hedef yarı; ilk turda bitirirsen lanet −1, bitiremezsen bir lanetli eşyan susar.' },
+    desc: 'Bu raund lanet eşik kuralları susar. Raund sonunda lanet +1.' },
   kemikler: { key: 'kemikler', name: 'Kemikler', icon: '🦴', price: 4, rarity: 'common', target: null, cursed: true,
     desc: 'Bu raund elindeki tüm taşların sayısı rastgele ±2 kayar. Lanet +1.' },
-  curukAsi: { key: 'curukAsi', name: 'Çürük Aşı', icon: '💉', price: 4, rarity: 'common', target: null, cursed: true,
-    desc: 'Çürük Taşların saati 1 tur geri. Desteye 2 Çürük Taş eklenir.' },
   kanSozlesmesi: { key: 'kanSozlesmesi', name: 'Kan Sözleşmesi', icon: '🩸', price: 5, rarity: 'common', target: 'pact', cursed: true,
     desc: 'İmza seç: hedef −%40 ve lanet +1, ya da hedef +%40; kazanırsan 2× coin + lanetli eşya, kaybedersen kalıcı −0.5x.' },
-  kaderIpi: { key: 'kaderIpi', name: 'Kader İpi', icon: '🧵', price: 7, rarity: 'rare', target: null, cursed: true,
-    desc: 'Desteden istediğin taşı eline çek. Sonraki tur çekiş yok, lanet +1.' },
   ruhAynasi: { key: 'ruhAynasi', name: 'Ruh Aynası', icon: '🪞', price: 7, rarity: 'rare', target: 'joker', cursed: true,
-    desc: 'Seçtiğin jokerin kopyası bu raund fazladan çalışır (etkisi ×2). Asıl joker 1 raund fazla yaşlanır.' },
+    desc: 'Seçtiğin joker bu raund iki kat çalışır; o joker bir raund erken biter.' },
   kiyametSaati: { key: 'kiyametSaati', name: 'Kıyamet Saati', icon: '⏳', price: 7, rarity: 'rare', target: null, cursed: true,
     desc: 'Bu raund ilk iki tur açılım yok; son turda açtığın gruplar ×3.' },
   boyutYirtigi: { key: 'boyutYirtigi', name: 'Boyut Yırtığı', icon: '🌀', price: 10, rarity: 'legendary', target: null, cursed: true,
-    desc: 'Elini desteye karıştır, aynı sayıda yeni taş çek; 3\'ü Olgun Çürük olur, bu raund hedef −%25. Run boyu el 1 taş eksik.' },
+    desc: 'Bu raund hedef −%25. Bedeli: run boyu elin 1 taş eksik.' },
+  kanKadehi: { key: 'kanKadehi', name: 'Kan Kadehi', icon: '🍷', price: 5, rarity: 'common', target: null, cursed: true,
+    desc: 'Elindeki bütün Lanet Taşları yok olur, her biri +6 coin. Lanet +1.' },
+  lanetKalbi: { key: 'lanetKalbi', name: 'Lanet Kalbi', icon: '🫀', price: 10, rarity: 'legendary', target: null, cursed: true,
+    desc: 'Bu raund elindeki Lanet Taşları okey gibi davranır. Raund sonunda lanet +1.' },
+  ebediAlev: { key: 'ebediAlev', name: 'Ebedi Alev', icon: '🔥', price: 7, rarity: 'rare', target: null, cursed: true,
+    desc: 'Bu raundun ilk açılımı ×2. Lanet +1.' },
   /* COMMON — deste marangozluğu */
   boya: { key: 'boya', name: 'Boya Kabı', icon: '🎨', price: 5, rarity: 'common', target: 'tileColor',
     desc: 'Bir taş seç: rengi kalıcı değişir.' },
@@ -1637,7 +1599,7 @@ const CONSUMABLES = {
   yildizTozu: { key: 'yildizTozu', name: 'Yıldız Tozu', icon: '✨', price: 10, rarity: 'rare', target: null,
     desc: `Tüm açılımlara kalıcı +${YILDIZ_TOZU_MULT.toFixed(1)}x.` },
   /* Grup D: %3 → %6. Eski hâli oyun boyunca fark edilmiyordu (işlek zaten
-     %20-35 bandında); artık bir Nazar Boncuğu yükseltmesine yaklaşıyor. */
+     %20-35 bandında); artık bir Kırmızı İp yükseltmesine yaklaşıyor. */
   muska: { key: 'muska', name: 'Muska', icon: '🧿', price: 8, rarity: 'rare', target: null,
     desc: `İşlek riski kalıcı %${Math.round(MUSKA_ISLEK_CUT * 100)} düşer.` },
   /* YENİ (Grup D) — enhancement ailesinin orta basamağı: taş → Altın Taş.
@@ -1699,7 +1661,7 @@ const CONSUMABLES = {
          yapar (kalıcı çarpan +1.0x). Adın vaat ettiği matematik yok.
        · Aynı efektin yükseltme sürümünün adı zaten "Kalıcı Çarpan" —
          oyun bu efekti başka her yerde düpedüz adıyla anıyordu.
-       · "Altın" öneki doldu: Altın Taş · Altın Damar · Altın Vernik
+       · "Altın" öneki doldu: Altın Taş · Altın Vernik
          (Grup C). Dördüncüsü ayırt ediciliği bitiriyordu.
      `ALTIN_ORAN_GAIN` sabitinin ADI DEĞİŞMEDİ: motor sabitleri kayıt ya da
      test dosyalarında geçmez ama gereksiz gürültü de yapmaz — sabit tek
@@ -1830,7 +1792,7 @@ const SPECIAL_TILES = {
   gumus: { key: 'gumus', name: 'Gümüş Taş', icon: '🥈', price: 8, rarity: 'common', maxCopies: SPECIAL_MAX_COPIES,
     desc: `Destene kalıcı girer. Açılımda kullanınca raund sonunda +${GUMUS_TASI_COIN} coin.` },
   yankiTasi: { key: 'yankiTasi', name: 'Su Taşı', icon: '💧', price: 10, rarity: 'rare', maxCopies: SPECIAL_MAX_COPIES,
-    desc: `Destene kalıcı girer. Girdiği grupta rengi önemsiz sayılır, yalnız sayısı geçerlidir.` },
+    desc: `Destene kalıcı girer. Su gibi rengi yoktur: hangi renkteki gruba koyarsan o rengi alır, yalnız sayısı önemlidir.` },
 
   /* ===== PLAYTEST 8 — GRUP E: havuz 3 → 10 =====
      Tasarım kuralı: özel taş bir JOKER DEĞİLDİR (Kıyamet/jokersDisabled
@@ -1899,7 +1861,7 @@ const SPECIAL_TILES = {
    Tavan AŞILAMAZ: `shopJokerSlots()` / `shopExtraSlots()` her okumada
    kırpar, yani eski kayıtlardan gelen şişkin `extraShopSlots` değerleri
    bile 4'ün üstünde raf açamaz.
-   Rafı büyüten TEK ödül Eskici Rafı'dır; önce joker rafını 4'e çıkarır,
+   Rafı büyüten TEK ödül Vitrin'dir; önce joker rafını 4'e çıkarır,
    sonra değnek/paket rafını 5'e taşır, ikisi de dolunca ödül çarkının
    havuzundan tamamen düşer (bkz. _genUpgradeOffer). Böylece oyuncunun
    karşısına hiçbir zaman "hiçbir şey yapmayan" bir raf ödülü çıkmaz.
@@ -1987,9 +1949,9 @@ const PACK_DEFS = {
      artık garanti 2. Havuzun ortalama taş fiyatı 10.6, yani iki taşın
      raf değeri ~21 — paket hâlâ belirgin biçimde ucuz, ama 8 coine
      garanti iki kalıcı deste taşı basan bir çeşme değil. */
-  special: { kind: 'special', chance: 0.30, price: 14, icon: '🎁', tone: 'gold',   mode: 'slot', count: 2 },
-  consum:  { kind: 'consum',  chance: 0.26, price: 9,  icon: '🧪', tone: 'violet', mode: 'slot', second: true },
-  joker:   { kind: 'joker',   chance: 0.22, price: 12, icon: '🃏', tone: 'azure',  mode: 'slot', second: false },
+  special: { kind: 'special', chance: 0.30, price: 14, tone: 'gold',   mode: 'slot', count: 2 },
+  consum:  { kind: 'consum',  chance: 0.26, price: 9,  tone: 'violet', mode: 'slot', second: true },
+  joker:   { kind: 'joker',   chance: 0.22, price: 12, tone: 'azure',  mode: 'slot', second: false },
 };
 /* PLAYTEST 20 · GRUP N (kullanıcı raporu: "Stage 6+ store'da değnek ve paket
    ya hiç yok ya çok nadir") — KÖK NEDEN İKİ KATMANLIYDI:
@@ -2518,7 +2480,7 @@ const JOKER_DEFS = {
      ıstaka: kartına tıklayınca iki el yer değiştirir (tur başına bir kez).
      P59: AY TAKVİMİ olarak yeniden kuruldu — bkz. AY_WELL_SIZE üstündeki blok. */
   otekiDunya: { key: 'otekiDunya', name: 'Öteki Dünya', rarity: 'mythic', uses: 1,
-    desc: `Attığın taş Ay Kuyusu’na düşer ve açılımda +${AY.tileMult.toFixed(1)}x veren kalıcı 🌙 Ay Taşı olur. Kuyu dolunca Dolunay: taşlar o tur eline okey olarak gelir.` },
+    desc: `Attığın taş Ay Kuyusu’na düşer ve açılımda +${AY.tileMult.toFixed(1)}x veren kalıcı Ay Taşı olur. Kuyu dolunca Dolunay: taşlar o tur eline okey olarak gelir.` },
   kagit: { key: 'kagit', name: 'Kağıt', rarity: 'mythic', uses: 1,
     /* denetim3 #47 (kullanıcı kararı) — Mythic 1 raund yaşar: metin "her raund" demesin */
     desc: `Elindeki en düşük taş KALICI okey olur: her stage o stage’in okeyine döner.` },
@@ -2542,9 +2504,9 @@ const JOKER_DEFS = {
   kartSayici: { key: 'kartSayici', name: 'Kart Sayıcı', rarity: 'common', casino: true,
     desc: 'Desteden çekeceğin sıradaki 2 taşı görürsün.' },
   fisUstasi: { key: 'fisUstasi', name: 'Fiş Kulesi',   /* P105: eski ad Fiş Ustası (kullanıcı) */ rarity: 'common', casino: true,
-    desc: '🟢 Güvenli bahis tutunca kalıcı +0.2x.' },
+    desc: 'Güvenli bahis tutunca kalıcı +0.2x.' },
   rulet: { key: 'rulet', name: 'Rulet', rarity: 'rare', casino: true,
-    desc: `Her raund başında 🔴 ya da ⚫ seç: açılımındaki o renkten her taş +0.3x, hiç yoksa −1x.` },
+    desc: `Her raund başında kırmızı ya da siyah seç: açılımındaki o renkten her taş +0.3x, hiç yoksa −1x.` },
   hileliZar: { key: 'hileliZar', name: 'Hileli Zar', rarity: 'rare', casino: true,
     /* denetim3 #29 — yeni özellik (kullanıcı kararı): zarın sayısı + raund başına 1 hile, hile yaptıkça güçlenir */
     desc: `Her tur zar atılır (1-13): açtığın o sayıdaki her taş +0.4x. Raund başına 1 kez zarı istediğin sayıya çevirebilirsin; her hile taş başına bonusu kalıcı +0.05x artırır.` },
@@ -2554,12 +2516,12 @@ const JOKER_DEFS = {
   /* ===== LANETLİ BOYUT (Aşama 4) — `cursed: true` → YALNIZ Lanetli Boyut'ta çıkar (jokerPool süzer);
      elde olduğu sürece taşınan lanet +1 (curseCarried). ===== */
   sunger: { key: 'sunger', name: 'Sünger', rarity: 'common', cursed: true,
-    desc: 'Lanet Seviyesi başına +0.8x. Güvenli yol laneti azaltmaz.',
+    desc: 'Lanet Seviyesi başına +0.8x. Bedeli: Pınar laneti düşüremez.',
     effect: () => ({ mult: round2(CURSED.sungerPer * Game.curseLevel()), flat: 0 }) },
   mezarci: { key: 'mezarci', name: 'Mezarcı', rarity: 'common', cursed: true,
-    desc: 'Karta tıkla: elindeki Çöp Taşları gömersin (atış hakkı gitmez); gömülen her Çöp Taş bu raund +2.0x. Çürük Taşlar bir tur hızlı çürür.' },
+    desc: 'Karta tıkla: elindeki Lanet Taşlarını gömersin (atış hakkı gitmez); her biri bu raund +2.0x. Bedeli: her raund 1 Lanet Taşı fazla.' },
   fisilti: { key: 'fisilti', name: 'Fısıltı', rarity: 'common', cursed: true,
-    desc: 'Çürük Taşın bulaşma yönünü sen seçersin (karta tıkla: ← / →); bulaşan taş Olgun başlar. Açılımdaki her çürük taş ek +1.0x. Satılamaz.' },
+    desc: 'Elinde tuttuğun her Lanet Taşı açılımlarına +1.0x. Satılamaz.' },
   karaMum: { key: 'karaMum', name: 'Kara Mum', rarity: 'rare', cursed: true, runLong: true,
     desc: 'Run boyu 8 alev: karta tıklayıp yaktığın alev sonraki açılımını ×1.5 yapar. Alevler bitince mum söner, lanet +2.' },
   fosil: { key: 'fosil', name: 'Fosil', rarity: 'rare', cursed: true,
@@ -2584,9 +2546,9 @@ const JOKER_DEFS = {
   /* Playtest 6 (2026-08-07): GDD "her yenilen taş başına +0.3x" diyor;
      kodda 0.5 vardı → 2 taş/tur 1.0x üretiyordu (birikim raundlar arası
      taşındığı için 3. turda +3x'e ulaşıyordu). GDD formülüne dönüldü. */
-  kirby: { key: 'kirby', name: 'Sir.by', rarity: 'epic', uses: 3, mech: 'deck', icon: '😗',
+  kirby: { key: 'kirby', name: 'Sir.by', rarity: 'epic', uses: 3, mech: 'deck',
     desc: 'Eldeyken her tur 2 taşının değeri 1 düşer (1’ler silinir). Yediği taş başına +0.6x biriktirir.' },
-  cellat: { key: 'cellat', name: 'Cellat', rarity: 'epic', uses: 2, mech: 'deck', icon: '🪓',
+  cellat: { key: 'cellat', name: 'Cellat', rarity: 'epic', uses: 2, mech: 'deck',
     desc: 'Eldeyken her açılımdan sonra en düşük taşını idam eder: +80 puan. Sonraki açılımlara +50 puan birikir.' },
   /* PLAYTEST 9 · GRUP N — Dervish → GLITCH (key `dervish` DEĞİŞMEDİ,
      kayıt uyumu; Sir.by ile aynı desen). Joker tarafı GDD'deki "gizli
@@ -2595,13 +2557,13 @@ const JOKER_DEFS = {
      ikisi de "hangi taş?" belirsizliği üzerine kurulu ve ikisi de ancak
      AÇILIMDA ortaya çıkar. Taşlar artık görünür şekilde işaretlenir
      (t.glitch) ki oyuncu "bunlardan biri" bilgisini alsın. */
-  dervish: { key: 'dervish', name: 'GLITCH', rarity: 'epic', uses: 3, mech: 'deck', icon: '🌀',
+  dervish: { key: 'dervish', name: 'GLITCH', rarity: 'epic', uses: 3, mech: 'deck',
     desc: `Eldeyken her tur 2 taşını bozar (glitch). Birinde gizli +100 puan var; açılımda ortaya çıkar.` },
-  misunderstood: { key: 'misunderstood', name: 'The Misunderstood', rarity: 'epic', uses: 3, mech: 'deck', icon: '🎭',
+  misunderstood: { key: 'misunderstood', name: 'The Misunderstood', rarity: 'epic', uses: 3, mech: 'deck',
     desc: `Elindeyken hedef %15 artar, açılımların +2.0x alır. Kaybedeceksen kendini feda edip eksik puanı tamamlar ve uyanır; süresi bitince de uyanır.` },
-  zombie: { key: 'zombie', name: 'Zombie', rarity: 'epic', uses: 3, mech: 'deck', icon: '🧟',
+  zombie: { key: 'zombie', name: 'Zombie', rarity: 'epic', uses: 3, mech: 'deck',
     desc: `Eldeyken Zombie taşı ve her enfekte taş, her tur sağındaki ve solundaki taşa bulaşır. Enfekte taşı açarsan +2.0x ve +50 puan.` },
-  uzayli: { key: 'uzayli', name: 'Alien', rarity: 'epic', uses: 3, mech: 'deck', icon: '👽',
+  uzayli: { key: 'uzayli', name: 'Alien', rarity: 'epic', uses: 3, mech: 'deck',
     desc: 'Eldeyken her tur 3 taşını kopyalar. Kopya açılımda +100 puan, raund sonunda kaybolur.' },
   /* PLAYTEST 17 · GRUP E/21 — KOLLAR ARTIK ÇARPAN VERİR (kullanıcı onayı
      2026-08-28, +0.5x/kol). KÖK NEDEN: kol başına +20 SABİT PUAN, hedef
@@ -2612,16 +2574,16 @@ const JOKER_DEFS = {
      Stage 8'de hâlâ %7); tek gerçek çözüm ekseni ÇARPANA taşımaktı,
      çünkü çarpan hedefle birlikte ölçeklenir. Feda edilen kolun anlık
      ödülü de aynı oranda çevrildi (60 puan = 3 kol → +1.5x). */
-  ahtapot: { key: 'ahtapot', name: 'Ahtapot', rarity: 'epic', uses: 3, mech: 'deck', icon: '🐙',
+  ahtapot: { key: 'ahtapot', name: 'Ahtapot', rarity: 'epic', uses: 3, mech: 'deck',
     desc: '8 kolu var: her açılıma kol başına +0.5x. Her tur bir kol feda olur ve o tur +1.5x ekstra verir.' },
   /* P54 · GRUP A (kullanıcı kararı 2026-09-29) — THE CHEATING BAŞTAN
      TASARLANDI → ÜÇ KAĞITÇI. Kart değiştiği için YENİ ANAHTAR (`ucKagitci`);
      eski `cheating` kayıtlardan restore() ile düşer. Boş eksen: GİZLİ BİLGİ.
      Her tur desteden 3 kapalı seçenek gelir, biri tek turluk okey kopyası;
      oyuncu ya kör seçer ya UC_PEEK_COST coin ödeyip birine bakar. */
-  ucKagitci: { key: 'ucKagitci', name: 'Üç Kağıtçı', rarity: 'epic', uses: 3, mech: 'deck', icon: '🃏',
+  ucKagitci: { key: 'ucKagitci', name: 'Üç Kağıtçı', rarity: 'epic', uses: 3, mech: 'deck',
     desc: 'Her tur 3 kapalı taş gelir, birini alırsın; biri tek turluk okey. 3 coin\'e birine bakabilirsin.' },
-  terziIgne: { key: 'terziIgne', name: 'Terzi\'nin İğnesi', rarity: 'epic', uses: 4, mech: 'deck', icon: '🪡',
+  terziIgne: { key: 'terziIgne', name: 'Terzi\'nin İğnesi', rarity: 'epic', uses: 4, mech: 'deck',
     desc: 'Eldeyken her tur 2 taşını diker. Dikili taş atılamaz; açılımda kullanırsan +2.0x.' },
   /* PLAYTEST 8 — GRUP B2: SÜRE BUG'I.
      Kök neden: GDD 10'da Freedom Fighters'ın süre hücresi bir SAYI değil
@@ -2631,7 +2593,7 @@ const JOKER_DEFS = {
      bilgi hem de rozette taşan bir sayı. Artık süre AÇIKÇA run boyudur:
      `runLong: true` olan joker hiç yaşlanmaz ve her yerde ∞ / "Run boyunca"
      yazar. Sayaç tamamen ortadan kalktığı için "99" bir daha sızamaz. */
-  freedom: { key: 'freedom', name: 'Freedom Fighters', rarity: 'epic', uses: 99, runLong: true, mech: 'deck', icon: '⚔',
+  freedom: { key: 'freedom', name: 'Freedom Fighters', rarity: 'epic', uses: 99, runLong: true, mech: 'deck',
     desc: 'Alınca 5 taş işaretlenir. İşaretli taş eline gelince değerinin 10 katı puan verir.' },
   avukat: { key: 'avukat', name: 'Avukat', rarity: 'epic', uses: 3,
     desc: 'Her raund sonunda en nadir jokerini savunur: %75 kurtarır, %25 ikisi de yok olur.' },
@@ -2658,14 +2620,14 @@ const JOKER_DEFS = {
     desc: 'En düşük taşı çekersen bu raund 13 olur; açılımda +80 puan.' },   // denetim BE-10 — dönüşüm raundluk (deste her raund yeniden kurulur)
   /* P71 — FİNAL nadirlik: yalnız Kumarhane finalinde Lady Luck'ı yenince
      kalıcı açılır; havuzlarda (store/paket/açılış/bahis) ASLA çıkmaz. */
-  ladyLuck: { key: 'ladyLuck', name: 'Lady Luck', rarity: 'final', uses: LADY_USES, icon: '💋',
+  ladyLuck: { key: 'ladyLuck', name: 'Lady Luck', rarity: 'final', uses: LADY_USES,
     desc: 'Çekişte elin 21\'e tamamlanır; her tur bir puan jokerin ×2 verir.' },
   /* P90 — Temel Run finalinin ödülü (spec §3). Çırak Yetiştir + Orion'un
      Istakası; mekanik motorun Orion bölümünde (setBelt, _partnerOn). */
-  orion: { key: 'orion', name: 'Orion', rarity: 'final', uses: LADY_USES, icon: '🎩',
+  orion: { key: 'orion', name: 'Orion', rarity: 'final', uses: LADY_USES,
     desc: 'Bir jokerini kemerine bağlar (×1.5 → ×2 → ×4). Eşin olarak 21 taşla açar.' },
   /* LANETLİ BOYUT — Lanetli Çocuk'u yenince açılır (mode: betada kategori/kart gizli) */
-  oyuncakKutusu: { key: 'oyuncakKutusu', name: 'Oyuncak Kutusu', rarity: 'final', uses: LADY_USES, icon: '🧸', mode: 'lanetli',
+  oyuncakKutusu: { key: 'oyuncakKutusu', name: 'Oyuncak Kutusu', rarity: 'final', uses: LADY_USES, mode: 'lanetli',
     desc: 'Attığın taşlar işlek yerine oyuncak kutusuna düşer (en çok 6). Kutu raundlar arası korunur; içinde grup oluşunca açılımına eklenir. Kutu çarpanı ×3\'ten başlar, her grupta +1 büyür.' },
 };
 
@@ -2931,7 +2893,7 @@ const GODZILLA_LEVELS = [   // P51 · Grup B: 150/2.5 · 300/5 · 600/10 → 120
    İki değişiklik yapıldı:
      1) MEVCUT DÖRT SEÇENEK BUFF'LANDI. Ölçek sorunu hep aynıydı: sabit
         büyüklükler hedef eğrisiyle birlikte büyümüyor. Kalıcı Çarpan
-        0.5 → 0.8, Coin Kasası 25 → 40, Nazar Boncuğu %5 → %8, Zanaatkâr
+        0.5 → 0.8, Coin Kasası 25 → 40, Kırmızı İp %5 → %8, Zanaatkâr
         +2 → +3 raund.
      2) DOKUZ YENİ SEÇENEK eklendi ve havuz beş kategoriye yayıldı:
         kalıcı çarpan/puan · el-slot kapasitesi · ekonomi · risk azaltıcı ·
@@ -2943,7 +2905,7 @@ const GODZILLA_LEVELS = [   // P51 · Grup B: 150/2.5 · 300/5 · 600/10 → 120
    GÜÇLENDİRME SAYILARI — TEK KAYNAK (2026-09-04)
    BUG: stage sonu ödül kartında rozet "+0.5x" derken açıklama
    "kalıcı +0.8x" diyordu; Coin Kasası'nda "+25" / "+40", Zanaatkâr'da
-   "+2" / "+3", Nazar Boncuğu'nda "%5" / "%8" aynı çelişkiyi taşıyordu.
+   "+2" / "+3", Kırmızı İp'te "%5" / "%8" aynı çelişkiyi taşıyordu.
    KÖK NEDEN: rozet değerleri ui.js içinde `UP_STATS` adlı ELLE YAZILMIŞ
    ikinci bir tabloda duruyordu. P20 · Grup I'de motordaki değerler
    buff'lanınca (0.5→0.8, 25→40, 2→3, %5→%8) açıklamalar güncellendi ama
@@ -3021,7 +2983,7 @@ const KATALIZOR_STEP = 0.02;   // P29: 0.2 · P100: 0.02 (ölçüm: ort. stage 5
 const KATALIZOR_CAP = 2;       // P51 · Grup B: 10 → 5 · P100: 5 → 2
 
 /* P42 (kullanıcı kararı 2026-09-14): Kalıcı Çarpan 0.8 → 1.5x, Zanaatkâr
-   +3 → +2 raund, Nazar Boncuğu %8 → %10, Bileme Taşı 1.0 → 2.0x.
+   +3 → +2 raund, Kırmızı İp %8 → %10, Çift Hançer 1.0 → 2.0x.
    GENİŞ KEMER ve TACİR KARTI SİLİNDİ: aynı işi değnekler yapıyor (Kese /
    `heybe` değnek slotu, Tacir Mektubu ana joker slotu). */
 const UP_VAL = {
@@ -3054,29 +3016,29 @@ const UPGRADE_DEFS = {
   zanaat:  { key: 'zanaat',  icon: '🔧', name: 'Zanaatkâr', cat: 'risk',
     stats: [`⏳ +${UP_VAL.zanaat} raund`],
     desc: `Tüm jokerlerinin kalan süresi +${UP_VAL.zanaat} raund uzar.` },
-  raf:     { key: 'raf',     icon: '🏪', name: 'Eskici Rafı', cat: 'econ',
+  raf:     { key: 'raf',     icon: '🏪', name: 'Vitrin', cat: 'econ',
     stats: [`🏪 +${UP_VAL.raf} raf`],
     desc: `Store’da kalıcı +${UP_VAL.raf} joker rafı açılır. Bu store dahil.` },
   kasa:    { key: 'kasa',    icon: '💰', name: 'Coin Kasası', cat: 'econ',
     stats: [`+${UP_VAL.kasaNow} 💰`, `+${UP_VAL.kasaPer}/raund`],
     desc: `Anında +${UP_VAL.kasaNow} coin. Sonra her raund sonunda +${UP_VAL.kasaPer} coin.` },
-  tilsimU: { key: 'tilsimU', icon: '🧿', name: 'Nazar Boncuğu', cat: 'risk',
+  tilsimU: { key: 'tilsimU', icon: '🧵', name: 'Kırmızı İp', cat: 'risk',
     stats: [`⚠ -%${UP_PCT(UP_VAL.tilsim)}`],
     desc: `İşlek riski kalıcı %${UP_PCT(UP_VAL.tilsim)} düşer.` },
 
   /* --- YENİ (P20 · GRUP I) — kalıcı çarpan / puan --- */
-  altinDamar: { key: 'altinDamar', icon: '💎', name: 'Altın Damar', cat: 'mult',
+  altinDamar: { key: 'altinDamar', icon: '💎', name: 'Mihenk Taşı', cat: 'mult',
     stats: [`+%${UP_PCT(UP_VAL.altinDamar)} ham`],
     desc: `Her açılımın ham puanı kalıcı %${UP_PCT(UP_VAL.altinDamar)} artar.` },
-  bileme: { key: 'bileme', icon: '🔩', name: 'Bileme Taşı', cat: 'mult',
+  bileme: { key: 'bileme', icon: '🔩', name: 'Çift Hançer', cat: 'mult',
     stats: [`+${UP_VAL.bileme.toFixed(1)}x`],
     desc: `2 ya da daha fazla grup açtığın her turda +${UP_VAL.bileme.toFixed(1)}x.` },
   /* --- YENİ — el / slot kapasitesi --- */
-  uzunSoluk: { key: 'uzunSoluk', icon: '⏱', name: 'Uzun Soluk', cat: 'cap',
+  uzunSoluk: { key: 'uzunSoluk', icon: '⏱', name: 'Cep Saati', cat: 'cap',
     stats: [`⏱ +${UP_VAL.uzunSoluk} tur`],
     desc: `Her raunda kalıcı +${UP_VAL.uzunSoluk} tur.` },
   /* --- YENİ — ekonomi --- */
-  sigorta: { key: 'sigorta', icon: '🛡', name: 'Sigorta Poliçesi', cat: 'econ',
+  sigorta: { key: 'sigorta', icon: '🛡', name: 'Sigorta', cat: 'econ',
     stats: ['🛡 %75 iade'],
     desc: 'Sattığın jokerler alış fiyatının %75’ine gider.' },
   /* --- YENİ — nadir güçlü tek seferlik --- */
@@ -3086,7 +3048,7 @@ const UPGRADE_DEFS = {
   kayipSandik: { key: 'kayipSandik', icon: '🎁', name: 'Kayıp Sandık', cat: 'rare',
     stats: ['🎴 1 değnek', `+${UP_VAL.kayipSandik} 💰`],
     desc: `Anında güçlü bir değnek ve +${UP_VAL.kayipSandik} coin.` },
-  ustaninMuhru: { key: 'ustaninMuhru', icon: '🔮', name: 'Ustanın Mührü', cat: 'rare',
+  ustaninMuhru: { key: 'ustaninMuhru', icon: '🔮', name: 'Ebedi Mühür', cat: 'rare',
     stats: ['🔮 yaşlanmaz'],
     desc: 'En nadir jokerinin süresi hiç azalmaz.' },
   /* PLAYTEST 9 · GRUP E — YENİDEN TASARLANDI (kullanıcı seçimi "Çift Basamak").
@@ -3622,11 +3584,11 @@ const Game = {
       roundInStage: 1,
       permMult: rmDef.startPermMult || 0,
       permDraw: 0,          // GDD 5.3 yükseltmesi — kalıcı +1 taş çekme hakkı (madde 24)
-      permTurns: 0,         // Uzun Soluk yükseltmesi: raund başına kalıcı +1 tur
+      permTurns: 0,         // Cep Saati yükseltmesi: raund başına kalıcı +1 tur
       /* GRUP I (P20) — yeni stage sonu güçlendirmelerinin kalıcı alanları */
-      permRawBonus: 0,      // Altın Damar: ham puana kalıcı yüzde
-      permComboBonus: 0,    // Bileme Taşı: 2+ gruplu turlarda çarpan
-      sellFull: false,      // Sigorta Poliçesi: satış = alış fiyatı
+      permRawBonus: 0,      // Mihenk Taşı: ham puana kalıcı yüzde
+      permComboBonus: 0,    // Çift Hançer: 2+ gruplu turlarda çarpan
+      sellFull: false,      // Sigorta: satış = alış fiyatı
       secondChance: 0,      // İkinci Şans: kalan kullanım (0 veya 1)
       /* GRUP E (P22) — İkinci Şans RUN BOYUNCA BİR KEZ TEKLİF EDİLİR.
          Eskiden tek bekçi `secondChance >= 1` idi; hak KULLANILINCA o
@@ -3636,7 +3598,7 @@ const Game = {
       secondChanceTaken: false,
       permHandBonus: rmDef.handBonus || 0,  // Grup H (Geniş Istaka) + MADDE D (mod tabanı)
       permCoin: 0,          // Grup H — Coin Kasası (+2 coin/raund)
-      permIslekReduce: 0,   // Grup H — Nazar Boncuğu (işlek -%5)
+      permIslekReduce: 0,   // Grup H — Kırmızı İp (işlek -%5)
       stealFlash: [],       // Grup G (P19) — UI'ın büyük bildirimini çizeceği hile olayı KUYRUĞU
                             //   (kuyruk, çünkü tek bir discard() hem boss'un tur sonu
                             //    çözümünü hem jokerin yeni tur atışını içerebilir)
@@ -3653,8 +3615,8 @@ const Game = {
       fermanUsed: 0,
       fermanPending: false,
       bossVoided: false,
-      extraShopSlots: 0,    // Grup H — Eskici Rafı (+1 joker rafı, tavan 4)
-      extraRowSlots: 0,     // Eskici Rafı — değnek/paket rafı büyümesi (tavan 5)
+      extraShopSlots: 0,    // Grup H — Vitrin (+1 joker rafı, tavan 4)
+      extraRowSlots: 0,     // Vitrin — değnek/paket rafı büyümesi (tavan 5)
       slotBonus: 0,         // Grup L — Tacir Mektubu (+1 ana joker slotu)
       upgradeOffer: null,   // Grup H — boss sonrası seçim ekranı
       /* MADDE E4-a (kullanıcı kararı 2026-09-09): başlangıç coini 0 → 10.
@@ -3724,6 +3686,8 @@ const Game = {
        `finals` yalnız testlerin / denge botlarının "elde başlat" kancası olarak durur. */
     this._grantFinalJokers(opts.finals);
     this._startRound();
+    /* LANETLİ RUN — run stage haritasıyla açılır; ilk durak seçilince raund kurulur */
+    if (this.lanetliOn()) { this._genStageMap(); this.state.status = 'map'; }
   },
 
   /* MADDE D4 — run açılış jokerleri (yalnız `openJokers > 0` olan modlarda).
@@ -3740,7 +3704,7 @@ const Game = {
     const taken = new Set();
     for (let i = 0; i < m.openJokers; i++) {
       const rarity = this._weightedRarity(m.openRarity);
-      let cand = this.jokerPool(d => d.rarity === rarity && !taken.has(d.key));
+      let cand = this.jokerPool(d => d.rarity === rarity && !taken.has(d.key) && !d.cursed);   // açılış jokeri lanetli olmaz
       if (!cand.length) cand = this.jokerPool(d => d.rarity !== 'epic' && d.rarity !== 'final'
         && d.rarity !== 'mythic' && !taken.has(d.key));
       if (!cand.length) break;
@@ -3914,6 +3878,7 @@ const Game = {
      işaretlenir: değer dönüşümleri (Kara Kedi, Sir.by...) okey YARATAMAZ,
      var olan okeyi de BOZAMAZ. */
   isOkeyTile(t) {
+    if (t && t.curseTile) return this.curseWild();   // Lanet Taşı: yalnız Lanetin Efendisi / Lanet Kalbi açıkken okey
     /* P77 · 🌕 DOLUNAY turu — elindeki HER Ay Taşı okeydir (sahte okey kopyası Ay Taşı olduysa o da) */
     if (isMoonTile(t) && moonFullNow()) return true;
     if (t.fakeOkey) return false;                                        // Sahte okey joker DEĞİL — normal okey kopyası
@@ -3987,9 +3952,6 @@ const Game = {
     const ids = new Set();
     if (this._calcSkipId != null) ids.add(this._calcSkipId);
     if (s && s.bossCharmId != null && !this._calcWithCharm && this._ladyCurseOn()) ids.add(s.bossCharmId);
-    /* Lanetli Boyut · Sessiz raund cezası — susturulan lanetli eşya bu raund oynanırken çalışmaz
-       (raund sonu yaşlanması normal işler; Avukat susturmasıyla aynı kalıp) */
-    if (s && s.silencedJoker != null && s.status === 'playing') ids.add(s.silencedJoker);
     /* P90 — finalde Orion'un kaptığı çırak sana çalışmaz; oyuncunun kendi
        Orion jokeri finalde susar (masada iki Orion olmaz). */
     if (s && this._calcOnlyId == null && this._raceOn && this._raceOn()) {
@@ -4060,7 +4022,11 @@ const Game = {
        stage zaten yalnız 3. raunddur; sayılar değişmez. */
     const last = fm.finalBoss ? Math.min(tbl.length, fm.stages) : tbl.length;
     const fb = fm.finalBoss && stage === fm.stages + 1 && ric === 3 ? FINAL_BOSSES[fm.finalBoss] : null;
-    if (fb && fb.target) base = fb.target;          // P90 — Orion: sabit taban
+    const ln = fm.lanetli && ric < 3 && tbl[stage - 1] ? this.state?.lnode : null;
+    if (fm.lanetli && ric < 3 && tbl[stage - 1]) {   // LANETLİ RUN — haritadaki adım: 1 = R1, 2 = R1/R2 ortası, 3 = R2
+      const [r1, r2] = tbl[stage - 1], step = ln && ln.row != null ? ln.row : ric - 1;
+      base = niceTarget((step <= 0 ? r1 : step >= 2 ? r2 : (r1 + r2) / 2) * LMAP.roundScale);
+    } else if (fb && fb.target) base = fb.target;          // P90 — Orion: sabit taban
     else if (fb && tbl[stage - 1]) base = tbl[stage - 1][2];   // denetim SY-01 — Lady Luck: tablonun final satırı (FINAL_TARGET)
     else if (stage <= last) base = tbl[stage - 1][ric - 1];
     else {
@@ -4073,76 +4039,49 @@ const Game = {
     /* The World (P31 · Grup A) — tetiklendiği andan run sonuna kadar tüm
        hedefler kalıcı +%10. Bir kerelik değil, çarpan gibi her hedefe. */
     const up = this.state?.permTargetUp || 0;
-    /* LANETLİ BOYUT — her lanet seviyesi +%8, Lanetli yoldan oynanan stage ×1.3 */
-    const pen = this.state?.stagePenalty && this.state.stagePenalty.stage === stage ? this.state.stagePenalty.mult : 1;   // Karanlık Takas cezası
-    const cm = this.curseTargetMult() * pen;
-    const v = cm !== 1 ? niceUp(base, base * (1 + up) * cm) : up ? niceUp(base, base * (1 + up)) : niceTarget(base);
-    return this.isSilent(stage, ric) ? niceTarget(v / 2) : v;
+    /* LANETLİ RUN — her lanet seviyesi +%10, Lanetli Raund ×1.3 */
+    const cm = this.curseTargetMult();
+    return cm !== 1 ? niceUp(base, base * (1 + up) * cm) : up ? niceUp(base, base * (1 + up)) : niceTarget(base);
   },
-  /* Sessiz Raund mu? Zar stage başında (yol seçilince) atılır; haritada önceden görünür. */
-  isSilent(stage, ric) {
+  /* ── LANET TAŞI (b) ── gruba girmez, ıstakada yer kaplar, atılabilir (atıldığı tur işlek +%15).
+     Eşik 9 (Lanetin Efendisi) ya da Lanet Kalbi (bu raund) açıkken okey gibi davranır. */
+  curseWild() {
     const s = this.state;
-    return !!(s && s.silent && s.silent.stage === stage && s.silent.rics.includes(ric));
+    if (!s || !this.lanetliOn()) return false;
+    return (s.kalpRound != null && s.kalpRound === s.roundSerial) || this.curseRule('efendi');
   },
-  _rollSilent() {
+  curseTilesHeld() {
     const s = this.state;
-    s.silent = { stage: s.stage, rics: [] };
-    if (!this.lanetliOn() || this.isFinalStage() || this.curseLevel() < SILENT.minCurse) return;
-    for (const ric of [1, 2]) if (this.rng() < SILENT.chance) s.silent.rics.push(ric);
+    return (s && s.hand ? s.hand.filter((t) => t.curseTile).length : 0);
   },
-  /* ── ÇÜRÜK TAŞ ── 0 = çürük değil, 1 Taze, 2 Olgun, 3 Çürük, 4 Çöp */
-  rotStage(t) {
+  /* bu raund desteye karışacak Lanet Taşı sayısı */
+  curseTileCount() {
     const s = this.state;
-    if (t && t.junk) return 4;   // Çürük Kök'ün kalıcı Çöp taşı
-    if (!t || !t.rot || t.rotBorn == null || !s) return 0;
-    return Math.max(1, Math.min(4, s.turn - t.rotBorn + 1 + (this.hasActive('mezarci') ? 1 : 0)));   // Mezarcı: bir tur hızlı
+    if (!s || !this.lanetliOn()) return 0;
+    let n = Math.ceil(this.curseLevel() / 2);
+    if (this.hasActive('mezarci')) n += CURSED.mezarciExtra;
+    return n;
   },
-  _rotOk(t) {
-    return !!t && !t.jokerTile && !t.fakeOkey && !t.special && !t.hidra && !this.isOkeyTile(t);
+  /* sıradan bir sayı taşı mı (Fosil, Anomali, Kemikler bunlara dokunur) */
+  _plainTile(t) {
+    return !!t && !t.jokerTile && !t.fakeOkey && !t.special && !t.hidra && !t.curseTile && !this.isOkeyTile(t);
   },
-  _rotSeed() {
+  /* raund başı: önceki raundun geçici değerleri geri döner, Lanet Taşları ilk çekişlere karışır */
+  _curseTilesSeed() {
     const s = this.state;
     for (const t of [...s.hand, ...s.deck]) {
-      delete t.rot; delete t.rotBorn; delete t.rotSpread; delete t.junk; delete t.anomAlt;
+      delete t.anomAlt;
       if (t.tmpOrig != null) { t.number = t.tmpOrig; delete t.tmpOrig; }   // Anomali / Kemikler kalıcı değil
     }
     if (!this.lanetliOn()) return;
-    const pick = (arr, n) => {
-      const pool = arr.filter((t) => this._rotOk(t) && !t.rot);
-      for (let k = 0; k < n && pool.length; k++) pool.splice(Math.floor(this.rng() * pool.length), 1)[0].rot = true;
-    };
-    const kok = this.hasTotem('curukKok');
-    pick(s.hand, kok ? CURSED.kokInHand : ROT.inHand);
-    pick(s.deck.slice(0, kok ? CURSED.kokZone : ROT.drawZone), (kok ? CURSED.kokRot : ROT.perRound) - (kok ? CURSED.kokInHand : ROT.inHand));
-    for (const t of s.hand) if (t.rot) t.rotBorn = s.turn;
-    /* Çürük Kök bedeli: önceki raundlarda Çöp olan taşlar desteye kalıcı Çöp olarak döner */
-    if (s.permJunk) {
-      const pool = s.deck.filter((t) => this._rotOk(t) && !t.rot);
-      for (let k = 0; k < s.permJunk && pool.length; k++) {
-        const t = pool.splice(Math.floor(this.rng() * pool.length), 1)[0];
-        t.rot = true; t.junk = true; t.rotSpread = true; t.rotBorn = -99;
-      }
+    const n = this.curseTileCount();
+    /* farklı son sıralar seçilir ve küçükten büyüğe eklenir: sonraki ekleme öncekini ilk 15 çekişin dışına itmez */
+    const pool = [...Array(Math.min(CURSE.tileZone, s.deck.length + n)).keys()], at = [];
+    for (let k = 0; k < n && pool.length; k++) at.push(pool.splice(Math.floor(this.rng() * pool.length), 1)[0]);
+    for (const p of at.sort((x, y) => x - y)) {
+      s.deck.splice(p, 0, { id: nextTileId(s), color: 'lanet', number: 0, curseTile: true, copied: true, origin: 'lanet' });
     }
-  },
-  /* tur başı: yeni gelen çürüklerin saati başlar; Çürük aşamasına giren taş sağındakine bulaşır.
-     Sağ = aynı ıstaka satırında bir sonraki hücre (UI t.slot yazar; yoksa — bot — el sırası). */
-  _rotTurnStart(events) {
-    const s = this.state;
-    if (!this.lanetliOn()) return;
-    for (const t of s.hand) if (t.rot && t.rotBorn == null) t.rotBorn = s.turn;
-    const hasSlots = s.hand.every((t) => Number.isInteger(t.slot));
-    for (const t of [...s.hand]) {
-      if (!t.rot || t.rotSpread || this.rotStage(t) !== 3) continue;
-      t.rotSpread = true;
-      let n;
-      const left = this.hasActive('fisilti') && s.whisperDir === 'l';   // Fısıltı: yönü oyuncu seçer
-      if (hasSlots) n = left ? ((t.slot % ROT.cols) === 0 ? null : s.hand.find((x) => x.slot === t.slot - 1))
-        : ((t.slot % ROT.cols) === ROT.cols - 1 ? null : s.hand.find((x) => x.slot === t.slot + 1));
-      else n = s.hand[s.hand.indexOf(t) + (left ? -1 : 1)];
-      if (!n || n.rot || !this._rotOk(n)) { events.push(`🦠 Çürük ${COLOR_TR[t.color]} ${t.number} çürüdü; sağında bulaşacak taş yok`); continue; }
-      n.rot = true; n.rotBorn = s.turn - (this.hasActive('fisilti') ? 1 : 0);   // Fısıltı: bulaşan taş Olgun başlar
-      events.push(`🦠 Çürük ${COLOR_TR[t.color]} ${t.number} sağındaki ${COLOR_TR[n.color]} ${n.number} taşına bulaştı`);
-    }
+    if (n) s.roundStartNotes.push(`Lanet Taşı: bu raund ${n} tane destene karıştı`);
   },
   _cursedAfterOpen() {
     const s = this.state;
@@ -4164,7 +4103,7 @@ const Game = {
     const s = this.state;
     if (!this.lanetliOn()) return;
     if (this.hasActive('anomali')) {
-      const pool = s.hand.filter((t) => this._rotOk(t) && t.anomAlt == null);
+      const pool = s.hand.filter((t) => this._plainTile(t) && t.anomAlt == null);
       if (pool.length) {
         const t = pool[Math.floor(this.rng() * pool.length)];
         t.anomAlt = t.number === 1 ? 2 : t.number === 13 ? 12 : t.number + (this.rng() < 0.5 ? -1 : 1);
@@ -4185,12 +4124,6 @@ const Game = {
       s.hand.push({ id: nextTileId(s), color: s.okey.color, number: s.okey.number, isOkeyReal: true, copied: true, kabus: true, origin: 'kabus' });
     s.mezarciMult = 0;   // (Zaman Tefecisi borcu maxTurns kurulduktan sonra ödenir)
   },
-  rotMultOf(tiles) {
-    let m = 0, n = 0;
-    const tbl = this.hasTotem('curukKok') ? [ROT.mult[0], ROT.mult[1], CURSED.kokRotMult] : ROT.mult;   // Çürük Kök
-    for (const t of tiles || []) { const st = this.rotStage(t); if (st >= 1 && st <= 3) { m += tbl[st - 1]; n++; } }
-    return { m, n };
-  },
   lanetliOn() { return !!runModeOf(this.state).lanetli; },
   stageStoreOn() { return !!runModeOf(this.state).stageStore; },
   /* Lanet = birikmiş (yol / sunak / değnek; yalnız arınma düşürür) + taşınan (lanetli eşyalar, Aşama 4). */
@@ -4199,174 +4132,217 @@ const Game = {
     if (!s) return 0;
     let n = 0;
     for (const j of [...(s.jokers || []), ...(s.backup || [])]) if (JOKER_DEFS[j.key]?.cursed) n++;
-    return n + (s.totems || []).length;
+    return n;
   },
   curseLevel() {
     const s = this.state;
     if (!s || !this.lanetliOn()) return 0;
     return Math.min(CURSE.max, (s.curseStored || 0) + this.curseCarried());
   },
-  curseTargetMult(stage) {
+  curseTargetMult() {
     const s = this.state;
     if (!s || !this.lanetliOn()) return 1;
-    const path = (stage == null || stage === s.stage) && s.stagePath === 'cursed' ? CURSE.cursedPathMult : 1;
-    const lv = this.hasTotem('lanetKalbi') ? 0 : this.curseLevel();   // Lanet Kalbi: lanet hedefi artırmaz
-    return (1 + CURSE.targetPer * lv) * path;
+    const elite = s.lnode && s.lnode.type === 'elit' && s.lnode.serial === s.roundSerial ? CURSE.eliteMult : 1;
+    return (1 + CURSE.targetPer * this.curseLevel()) * elite;
+  },
+  /* raund coin'i çarpanı (faiz hariç) */
+  curseCoinMult() {
+    return this.state && this.lanetliOn() ? 1 + CURSE.coinPer * this.curseLevel() : 1;
   },
   _curseAdd(n) {
     const s = this.state;
-    /* Lanet Tacı (joker) ve Lanet Kalbi (totem): birikmiş lanet hiç azalmaz */
-    if (n < 0 && (this.hasActive('lanetTaci') || this.hasTotem('lanetKalbi'))) return;
+    /* Lanet Tacı (joker): birikmiş lanet hiç azalmaz */
+    if (n < 0 && this.hasActive('lanetTaci')) return;
     s.curseStored = Math.max(0, Math.min(CURSE.max, (s.curseStored || 0) + n));
   },
-  /* RAUND ATLAMA — atlanan raund oynanmaz: ödül hemen alınır, raundun coin'i gelmez, arkasından store
-     açılmaz. Boss ve final atlanamaz; raunda girildikten sonra (puan / tur ilerledi) atlanamaz.
-     Ödüller stage başında iki raund için bir kez çekilir (haritada önceden görünür). */
-  skipRewardFor(ric) {
+  /* ── EŞİK KURALLARI ── geçince açılır, lanet düşünce kalkar; Sessiz Çan bu raund susturur */
+  curseRule(key) {
     const s = this.state;
-    if (!s || !this.lanetliOn() || ric > 2 || this.isFinalStage()) return null;
-    if (!s.skipRw || s.skipRw.stage !== s.stage) {
-      const keys = Object.keys(SKIP_REWARDS).filter((k) => k !== 'arinma' || (s.curseStored || 0) > 0);
-      s.skipRw = { stage: s.stage, r: [0, 1].map(() => keys[Math.floor(this.rng() * keys.length)]) };
-    }
-    return s.skipRw.r[ric - 1];
+    if (!s || !this.lanetliOn()) return false;
+    if (s.canRound != null && s.canRound === s.roundSerial && s.status === 'playing') return false;
+    const th = { kuruEl: CURSE.th1, kanPazari: CURSE.th1, kanliAcilim: CURSE.th1, kisaGece: CURSE.th2, sonNefes: CURSE.th2,
+      okeysiz: CURSE.th3, curuyen: CURSE.th3, efendi: CURSE.th3 }[key];
+    return th != null && this.curseLevel() >= th;
   },
-  canSkipRound() {
-    const s = this.state;
-    return !!s && this.lanetliOn() && s.status === 'playing' && s.roundInStage < 3 && !this.needsPath()
-      && !this.isFinalStage() && (s.score || 0) === 0 && (s.turn || 1) <= 1;
+  curseRules() {
+    return ['kuruEl', 'kanPazari', 'kanliAcilim', 'kisaGece', 'sonNefes', 'okeysiz', 'curuyen', 'efendi'].filter((k) => this.curseRule(k));
   },
-  skipLanetRound() {
-    if (!this.canSkipRound()) return { ok: false, error: 'Bu raund atlanamaz.' };
-    const s = this.state, from = s.roundInStage, key = this.skipRewardFor(from);
-    const got = this._skipReward(key);
-    s.skipCount = (s.skipCount || 0) + 1;
-    s.store = null;
-    this.nextRound();
-    return { ok: true, key, got, from, round: s.roundInStage };
+  /* asıl okey taşlarını yeniden işaretler (Okeysiz eşiği raund içinde Sessiz Çan'la susunca) */
+  _markOkeyTiles() {
+    const s = this.state, off = this.curseRule('okeysiz');
+    for (const t of [...s.deck, ...s.hand])
+      t.isOkeyReal = !off && !t.fakeOkey && !t.jokerTile && !t.curseTile && t.color === s.okey.color && t.number === s.okey.number;
   },
-  _skipReward(key) {
-    const s = this.state;
-    if (key === 'kese') { gainCoins(s, SKIP_REWARDS.kese.coin); return { coin: SKIP_REWARDS.kese.coin }; }
-    if (key === 'arinma') { this._curseAdd(-SKIP_REWARDS.arinma.curse); return { curse: this.curseLevel() }; }
-    if (key === 'fis') { s.freeJokerTickets = (s.freeJokerTickets || 0) + 1; return { ticket: s.freeJokerTickets }; }
-    if (key === 'degnek') {
-      const pool = Object.values(CONSUMABLES).filter((d) => (d.rarity === 'rare' || d.rarity === 'legendary') && this._consumOfferable(d.key));
-      if (pool.length && s.consumables.length < this.consumCap()) {
-        const d = pool[Math.floor(this.rng() * pool.length)];
-        s.consumables.push(d.key);
-        return { wand: d.key };
-      }
-      gainCoins(s, SKIP_REWARDS.degnek.fallbackCoin);
-      return { coin: SKIP_REWARDS.degnek.fallbackCoin };
-    }
-    return {};
-  },
-  /* YOL HARİTASI (kullanıcı 2026-10-28, Slay the Spire benzeri) — run başında üretilir: satır = stage
-     (S1 tek Güvenli düğüm, S2-S6 2-3 düğüm, en sonda final). Her düğüm Güvenli/Lanetli + isteğe bağlı
-     stage sonu olayı (takas / fal / sunak — mini oyunlar onaylanana kadar yalnız simge). Kenarlar bir
-     sonraki satırda en yakın 1-2 düğüme gider, kesişmez; her düğüme en az bir yol girer. */
-  _genPathMap() {
+
+  /* ── STAGE HARİTASI (c, M1) ── boss'tan önce 3 satır × 3 şerit. Sol şerit 0-1'e, sağ şerit 1-2'ye, orta şerit
+     ya 0-1'e ya 1-2'ye gider; stage başında 1. satırın hepsi seçilebilir. Düğüm türü önceden görünür. */
+  _genStageMap() {
     const s = this.state, rng = () => this.rng();
-    const n = runModeOf(s).stages;
-    const rows = [[{ type: 'safe', ev: null }]];
-    const EV = ['takas', 'fal', 'sunak'];
-    for (let r = 1; r < n; r++) {
-      const cnt = rng() < 0.55 ? 3 : 2;
+    const W = LMAP.w, L = LMAP.lanes;
+    const evLeft = LEVENT.pool.filter((k) => !(s.levUsed || []).includes(k)).length;
+    const pick = (ban) => {
+      const keys = Object.keys(W).filter((k) => !ban.has(k));
+      let r = rng() * keys.reduce((a, k) => a + W[k], 0);
+      for (const k of keys) { r -= W[k]; if (r < 0) return k; }
+      return keys[keys.length - 1];
+    };
+    const rows = [];
+    for (let r = 0; r < LMAP.rows; r++) {
       const row = [];
-      for (let i = 0; i < cnt; i++) row.push({ type: rng() < 0.5 ? 'safe' : 'cursed', ev: rng() < 0.6 ? EV[Math.floor(rng() * EV.length)] : null });
-      if (!row.some((x) => x.type === 'safe')) row[Math.floor(rng() * cnt)].type = 'safe';
-      if (!row.some((x) => x.type === 'cursed')) row[Math.floor(rng() * cnt)].type = 'cursed';
+      for (let l = 0; l < L; l++) {
+        const flat = [...rows.flat(), ...row];
+        const ban = new Set();
+        if (flat.some((x) => x.type === 'sunak')) ban.add('sunak');
+        if (flat.filter((x) => x.type === 'olay').length >= evLeft) ban.add('olay');
+        if (r === 0) ban.add('store');
+        row.push({ type: pick(ban) });
+      }
+      if (!row.some((x) => x.type === 'raund')) row[Math.floor(rng() * L)] = { type: 'raund' };
       rows.push(row);
     }
-    rows.push([{ type: 'final', ev: null }]);
-    const edges = [];
-    const at = (k, len) => (len === 1 ? 0.5 : k / (len - 1));
-    for (let r = 0; r < rows.length - 1; r++) {
-      /* soldan sağa: her düğümün hedefleri bir öncekinin son hedefinden başlar → çizgiler kesişmez */
-      const a = rows[r], c = rows[r + 1], tg = a.map(() => []);
-      let prev = 0;
-      a.forEach((_, i) => {
-        const j = Math.max(prev, Math.round(at(i, a.length) * (c.length - 1)));
-        tg[i].push(j);
-        if (j + 1 < c.length && rng() < 0.5) tg[i].push(j + 1);
-        prev = tg[i][tg[i].length - 1];
-      });
-      /* yolu olmayan düğüm, hedefleri ondan küçük kalan son düğüme bağlanır (yine kesişmez) */
-      c.forEach((_, j) => {
-        if (tg.some((t) => t.includes(j))) return;
-        let i = 0;
-        tg.forEach((t, k) => { if (Math.max(...t) < j) i = k; });
-        tg[i].push(j);
-      });
-      tg.forEach((t, i) => t.forEach((j) => edges.push([r, i, j])));
+    if (s.stage === 1) {   // run'ın ilk kararı: raund mu, lanetli raund mu
+      const first = [{ type: 'raund' }, { type: 'raund' }, { type: 'elit' }];
+      for (let i = first.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [first[i], first[j]] = [first[j], first[i]]; }
+      rows[0] = first;
     }
-    s.pathMap = { rows, edges, row: 0, idx: 0, walked: [[0, 0]] };
+    for (let r = 1; r < LMAP.rows; r++) {   // 2. ve 3. satırda birer store: boss'tan önce alışveriş şansı
+      if (rows[r].some((x) => x.type === 'store')) continue;
+      const cand = rows[r].map((x, l) => l).filter((l) => rows[r][l].type !== 'raund' || rows[r].filter((x) => x.type === 'raund').length > 1);
+      rows[r][cand[Math.floor(rng() * cand.length)]] = { type: 'store' };
+    }
+    for (let r = 0; r < LMAP.rows - 1; r++)
+      rows[r].forEach((n, l) => { n.to = l === 0 ? [0, 1] : l === L - 1 ? [L - 2, L - 1] : (rng() < 0.5 ? [0, 1] : [1, 2]); });
+    s.lmap = { stage: s.stage, rows, row: -1, lane: null, walked: [] };
+    s.lnode = null;
   },
-  pathMapState() {
+  lmapState() {
     const s = this.state;
-    if (!s || !this.lanetliOn()) return null;
-    if (!s.pathMap) this._genPathMap();
-    const pm = s.pathMap;
-    const reach = this.needsPath()
-      ? pm.edges.filter((e) => e[0] === pm.row && e[1] === pm.idx).map((e) => e[2]) : [];
-    return { ...pm, reach, pending: this.needsPath(), finalOn: !!runModeOf(s).finalBoss };
+    if (!s || !this.lanetliOn() || !s.lmap) return null;
+    const m = s.lmap;
+    const reach = m.row < 0 ? m.rows[0].map((_, l) => l) : m.row < LMAP.rows - 1 ? [...m.rows[m.row][m.lane].to] : [];
+    return { stage: m.stage, rows: m.rows, row: m.row, lane: m.lane, walked: m.walked, reach,
+      bossNext: m.row === LMAP.rows - 1, final: this.isFinalStage(), boss: this._stageBossKey(), pending: this.needsNode() };
   },
-  /* Yol seçimi — S2'den itibaren her stage başında (S1 her zaman Güvenli). */
-  needsPath() {
-    const s = this.state;
-    return !!s && this.lanetliOn() && !!s.pathPending && s.status === 'playing';
+  _stageBossKey() {
+    const s = this.state, ord = s.bossOrder || BOSSES;
+    const b = ord[(s.stage - 1) % ord.length];
+    return b ? b.key : null;
   },
-  /* Yol kartında gösterilen 1. raund hedefi: seçilseydi tam olarak ne olurdu (durum geri alınır) */
-  pathPreview(kind) {
+  /* haritada durak seçimi bekleniyor mu */
+  needsNode() {
     const s = this.state;
-    const keep = [s.curseStored, s.stagePath];
-    this._curseAdd(kind === 'cursed' ? 1 : -1);
-    s.stagePath = kind;
-    const v = this.targetFor(s.stage, 1);
-    [s.curseStored, s.stagePath] = keep;
+    return !!s && this.lanetliOn() && s.status === 'map';
+  },
+  /* düğümün raund hedefi (haritada önizleme; durum değişmez) */
+  nodeTarget(row, type) {
+    const s = this.state;
+    const keep = [s.curseStored, s.lnode, s.roundInStage];
+    if (type === 'elit') this._curseAdd(1);
+    s.lnode = { type, row, serial: s.roundSerial };
+    s.roundInStage = type === 'boss' ? 3 : row === LMAP.rows - 1 ? 2 : 1;
+    const v = this.targetFor(s.stage, s.roundInStage);
+    [s.curseStored, s.lnode, s.roundInStage] = keep;
     return v;
   },
-  /* arg: düğüm indeksi (harita) ya da 'safe'/'cursed' (bot / eski çağrılar: o türden ulaşılabilen ilk düğüm) */
-  choosePath(arg) {
+  /* arg: şerit (0-2) ya da 'boss' */
+  chooseNode(arg) {
     const s = this.state;
-    if (!this.needsPath()) return { ok: false };
-    const pm = this.pathMapState();
-    const nextRow = pm.rows[pm.row + 1];
-    let idx = typeof arg === 'number' ? arg : pm.reach.find((j) => nextRow[j].type === arg);
-    if (idx == null && typeof arg === 'string') idx = pm.reach[0];
-    if (idx == null || !pm.reach.includes(idx)) return { ok: false, error: 'Bu düğüme yol yok.' };
-    const kind = nextRow[idx].type === 'cursed' ? 'cursed' : 'safe';
-    s.pathMap.row++; s.pathMap.idx = idx; s.pathMap.walked.push([s.pathMap.row, idx]);
-    s.pathPending = false;
-    s.stagePath = kind;
-    this._curseAdd(kind === 'cursed' ? 1 : this.hasActive('sunger') ? 0 : -1);   // Sünger: Güvenli yol arındırmaz
-    if (kind === 'cursed') this._bedelPaid();
-    this._rollSilent();   // Sessiz Raund — yol (lanet) belli olduktan sonra
-    s.target = this.targetFor(s.stage, s.roundInStage);
-    return { ok: true, kind, ev: nextRow[idx].ev, curse: this.curseLevel(), target: s.target };
+    if (!this.needsNode()) return { ok: false, error: 'Şu an harita seçimi yok.' };
+    const m = this.lmapState();
+    s.store = null;
+    if (arg === 'boss') {
+      if (!m.bossNext) return { ok: false, error: 'Önce haritadaki yolu bitir.' };
+      s.lmap.row = LMAP.rows; s.lmap.lane = null; s.lmap.walked.push([LMAP.rows, 1]);
+      s.roundInStage = 3;
+      s.lnode = { type: 'boss', row: LMAP.rows, serial: (s.roundSerial || 0) + 1 };
+      this._startRound(s.roundStartNotes || []);
+      return { ok: true, type: 'boss', target: s.target };
+    }
+    if (!m.reach.includes(arg)) return { ok: false, error: 'Bu düğüme yol yok.' };
+    const r = s.lmap.row + 1, node = s.lmap.rows[r][arg];
+    s.lmap.row = r; s.lmap.lane = arg; s.lmap.walked.push([r, arg]);
+    s.lnode = { type: node.type, row: r, serial: (s.roundSerial || 0) + 1 };
+    if (node.type === 'raund' || node.type === 'elit') {
+      s.roundInStage = r === LMAP.rows - 1 ? 2 : 1;
+      if (node.type === 'elit') this._curseAdd(1);
+      this._startRound(s.roundStartNotes || []);
+      return { ok: true, type: node.type, target: s.target };
+    }
+    s.status = 'node';
+    if (node.type === 'store') { s.store = this._generateStore(s.pendingLocks); s.pendingLocks = null; s.store.lanetBuy = false; }
+    else if (node.type === 'pinar') s.lnode.pinar = { ups: this._genUpgradeOffer(3).rolled, done: false };
+    else if (node.type === 'sunak') this._rollAltar();
+    else if (node.type === 'olay') this._rollEvent();
+    return { ok: true, type: node.type };
   },
-  /* Stage sonu (boss kazanılınca): Güvenli → coin; Lanetli → 3 seçenekten 1 (en az Rare; Aşama 4'te
-     lanetli eşyalar gelene kadar normal havuzdan). */
+  /* duraktan haritaya dön (store'un "Devam"ı da buraya düşer) */
+  leaveNode() {
+    const s = this.state;
+    if (!s || s.status !== 'node') return { ok: false };
+    this._resolvePendingPacks([]);   // seçilmeden bırakılan paket / ödül boşa gitmesin (nextRound'daki güvenlik ağı)
+    this._resolveBetPicks([]);
+    if (s.store) s.pendingLocks = this._locksFrom(s.store);
+    s.store = null;
+    s.lnode = null;
+    s.status = 'map';
+    return { ok: true };
+  },
+  /* store'da lanet satın alma: 10 + 2 × lanet coin, lanet −1, store başına 1 kez */
+  curseBuyPrice() { return CURSE.buyBase + CURSE.buyPer * this.curseLevel(); },
+  curseBuyOk() {
+    const s = this.state;
+    return !!(s && this.lanetliOn() && s.store && !s.store.lanetBuy && (s.curseStored || 0) > 0
+      && !this.hasActive('lanetTaci') && s.coins >= this.curseBuyPrice());
+  },
+  curseBuy() {
+    const s = this.state;
+    if (!this.curseBuyOk()) return { ok: false, error: 'Lanet şu an satın alınamaz.' };
+    const price = this.curseBuyPrice();
+    spendCoins(s, price);
+    this._curseAdd(-1);
+    s.store.lanetBuy = true;
+    return { ok: true, price, curse: this.curseLevel() };
+  },
+  /* ── PINAR ── coin ile laneti düşür (8 coin / −1, en çok −2) YA DA stage güçlendirmesi seç (3'te 1) */
+  pinarState() {
+    const s = this.state;
+    if (!s || s.status !== 'node' || !s.lnode || s.lnode.type !== 'pinar') return null;
+    const p = s.lnode.pinar;
+    const cleanseMax = Math.min(CURSE.pinarMax, s.curseStored || 0, Math.floor(s.coins / CURSE.pinarPrice));
+    return { ups: p.ups, done: p.done, price: CURSE.pinarPrice, cleanseMax,
+      cleanseOk: !p.done && cleanseMax > 0 && !this.hasActive('sunger') && !this.hasActive('lanetTaci'),
+      blockedBy: this.hasActive('sunger') ? 'sunger' : this.hasActive('lanetTaci') ? 'lanetTaci' : null };
+  },
+  pinarCleanse(n) {
+    const s = this.state, st = this.pinarState();
+    n = Math.max(1, Math.min(n || 1, st ? st.cleanseMax : 0));
+    if (!st || !st.cleanseOk) return { ok: false, error: 'Pınar şu an laneti düşüremez.' };
+    spendCoins(s, n * CURSE.pinarPrice);
+    this._curseAdd(-n);
+    s.lnode.pinar.done = true;
+    return { ok: true, n, price: n * CURSE.pinarPrice, curse: this.curseLevel() };
+  },
+  pinarUpgrade(key) {
+    const s = this.state, st = this.pinarState();
+    if (!st || st.done || !st.ups.includes(key)) return { ok: false, error: 'Bu güçlendirme seçilemez.' };
+    const notes = this._applyUpgrade(key);
+    s.lnode.pinar.done = true;
+    return { ok: true, key, notes };
+  },
   /* ── PARTİ 2: elle kullanılan lanetli jokerler (UI: jokerActs) ── */
   _recOf(key) { return (this.state.jokers || []).find((j) => j.key === key) || null; },
+  /* MEZARCI (g): elindeki Lanet Taşlarını gömersin (atış hakkı gitmez); her biri bu raund +2.0x */
   mezarciCan() {
     const s = this.state;
-    return s.status === 'playing' && this.hasActive('mezarci') && s.hand.some((t) => this.rotStage(t) === 4);
+    return s.status === 'playing' && this.hasActive('mezarci') && s.hand.some((t) => t.curseTile);
   },
   mezarciBury() {
     const s = this.state;
-    if (!this.mezarciCan()) return { ok: false, error: 'Gömülecek Çöp Taş yok.' };
-    const junk = s.hand.filter((t) => this.rotStage(t) === 4);
-    for (const t of junk) this._takeTile(t, 'mezarcı');
-    s.mezarciMult = round2((s.mezarciMult || 0) + CURSED2.mezarci * junk.length);
-    return { ok: true, n: junk.length, note: `⚰ Mezarcı: ${junk.length} Çöp Taş gömüldü — bu raund +${s.mezarciMult.toFixed(1)}x` };
-  },
-  fisiltiToggle() {
-    const s = this.state;
-    if (!this.hasActive('fisilti')) return { ok: false };
-    s.whisperDir = s.whisperDir === 'l' ? 'r' : 'l';
-    return { ok: true, dir: s.whisperDir };
+    if (!this.mezarciCan()) return { ok: false, error: 'Gömülecek Lanet Taşı yok.' };
+    const tiles = s.hand.filter((t) => t.curseTile);
+    for (const t of tiles) this._takeTile(t, 'mezarcı');
+    s.mezarciMult = round2((s.mezarciMult || 0) + CURSED.mezarciPer * tiles.length);
+    return { ok: true, n: tiles.length, note: `Mezarcı: ${tiles.length} Lanet Taşı gömüldü, bu raund +${s.mezarciMult.toFixed(1)}x` };
   },
   mumState() {
     const s = this.state, j = this._recOf('karaMum');
@@ -4418,38 +4394,6 @@ const Game = {
     s.tefeciCoinDebt = (s.tefeciCoinDebt || 0) + CURSED2.tefeciCoin;   // borç raund sonunda coin olarak ödenir
     return { ok: true, note: `⏳ Zaman Tefecisi: bu raund +1 tur; raund sonunda ${s.tefeciCoinDebt} coin ödersin` };
   },
-  nobetciNeeds() {
-    const s = this.state;
-    return !!(s && this.hasTotem('nobetci') && !s.sentinel && s.status === 'playing' && s.hand.length);
-  },
-  nobetciSet(tileId) {
-    const s = this.state;
-    const t = s.hand.find((x) => x.id === tileId);
-    if (!this.nobetciNeeds() || !t || t.jokerTile || this.isOkeyTile(t)) return { ok: false, error: 'Elinden normal bir taş seç.' };
-    s.sentinel = { color: t.color, number: t.number };
-    return { ok: true, note: `🗿 Nöbetçi: ${COLOR_TR[t.color]} ${t.number} nöbette` };
-  },
-  isSentinel(t) {
-    const sn = this.state && this.state.sentinel;
-    return !!(sn && t && !t.jokerTile && !this.isOkeyTile(t) && t.color === sn.color && t.number === sn.number && this.hasTotem('nobetci'));
-  },
-  hasTotem(key) { return !!(this.state && (this.state.totems || []).some((t) => t.key === key)); },
-  /* bir BEDEL ödendi (sunak, Lanetli yol, bedelli değnek) — Kan Kadehi her birinde +3 coin ve kalıcı +0.2x */
-  _bedelPaid(notes) {
-    const s = this.state;
-    if (!this.hasTotem('kanKadehi')) return;
-    gainCoins(s, CURSED.kadehCoin);
-    s.permMult = round2((s.permMult || 0) + CURSED.kadehPerm);
-    if (notes) notes.push(`🍷 Kan Kadehi: +${CURSED.kadehCoin} coin, kalıcı +${CURSED.kadehPerm}x`);
-  },
-  grantTotem(key) {
-    const s = this.state, def = TOTEM_DEFS[key];
-    if (!def || this.hasTotem(key)) return null;
-    if (!Array.isArray(s.totems)) s.totems = [];
-    s.totems.push({ key, id: ++_jokerId });
-    if (key === 'ebediAlev') while (s.jokers.length > this.slotCap()) s.backup.push(s.jokers.pop());
-    return { type: 'totem', key, name: def.name, rarity: def.rarity };
-  },
   _rollCursedPick(rar, avoid) {
     const s = this.state, skip = new Set(avoid || []);
     const owned = this._ownedJokerKeys();
@@ -4458,8 +4402,6 @@ const Game = {
         .map((d) => ({ type: 'joker', key: d.key, name: d.name, rarity: d.rarity, desc: d.desc })),
       ...Object.values(CONSUMABLES).filter((d) => d.cursed && d.rarity === rar && this._consumOfferable(d.key, { cursedAll: true }))
         .map((d) => ({ type: 'consum', key: d.key, name: d.name, rarity: d.rarity, desc: d.desc, icon: d.icon })),
-      ...Object.values(TOTEM_DEFS).filter((d) => d.rarity === rar && !this.hasTotem(d.key))
-        .map((d) => ({ type: 'totem', key: d.key, name: d.name, rarity: d.rarity, desc: d.desc, cost: d.cost, icon: d.icon })),
     ].filter((o) => !skip.has(o.key));
     const options = [];
     while (options.length < BET_PICK_CHOICES && pool.length) options.push(pool.splice(Math.floor(this.rng() * pool.length), 1)[0]);
@@ -4469,82 +4411,82 @@ const Game = {
     }
     return options.length ? { kind: rar, options } : null;
   },
-  /* ── ADAK SUNAĞI ── */
+  /* ── ADAK SUNAĞI (e) ── 3 kart: 2 kısa bedel → Rare, 1 kalıcı bedel → Legendary; her kartın ödülü belli bir eşya.
+     Kısa: −1 tur (2 raund) · −2 taş (2 raund) · coin'in %30'u · lanet +2.  Kalıcı: −1 taş · −1 joker slotu. Yalnız biri alınır. */
   _pactRoundCuts() {
     const s = this.state, out = { turns: 0, hand: 0 };
-    s.pactsNow = [];   // P136 — bu raund etkin kısa bedeller (üst rozet; son raundunda listeden düşse de görünsün)
+    s.pactsNow = [];
     if (!Array.isArray(s.pacts)) return out;
     for (const pc of s.pacts) {
       if (pc.kind !== 'short' || !(pc.left > 0)) continue;
       if (pc.type === 'tur') out.turns += ALTAR.turCut;
-      if (pc.type === 'el') out.hand += ALTAR.handCutShort;
+      if (pc.type === 'el') out.hand += ALTAR.handShort;
       pc.left--;
-      if (pc.type === 'tur' || pc.type === 'el') s.pactsNow.push({ type: pc.type, after: pc.left });
+      s.pactsNow.push({ type: pc.type, after: pc.left });
     }
     s.pacts = s.pacts.filter((pc) => pc.kind === 'perm' || pc.left > 0);
     return out;
   },
-  _pactActive(type) { return (this.state.pacts || []).filter((pc) => pc.type === type && (pc.kind === 'perm' || pc.left > 0)).length; },
-  /* bu bedel şu an ödenebilir mi (sınır + üst üste en fazla 2) */
+  /* bu bedel şu an ödenebilir mi (taban sınırları) */
   pactOk(type, kind) {
     const s = this.state;
-    if (this._pactActive(type) >= ALTAR.maxSame) return false;
-    const shortTurns = (s.pacts || []).filter((pc) => pc.type === 'tur' && pc.left > 0).length * ALTAR.turCut;
-    const shortHand = (s.pacts || []).filter((pc) => pc.type === 'el' && pc.kind === 'short' && pc.left > 0).length * ALTAR.handCutShort;
-    const hand = handSizeFor(s.stage + 1) + (s.permHandBonus || 0) - shortHand;
-    if (type === 'tur') return kind === 'short' && 4 + (s.permTurns || 0) - shortTurns - ALTAR.turCut >= ALTAR.minTurns;
-    if (type === 'el') return hand - (kind === 'short' ? ALTAR.handCutShort : ALTAR.handCutPerm) >= ALTAR.minHand;
-    if (type === 'coin') return kind === 'short' ? s.coins >= 4 : this.slotCap() - ALTAR.slotCut >= ALTAR.minSlots;
-    if (type === 'ruh') return (s.permMult || 0) >= (kind === 'short' ? ALTAR.ruhShort : ALTAR.ruhPerm);
+    const shortHand = (s.pacts || []).filter((pc) => pc.type === 'el' && pc.kind === 'short' && pc.left > 0).length * ALTAR.handShort;
+    const hand = handSizeFor(s.stage) + (s.permHandBonus || 0) - shortHand;
+    if (kind === 'short') {
+      if (type === 'tur') return 4 + (s.permTurns || 0) - ALTAR.turCut >= ALTAR.minTurns;
+      if (type === 'el') return hand - ALTAR.handShort >= ALTAR.minHand;
+      if (type === 'coin') return s.coins >= 4;
+      if (type === 'lanet') return (s.curseStored || 0) + ALTAR.curseShort <= CURSE.max;
+      return false;
+    }
+    if (type === 'el') return hand - ALTAR.handPerm >= ALTAR.minHand;
+    if (type === 'slot') return this.slotCap() - ALTAR.slotCut >= ALTAR.minSlots;
     return false;
   },
   _rollAltar() {
-    const s = this.state;
-    const avoid = new Set();
-    const offer = (kind) => {
-      const types = (kind === 'short' ? ['tur', 'el', 'coin', 'ruh'] : ['el', 'coin', 'ruh']).filter((ty) => this.pactOk(ty, kind));
-      if (!types.length) return null;
+    const s = this.state, avoid = new Set();
+    const card = (kind, type) => {
       const pk = this._rollCursedPick(kind === 'short' ? 'rare' : 'legendary', avoid);
       if (!pk) return null;
-      /* ödül: o nadirlikten 3 karttan 1 seçim (tek rastgele joker bedeli karşılamıyordu — bot ölçümü) */
-      pk.options.forEach((x) => avoid.add(x.key));
-      return { kind, type: types[Math.floor(this.rng() * types.length)], reward: pk.options[0], options: pk.options, taken: false };
+      avoid.add(pk.options[0].key);
+      return { kind, type, reward: pk.options[0], taken: false };
     };
-    const extra = this.stageEvent() === 'sunak' ? [offer(this.rng() < 0.5 ? 'short' : 'perm')] : [];   // Ekstra Sunak olayı
-    s.altar = { stage: s.stage, offers: [offer('short'), offer('perm'), ...extra].filter(Boolean) };
+    const shorts = ['tur', 'el', 'coin', 'lanet'].filter((ty) => this.pactOk(ty, 'short'));
+    const perms = ['el', 'slot'].filter((ty) => this.pactOk(ty, 'perm'));
+    const offers = [];
+    for (let k = 0; k < 2 && shorts.length; k++) offers.push(card('short', shorts.splice(Math.floor(this.rng() * shorts.length), 1)[0]));
+    if (perms.length) offers.push(card('perm', perms[Math.floor(this.rng() * perms.length)]));
+    s.lnode.altar = { offers: offers.filter(Boolean) };
   },
   altarState() {
     const s = this.state;
-    if (!s || !this.lanetliOn() || !s.altar || s.altar.stage !== s.stage || s.status !== 'won') return null;
-    /* kullanıcı 2026-10-29: sunakta YALNIZ BİR teklif alınır — biri alınınca diğeri kapanır */
-    const done = s.altar.offers.some((o) => o.taken);
-    return { ...s.altar, done, offers: s.altar.offers.map((o) => ({ ...o, ok: !done && !o.taken && this.pactOk(o.type, o.kind) })) };
+    if (!s || s.status !== 'node' || !s.lnode || s.lnode.type !== 'sunak' || !s.lnode.altar) return null;
+    const done = s.lnode.altar.offers.some((o) => o.taken);
+    return { offers: s.lnode.altar.offers.map((o) => ({ ...o, ok: !done && this.pactOk(o.type, o.kind) })), done };
   },
-  /* teklifi kabul et: bedel hemen ödenir (coin/ruh/slot) ya da sayaç başlar (tur/el), lanet +1,
-     ödül bekleyen seçim olarak (betPicks — dolu rafta takas sorusu dahil) verilir */
   acceptAltar(i) {
     const s = this.state, st = this.altarState();
     const o = st && st.offers[i];
     if (!o || !o.ok) return { ok: false, error: 'Bu teklif şu an kabul edilemez.' };
-    if (o.type === 'coin' && o.kind === 'perm' && s.jokers.length > this.slotCap() - ALTAR.slotCut) {
-      if (s.backup.length >= MAX_BACKUP) return { ok: false, error: 'Önce bir joker slotunu boşalt (slot −1 bedeli).' };
-    }
-    if (o.type === 'coin' && o.kind === 'short') { const lost = Math.floor(s.coins * ALTAR.coinPct); s.coins -= lost; o.lost = lost; }
-    if (o.type === 'coin' && o.kind === 'perm') {
+    if (o.type === 'slot' && s.jokers.length > this.slotCap() - ALTAR.slotCut && s.backup.length >= MAX_BACKUP)
+      return { ok: false, error: 'Önce bir joker slotunu boşalt (slot −1 bedeli).' };
+    if (o.type === 'coin') { const lost = Math.floor(s.coins * ALTAR.coinPct); spendCoins(s, lost); s.lnode.altar.offers[i].lost = lost; }
+    if (o.type === 'lanet') this._curseAdd(ALTAR.curseShort);
+    if (o.type === 'slot') {
       s.permSlotCut = (s.permSlotCut || 0) + ALTAR.slotCut;
       while (s.jokers.length > this.slotCap()) s.backup.push(s.jokers.pop());   // fazla joker backup'a iner
     }
-    if (o.type === 'el' && o.kind === 'perm') s.permHandBonus = (s.permHandBonus || 0) - ALTAR.handCutPerm;
-    if (o.type === 'ruh') s.permMult = Math.max(0, (s.permMult || 0) - (o.kind === 'short' ? ALTAR.ruhShort : ALTAR.ruhPerm));
-    if (!Array.isArray(s.pacts)) s.pacts = [];
-    s.pacts.push({ type: o.type, kind: o.kind, left: o.kind === 'short' ? ALTAR.rounds : null });
-    s.altar.offers[i].taken = true;
-    this._curseAdd(ALTAR.curse);
-    this._bedelPaid();
-    if (!Array.isArray(s.betPicks)) s.betPicks = [];
-    s.betPicks.push({ kind: o.kind === 'short' ? 'rare' : 'legendary', options: o.options || [o.reward], source: 'altar' });
+    if (o.type === 'el' && o.kind === 'perm') s.permHandBonus = (s.permHandBonus || 0) - ALTAR.handPerm;
+    if (o.kind === 'short' && (o.type === 'tur' || o.type === 'el')) {
+      if (!Array.isArray(s.pacts)) s.pacts = [];
+      s.pacts.push({ type: o.type, kind: 'short', left: ALTAR.rounds });
+    }
+    s.lnode.altar.offers[i].taken = true;
     s.altarPaid = (s.altarPaid || 0) + 1;
-    return { ok: true, curse: this.curseLevel() };
+    if (!Array.isArray(s.betPicks)) s.betPicks = [];
+    s.betPicks.unshift({ kind: o.kind === 'short' ? 'rare' : 'legendary', options: [o.reward], source: 'altar' });   // kuyruğun başına: hemen verilir
+    const r = this.chooseBetPick(0);   // ödül belli: ikinci seçim ekranı yok (raf doluysa takas sorusu kalır)
+    return { ok: true, curse: this.curseLevel(), reward: o.reward, pick: r };
   },
   /* ── LANETLİ ÇOCUK (final) ── */
   _cocukOn() {
@@ -4595,12 +4537,11 @@ const Game = {
       const RANK = { common: 1, rare: 2, epic: 3, legendary: 4, mythic: 5 };
       const items = [
         ...(s.consumables || []).map((k, i) => ({ kind: 'consum', i, key: k, icon: (CONSUMABLES[k] || {}).icon, name: (CONSUMABLES[k] || {}).name || k, r: RANK[(CONSUMABLES[k] || {}).rarity] || 1 })),
-        ...(s.totems || []).map((x, i) => ({ kind: 'totem', i, key: x.key, icon: (TOTEM_DEFS[x.key] || {}).icon, name: (TOTEM_DEFS[x.key] || {}).name || x.key, r: RANK[(TOTEM_DEFS[x.key] || {}).rarity] || 1 })),
       ];
       let lost = null;
       if (items.length) {
         lost = items.reduce((a, x) => (x.r > a.r ? x : a), items[0]);
-        if (lost.kind === 'consum') s.consumables.splice(lost.i, 1); else s.totems.splice(lost.i, 1);
+        s.consumables.splice(lost.i, 1);
       } else {
         const js = s.jokers.filter((j) => j.rarity !== 'final');
         if (js.length) {
@@ -4667,138 +4608,215 @@ const Game = {
     s.toyReady = null;
     s.toyPlayed = (s.toyPlayed || 0) + 1;
   },
-  /* bu stage'in Yol Haritası düğümündeki olay ('takas' | 'fal' | 'sunak' | null) */
-  stageEvent() {
+  /* ── OLAYLAR (d) ── havuz 4, run'da tekrar yok. Mini oyunlar giriş ister (E coin ya da lanet +1); kısa olaylar tek soru. */
+  levEntry() { return LEVENT.entryBase + LEVENT.entryPer * (this.state ? this.state.stage : 1); },
+  _rollEvent() {
     const s = this.state;
-    const pm = s && this.lanetliOn() && (s.pathMap || (this.pathMapState(), s.pathMap));
-    if (!pm || !pm.rows[pm.row]) return null;
-    return (pm.rows[pm.row][pm.idx] || {}).ev || null;
+    if (!Array.isArray(s.levUsed)) s.levUsed = [];
+    const left = LEVENT.pool.filter((k) => !s.levUsed.includes(k));
+    const key = left.length ? left[Math.floor(this.rng() * left.length)] : null;
+    if (key) s.levUsed.push(key);
+    s.lnode.ev = { key, mini: LEVENT.mini.includes(key), phase: key ? 'offer' : 'done' };
   },
-  /* ── KARANLIK TAKAS ── */
-  _rollTakas() {
+  levState() {
     const s = this.state;
-    const pk = this._rollCursedPick('rare', new Set());
-    const item = pk && pk.options[0];
-    const kinds = ['item', 'coin', 'pen'];
-    const contents = kinds.map((k) => k === 'item' ? { kind: 'item', item }
-      : k === 'coin' ? { kind: 'coin', coin: TAKAS.coinMin + Math.floor(this.rng() * (TAKAS.coinMax - TAKAS.coinMin + 1)) }
-      : { kind: 'pen', pen: this.rng() < 0.5 ? 'target' : 'curse' });
-    for (let i = contents.length - 1; i > 0; i--) { const j = Math.floor(this.rng() * (i + 1)); [contents[i], contents[j]] = [contents[j], contents[i]]; }
-    const HINTS = { item: ['voice', 'moves'], coin: ['heavy', 'jingle'], pen: ['warm', 'breath'] };
-    for (const c of contents) {
-      const real = this.rng() < TAKAS.hintTrue;
-      const from = real ? c.kind : kinds.filter((k) => k !== c.kind)[Math.floor(this.rng() * 2)];
-      c.hint = HINTS[from][Math.floor(this.rng() * 2)];
+    if (!s || s.status !== 'node' || !s.lnode || s.lnode.type !== 'olay' || !s.lnode.ev) return null;
+    const ev = s.lnode.ev, E = this.levEntry();
+    const out = { key: ev.key, mini: ev.mini, phase: ev.phase, entry: E, result: ev.result || null };
+    if (ev.mini) out.ladder = this.levLadder();
+    if (ev.key === 'merdiven' && ev.m) {
+      const m = ev.m;
+      out.m = { cur: m.cur, step: m.step, left: m.bag.length, curseLeft: m.bag.filter((t) => t === 'L').length,
+        hi: m.bag.filter((t) => t !== 'L' && t >= m.cur).length, lo: m.bag.filter((t) => t !== 'L' && t <= m.cur).length, last: m.last || null };
     }
-    s.takas = { stage: s.stage, boxes: contents, peeked: null, chosen: null };
+    if (ev.key === 'hafiza' && ev.h)
+      out.h = { cards: ev.h.cards.map((c, i) => ({ face: c.gone || ev.h.open.includes(i) ? c.face : null, gone: !!c.gone })),
+        open: [...ev.h.open], moves: ev.h.moves, got: [...ev.h.got] };
+    if (ev.key === 'kayipOkey' && ev.k) out.k = { step: ev.k.step, cups: ev.k.cups, round: ev.k.round || null, last: ev.k.last || null };
+    return out;
   },
-  takasState() {
-    const s = this.state;
-    if (!s || !s.takas || s.takas.stage !== s.stage || s.takas.chosen != null || s.status !== 'won') return null;
-    const t = s.takas;
-    return { boxes: t.boxes.map((c, i) => ({ hint: c.hint, open: t.peeked === i ? c : null })), peeked: t.peeked,
-      peekCost: TAKAS.peekBase + TAKAS.peekPer * this.curseLevel() };
+  /* basamak ödülleri (Merdiven / Kayıp Okey) */
+  levLadder() {
+    const E = this.levEntry();
+    return LEVENT.ladder.map((k, i) => ({ coin: Math.round(k * E), curse: i === 2 ? -1 : 0,
+      pick: i === 4 ? 'rare' : i === 5 ? 'legendary' : null }));
   },
-  takasPeek(i) {
-    const s = this.state, st = this.takasState();
-    if (!st || st.peeked != null || !s.takas.boxes[i]) return { ok: false, error: 'Bakış hakkın yok.' };
-    if (s.coins < st.peekCost) return { ok: false, error: 'Yetersiz coin.' };
-    spendCoins(s, st.peekCost);
-    s.takas.peeked = i;
-    return { ok: true, box: s.takas.boxes[i] };
-  },
-  takasChoose(i) {
-    const s = this.state;
-    if (!this.takasState() || !s.takas.boxes[i]) return { ok: false };
-    const c = s.takas.boxes[i];
-    s.takas.chosen = i;
-    if (c.kind === 'coin') gainCoins(s, c.coin);
-    else if (c.kind === 'item' && c.item) {
-      if (!Array.isArray(s.betPicks)) s.betPicks = [];
-      s.betPicks.push({ kind: 'rare', options: [c.item], source: 'takas' });
-    } else if (c.kind === 'pen') {
-      if (c.pen === 'curse') this._curseAdd(TAKAS.penCurse);
-      else s.stagePenalty = { stage: s.stage + 1, mult: 1 + TAKAS.penTarget };
+  /* mini oyuna gir: pay = 'coin' | 'curse' */
+  levEnter(pay) {
+    const s = this.state, ev = s.lnode && s.lnode.ev;
+    if (!ev || !ev.mini || ev.phase !== 'offer') return { ok: false };
+    if (pay === 'coin') { if (s.coins < this.levEntry()) return { ok: false, error: 'Yetersiz coin.' }; spendCoins(s, this.levEntry()); }
+    else if (pay === 'curse') this._curseAdd(1);
+    else return { ok: false };
+    ev.phase = 'play';
+    if (ev.key === 'merdiven') {
+      const bag = [];
+      for (let c = 0; c < 2; c++) for (let n = 1; n <= 13; n++) bag.push(n);
+      const cur = bag.splice(Math.floor(this.rng() * bag.length), 1)[0];
+      for (let k = 0; k < LEVENT.merdivenCurse; k++) bag.push('L');
+      ev.m = { bag, cur, step: 0 };
     }
-    return { ok: true, box: c, boxes: s.takas.boxes };
-  },
-  /* ── KEMİK FALI ── */
-  falPending() {
-    const s = this.state;
-    return !!(s && this.lanetliOn() && s.status === 'playing' && s.roundInStage === 3 && !this.isFinalStage()
-      && this.stageEvent() === 'fal' && !(s.fal && s.fal.stage === s.stage) && s.turn === 1 && !(s.score > 0));
-  },
-  falStart() {
-    const s = this.state;
-    if (!this.falPending()) return { ok: false };
-    const ok = (t) => !t.jokerTile && !t.fakeOkey && !t.special && !this.isOkeyTile(t);
-    const pool = s.deck.filter(ok);
-    /* garanti grup: aynı sayıdan 3 farklı renk (Per) — yoksa aynı renkten ardışık 3 (Sıralı) */
-    let group = null;
-    for (let tries = 0; tries < 40 && !group; tries++) {
-      const t0 = pool[Math.floor(this.rng() * pool.length)];
-      if (this.rng() < 0.5) {
-        const cols = [t0];
-        for (const t of pool) if (t.number === t0.number && !cols.some((x) => x.color === t.color)) cols.push(t);
-        if (cols.length >= 3) group = cols.slice(0, 3);
-      } else if (t0.number <= 11) {
-        const a = pool.find((t) => t.color === t0.color && t.number === t0.number + 1);
-        const c = pool.find((t) => t.color === t0.color && t.number === t0.number + 2);
-        if (a && c) group = [t0, a, c];
-      }
+    if (ev.key === 'hafiza') {
+      const faces = ['kirmizi', 'mavi', 'sari', 'siyah', 'okey', 'lanet'].flatMap((f) => [f, f]);
+      for (let i = faces.length - 1; i > 0; i--) { const j = Math.floor(this.rng() * (i + 1)); [faces[i], faces[j]] = [faces[j], faces[i]]; }
+      ev.h = { cards: faces.map((face) => ({ face, gone: false })), open: [], moves: LEVENT.hafizaMoves, got: [] };
     }
-    if (!group) return { ok: false };
-    const rest = pool.filter((t) => !group.includes(t));
-    const extra = [];
-    while (extra.length < FAL.tiles - 3 && rest.length) extra.push(rest.splice(Math.floor(this.rng() * rest.length), 1)[0]);
-    const tiles = [...group, ...extra];
-    for (let i = tiles.length - 1; i > 0; i--) { const j = Math.floor(this.rng() * (i + 1)); [tiles[i], tiles[j]] = [tiles[j], tiles[i]]; }
-    s.fal = { stage: s.stage, ids: tiles.map((t) => t.id), done: false };
-    return { ok: true, tiles: tiles.map((t) => ({ id: t.id, color: t.color, number: t.number })), showMs: FAL.showMs, pickMs: FAL.pickMs };
+    if (ev.key === 'kayipOkey') { ev.k = { step: 0, cups: LEVENT.kayipCups[0] }; this._kayipRound(); }
+    return { ok: true };
   },
-  /* ids: seçilen 3 taş (süre bitince eksik olabilir). Yanlış taş = hiçbir geçerli 3'lü grupta seçimle örtüşmeyen kısım. */
-  falAnswer(ids) {
+  /* basamak ödülünü ver (BIRAK ya da son basamak) */
+  _levPayLadder(step) {
+    const s = this.state, ev = s.lnode.ev;
+    if (step <= 0) { ev.phase = 'done'; ev.result = { kind: 'stop', step: 0 }; return ev.result; }
+    const r = this.levLadder()[step - 1];
+    gainCoins(s, r.coin);
+    if (r.curse) this._curseAdd(r.curse);
+    if (r.pick) { const pk = this._rollBetPick(r.pick, new Set()); if (pk) { if (!Array.isArray(s.betPicks)) s.betPicks = []; s.betPicks.push(pk); } }
+    ev.phase = 'done';
+    ev.result = { kind: 'win', step, coin: r.coin, curse: r.curse, pick: r.pick };
+    return ev.result;
+  },
+  /* çöküş: basamak ödülü yanar; curse → lanet +1 (Merdiven'de Lanet Taşı, Kayıp Okey'de yanlış örtü) */
+  _levCrash(curse) {
+    const s = this.state, ev = s.lnode.ev;
+    if (curse) this._curseAdd(1);
+    ev.phase = 'done';
+    ev.result = { kind: 'crash', curse: curse ? 1 : 0 };
+    return ev.result;
+  },
+  /* LANET MERDİVENİ — dir: 'hi' (büyük ya da eşit) | 'lo' (küçük ya da eşit) */
+  merdivenGuess(dir) {
+    const s = this.state, ev = s.lnode && s.lnode.ev;
+    if (!ev || ev.key !== 'merdiven' || ev.phase !== 'play') return { ok: false };
+    const m = ev.m;
+    const tile = m.bag.splice(Math.floor(this.rng() * m.bag.length), 1)[0];
+    m.last = { tile, dir, from: m.cur };
+    if (tile === 'L') return { ok: true, tile, crashed: true, res: this._levCrash(true) };
+    const right = dir === 'hi' ? tile >= m.cur : tile <= m.cur;
+    m.cur = tile;
+    if (!right) return { ok: true, tile, crashed: true, res: this._levCrash(false) };
+    m.step++;
+    if (m.step >= LEVENT.ladder.length) return { ok: true, tile, step: m.step, res: this._levPayLadder(m.step) };
+    return { ok: true, tile, step: m.step };
+  },
+  /* Merdiven / Kayıp Okey: BIRAK — ulaşılan basamağın ödülü */
+  levStop() {
+    const s = this.state, ev = s.lnode && s.lnode.ev;
+    if (!ev || ev.phase !== 'play' || !(ev.key === 'merdiven' || ev.key === 'kayipOkey')) return { ok: false };
+    return { ok: true, res: this._levPayLadder(ev.key === 'merdiven' ? ev.m.step : ev.k.step) };
+  },
+  /* KEMİK HAFIZASI — bir kart çevir; ikinci kartta hamle düşer, eş çıkarsa ödül hemen verilir */
+  hafizaFlip(i) {
+    const s = this.state, ev = s.lnode && s.lnode.ev;
+    if (!ev || ev.key !== 'hafiza' || ev.phase !== 'play') return { ok: false };
+    const h = ev.h, c = h.cards[i];
+    if (!c || c.gone || h.open.includes(i)) return { ok: false };
+    h.open.push(i);
+    if (h.open.length < 2) return { ok: true, face: c.face };
+    h.moves--;
+    const [a, b] = h.open.map((k) => h.cards[k]);
+    h.open = [];   // ikinci taştan sonra açık kalan yok: eş değilse ikisi de kapanır (kullanıcı 2026-12-16: "kapanmıyorlar")
+    let pair = null;
+    if (a.face === b.face) {
+      a.gone = b.gone = true;
+      pair = this._hafizaPay(a.face);
+      h.got.push(pair);
+    }
+    if (h.moves <= 0 || h.cards.every((x) => x.gone || x.face === 'lanet')) { ev.phase = 'done'; ev.result = { kind: 'hafiza', got: h.got }; }
+    return { ok: true, face: c.face, pair, moves: h.moves, done: ev.phase === 'done' };
+  },
+  _hafizaPay(face, inner) {
     const s = this.state;
-    if (!s.fal || s.fal.stage !== s.stage || s.fal.done) return { ok: false };
-    s.fal.done = true;
-    const all = s.fal.ids.map((id) => s.deck.find((t) => t.id === id)).filter(Boolean);
-    const pick = (ids || []).slice(0, 3).map((id) => all.find((t) => t.id === id)).filter(Boolean);
-    const valid = (g) => g.length === 3 && !!resolveCombo(g, () => false, this._freePerColors(), null)
-      && ['per', 'sirali'].includes(resolveCombo(g, () => false, this._freePerColors(), null).type);
-    let best = 0;
-    for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) for (let k = j + 1; k < all.length; k++) {
-      const g = [all[i], all[j], all[k]];
-      if (valid(g)) best = Math.max(best, g.filter((t) => pick.includes(t)).length);
+    if (face === 'kirmizi') { const c = this.levEntry(); gainCoins(s, c); return { face, coin: c }; }
+    if (face === 'mavi') { this._curseAdd(-1); return { face, curse: -1 }; }
+    if (face === 'sari') {
+      const ups = this._genUpgradeOffer(1).rolled;
+      const notes = ups.length ? this._applyUpgrade(ups[0]) : [];
+      return { face, up: ups[0] || null, notes };
     }
-    const win = pick.length === 3 && valid(pick);
-    const wrong = win ? 0 : 3 - best;
-    if (win) {
-      /* o 3 taş ele gelir; yerine elden 3 sıradan taş desteye döner (el büyüklüğü değişmez) */
-      const back = s.hand.filter((t) => !t.jokerTile && !this.isOkeyTile(t) && !t.special && !t.rot).slice(-3);
-      for (const t of back) { s.hand = s.hand.filter((x) => x !== t); delete t.slot; s.deck.push(t); }
-      for (const t of pick) { s.deck = s.deck.filter((x) => x !== t); s.hand.push(t); t.falReady = true; }
-    } else if (wrong) {
-      const out = s.hand.filter((t) => !t.jokerTile && !this.isOkeyTile(t) && !t.special).slice(-wrong);
-      for (const t of out) { s.hand = s.hand.filter((x) => x !== t); delete t.slot; s.deck.push(t); }
+    if (face === 'siyah') {
+      const pk = this._rollBetPick('rare', new Set());
+      if (pk) { if (!Array.isArray(s.betPicks)) s.betPicks = []; s.betPicks.push(pk); }
+      return { face, pick: 'rare' };
     }
-    s.handSnapshot = s.hand.map((t) => ({ id: t.id, face: `${COLOR_TR[t.color] || t.color} ${t.number}` }));   // el denetimi yeni elle
-    return { ok: true, win, wrong, answer: s.fal.ids };
+    if (face === 'lanet') { this._curseAdd(1); return { face, curse: 1 }; }
+    if (face === 'okey' && !inner) {   // okey çifti: iki renkli çiftin ödülü
+      const pool = ['kirmizi', 'mavi', 'sari', 'siyah'];
+      const two = [pool.splice(Math.floor(this.rng() * pool.length), 1)[0], pool.splice(Math.floor(this.rng() * pool.length), 1)[0]];
+      return { face, both: two.map((f) => this._hafizaPay(f, true)) };
+    }
+    return { face };
   },
-  _lanetStageEnd(notes) {
+  /* KAYIP OKEY — tur kurgusu: örtüler karışır (görünür takaslar), karanlıkta lanetli el iki örtünün yerini değiştirir */
+  _kayipRound() {
+    const ev = this.state.lnode.ev, k = ev.k, n = k.cups;
+    const start = Math.floor(this.rng() * n);
+    const swaps = [];
+    const cnt = 3 + k.step * 2;
+    for (let q = 0; q < cnt; q++) {
+      const a = Math.floor(this.rng() * n);
+      let b = Math.floor(this.rng() * (n - 1)); if (b >= a) b++;
+      swaps.push([a, b]);
+    }
+    const ha = Math.floor(this.rng() * n);
+    let hb = Math.floor(this.rng() * (n - 1)); if (hb >= ha) hb++;
+    let pos = start;
+    for (const [a, b] of [...swaps, [ha, hb]]) pos = pos === a ? b : pos === b ? a : pos;
+    k.round = { start, swaps, hand: [ha, hb], speed: 1 + 0.25 * k.step };
+    k.answer = pos;
+  },
+  kayipPick(i) {
+    const s = this.state, ev = s.lnode && s.lnode.ev;
+    if (!ev || ev.key !== 'kayipOkey' || ev.phase !== 'play') return { ok: false };
+    const k = ev.k, answer = k.answer;
+    k.last = { pick: i, answer };
+    if (i !== answer) return { ok: true, right: false, answer, res: this._levCrash(true) };
+    k.step++;
+    if (k.step >= LEVENT.ladder.length) return { ok: true, right: true, answer, step: k.step, res: this._levPayLadder(k.step) };
+    k.cups = LEVENT.kayipCups[k.step];
+    this._kayipRound();
+    return { ok: true, right: true, answer, step: k.step };
+  },
+  /* KISA OLAYLAR — opt: seçenek, arg: joker id (gerekirse) */
+  levChoose(opt, arg) {
+    const s = this.state, ev = s.lnode && s.lnode.ev;
+    if (!ev || ev.phase !== 'offer') return { ok: false };
+    if (opt === 'gec') { ev.phase = 'done'; ev.result = { kind: 'gec' }; return { ok: true, res: ev.result }; }
+    if (ev.mini) return { ok: false };
+    const findJ = () => [...s.jokers, ...s.backup].find((j) => j.id === arg);
+    const dropJ = (j) => { s.jokers = s.jokers.filter((x) => x !== j); s.backup = s.backup.filter((x) => x !== j); };
+    let res = null;
+    if (ev.key === 'kanliPazarlik') {
+      const j = findJ();
+      if (!j || !this.canSellJoker(j.id).ok) return { ok: false, needsJoker: true, error: 'Vereceğin jokeri seç.' };
+      if (opt !== 'coin' && opt !== 'curse') return { ok: false };   // seçenek geçersizse joker gitmez
+      dropJ(j);
+      if (opt === 'coin') { const c = jokerSell(j.key, j.rarity) * LEVENT.pazarlikMult; gainCoins(s, c); res = { coin: c, joker: j.name }; }
+      else if (opt === 'curse') { this._curseAdd(-LEVENT.pazarlikCurse); res = { curse: -LEVENT.pazarlikCurse, joker: j.name }; }
+      else return { ok: false };
+    } else return { ok: false };
+    ev.phase = 'done';
+    ev.result = { kind: opt, ...res };
+    return { ok: true, res: ev.result };
+  },
+  /* lanetli eşya ödülünde Legendary şansı: %20 + lanet başına %5 */
+  cursedLegChance() { return Math.min(1, CURSE.legBase + CURSE.legPer * this.curseLevel()); },
+  /* raund kazanılınca: Lanetli Raund ödül kartı; Sessiz Çan ve Lanet Kalbi raund sonunda lanet +1 */
+  _lanetRoundEnd(notes) {
     const s = this.state;
     if (!this.lanetliOn()) return;
-    if (!this.isFinalStage()) this._rollAltar();
-    if (!this.isFinalStage() && this.stageEvent() === 'takas') this._rollTakas();
-    if (this.hasActive('lanetTaci') || this.hasTotem('lanetKalbi')) { this._curseAdd(1); notes.push('🜏 lanet +1 (Lanet Tacı / Lanet Kalbi)'); }
-    if (s.stagePath === 'cursed') {
-      if (!Array.isArray(s.betPicks)) s.betPicks = [];
-      const p = this._rollCursedPick(this.rng() < CURSE.legendaryChance ? 'legendary' : 'rare', new Set());
-      if (p) { p.source = 'cursedPath'; s.betPicks.push(p); }
-      notes.push('🜏 Lanetli yol ödülü: 3 karttan birini seç');
-    } else {
-      gainCoins(s, CURSE.safeCoin);
-      notes.push(`🛡 Güvenli yol: +${CURSE.safeCoin} coin`);
+    if (s.lnode && s.lnode.type === 'elit' && s.lnode.serial === s.roundSerial) {
+      const pk = this._rollCursedPick(this.rng() < this.cursedLegChance() ? 'legendary' : 'rare', new Set());
+      if (pk) { pk.source = 'elit'; if (!Array.isArray(s.betPicks)) s.betPicks = []; s.betPicks.push(pk); }
+      notes.push('Lanetli Raund ödülü: 3 karttan birini seç');
     }
+    if (s.canRound === s.roundSerial) { this._curseAdd(1); notes.push('Sessiz Çan: lanet +1'); }
+    if (s.kalpRound === s.roundSerial) { this._curseAdd(1); notes.push('Lanet Kalbi: lanet +1'); }
+  },
+  /* boss kazanılınca: Lanet Tacı her stage +1 */
+  _lanetStageEnd(notes) {
+    if (!this.lanetliOn()) return;
+    if (this.hasActive('lanetTaci')) { this._curseAdd(1); notes.push('Lanet Tacı: lanet +1'); }
   },
 
   /* Tüketilebilir envanter kapasitesi — taban GDD 6.5b'deki 3, Heybe ile
@@ -4812,8 +4830,7 @@ const Game = {
      tavana (SLOT_BONUS_MAX) kadar büyütür. Kapasiteyi soran TÜM kod bunu
      kullanır — MAX_SLOTS'a doğrudan bakan yer kalmamalı. */
   slotCap() {
-    return MAX_SLOTS + Math.min(SLOT_BONUS_MAX, this.state?.slotBonus || 0) - (this.state?.permSlotCut || 0)   // Adak Sunağı bedeli
-      - (this.hasTotem('ebediAlev') ? 1 : 0);   // Ebedi Alev totemi
+    return MAX_SLOTS + Math.min(SLOT_BONUS_MAX, this.state?.slotBonus || 0) - (this.state?.permSlotCut || 0);   // Adak Sunağı bedeli
   },
 
   /* GRUP E (P22) — "elimde zaten Game Over'ı önleyen bir kart var mı?"
@@ -4963,7 +4980,7 @@ const Game = {
     return n;
   },
 
-  /* Açık store'a anında bir joker rafı ekle (Eskici Rafı yükseltmesi +
+  /* Açık store'a anında bir joker rafı ekle (Vitrin yükseltmesi +
      Tacir Mektubu tüketilebiliri ortak kullanır). */
   /* Store raflarının GÜNCEL genişliği. Tavan burada uygulanır: bu
      fonksiyonlardan geçmeyen hiçbir yer raf sayısı okumaz. */
@@ -5012,7 +5029,7 @@ const Game = {
       && this.shopExtraSlots() >= SHOP_EXTRA_MAX;
   },
 
-  /* Mevcut store'a HEMEN bir gizli paket ekler (Eskici Rafı ikinci rafı
+  /* Mevcut store'a HEMEN bir gizli paket ekler (Vitrin ikinci rafı
      büyüttüğünde "anında etki" hissi joker rafındakiyle aynı olsun). */
   _addExtraSlotNow() {
     const s = this.state;
@@ -5059,6 +5076,9 @@ const Game = {
     // NOT: Joker süre azalması (GDD 7.2) artık burada DEĞİL — raund
     // kazanıldığı anda, store üretilmeden ÖNCE _ageJokers() ile yapılır.
     // Böylece süresi dolan joker store'a hiç girmez.
+    /* LANETLİ RUN — duraktan (store/pınar/sunak/olay) çıkış ve boss dışı raund sonu haritaya döner */
+    if (this.lanetliOn() && s.status === 'node') return void this.leaveNode();
+    if (this.lanetliOn() && s.status === 'map') return;
     s.roundStartNotes = [];
     this._resolvePendingPacks(s.roundStartNotes); // Grup F güvenlik ağı
     this._resolveBetPicks(s.roundStartNotes);     // P58 · Kumarhane güvenlik ağı
@@ -5098,10 +5118,15 @@ const Game = {
       s.status = 'runComplete';
       return;
     }
+    if (this.lanetliOn() && s.roundInStage < 3) {   // boss dışı raund bitti: sıradaki durak haritadan seçilir
+      if (s.store) s.pendingLocks = this._locksFrom(s.store);
+      s.store = null; s.lnode = null; s.status = 'map';
+      return;
+    }
     if (s.roundInStage >= 3) {
       s.stage++;
-      /* P71 — final stage normal raund taşımaz: doğrudan boss raunduna açılır */
-      s.roundInStage = this.isFinalStage() ? 3 : 1;
+      /* P71 — final stage normal raund taşımaz: doğrudan boss raunduna açılır (Lanetli Run'da final de haritalı) */
+      s.roundInStage = this.isFinalStage() && !this.lanetliOn() ? 3 : 1;
       if (this.isFinalStage()) {
         const fd = FINAL_BOSSES[runModeOf(s).finalBoss];
         s.roundStartNotes.push(`${fd.icon} FİNAL: ${fd.name} masada seni bekliyor`);
@@ -5109,12 +5134,6 @@ const Game = {
       s.okey = this._rollOkey();
       s.roundStartNotes.push(
         `Stage ${s.stage} — yeni okey ilan edildi: ${COLOR_TR[s.okey.color]} ${s.okey.number}`);
-      /* LANETLİ BOYUT — S2'den itibaren stage başında Güvenli / Lanetli yol seçilir */
-      if (this.lanetliOn() && !this.isFinalStage()) { s.pathPending = true; s.stagePath = null; }
-      else if (this.lanetliOn() && s.pathMap) {   // Aşama 6 — finale gelindi: haritada FİNAL düğümü
-        s.pathMap.row = s.pathMap.rows.length - 1; s.pathMap.idx = 0; s.pathMap.walked.push([s.pathMap.row, 0]); s.stagePath = null;
-      }
-      s.altar = null;   // Adak Sunağı yalnız stage sonu store'unda; kaçan teklif gider
       // Grup H — el büyümesi otomatik ve koşulsuz bir sistemdir; oyuncuya duyurulur
       if (handSizeFor(s.stage) > handSizeFor(s.stage - 1))
         s.roundStartNotes.push(
@@ -5126,6 +5145,12 @@ const Game = {
        kilitleri sonraki store'a kadar korunur. */
     if (s.store) s.pendingLocks = this._locksFrom(s.store); // kilitli ürünler sonraki store'a
     s.store = null;
+    if (this.lanetliOn()) {   // LANETLİ RUN — yeni stage haritası; ilk durak seçilene kadar raund kurulmaz
+      s.boss = null;
+      this._genStageMap();
+      s.status = 'map';
+      return;
+    }
     this._startRound(s.roundStartNotes);
   },
 
@@ -5319,7 +5344,7 @@ const Game = {
     const got = this._grantPackOption(opt, 6);
     if (got && gave) got.gave = gave;
     /* ADAK SUNAĞI — bedeli kalıcı (lanet +1) olduğu için armağan da YAŞLANMAZ (ölçüm: yaşlanan tek joker bedeli
-       hiçbir zaman karşılamıyordu). Ustanın Mührü ile aynı bayrak: runLong → ∞ */
+       hiçbir zaman karşılamıyordu). Ebedi Mühür ile aynı bayrak: runLong → ∞ */
     if (got && got.jokerId != null && p.source === 'altar') {
       const j = [...s.jokers, ...s.backup].find((x) => x.id === got.jokerId);
       if (j) { j.runLong = true; j.altarGift = true; got.altarGift = true; }
@@ -5434,7 +5459,7 @@ const Game = {
   ruletPick(color) {
     if (color !== 'red' && color !== 'black') return { ok: false, error: 'Rulet rengi kırmızı ya da siyah olmalı.' };
     this.state.ruletColor = color;
-    return { ok: true, note: `🎡 Rulet: ${color === 'red' ? '🔴 Kırmızı' : '⚫ Siyah'}` };
+    return { ok: true, note: `🎡 Rulet: ${color === 'red' ? 'Kırmızı' : 'Siyah'}` };
   },
   /* denetim3 #40 (kullanıcı kararı) — 🃏 Kart Sayıcı: destenin üstü açık,
      çekeceğin sıradaki 2 taş görünür (eski: bahis penceresinde elden 6 taş). */
@@ -5634,6 +5659,8 @@ const Game = {
        Ana oyun modunda bu alan HİÇ okunmaz (ui.js yalnız trainerMode'da
        serbest düzeni çizer), yani klasik düzen hiç etkilenmez. */
     s.trainerRack = cfg.rack === 'free' ? 'free' : 'classic';
+    /* Lanetli Run: run yol haritasıyla başlar (eskiden trainer doğrudan raunda giriyordu, harita ve duraklar atlanıyordu) */
+    if (this.lanetliOn()) { this._genStageMap(); s.status = 'map'; return { ok: true }; }
     this._startRound(); // el/deste, seçilen konfigürasyona göre yeniden kurulur
     return { ok: true };
   },
@@ -5724,6 +5751,7 @@ const Game = {
     s.status = 'playing';
     s.okey = this._rollOkey();
     s.boss = null; // _startRound bossOrder'dan bu stage'in boss'unu seçer
+    if (this.lanetliOn()) { s.lnode = null; this._genStageMap(); s.status = 'map'; return { ok: true, stage: ch }; }   // Lanetli Run: yeni stage'in haritası
     this._startRound();
     return { ok: true, stage: ch };
   },
@@ -5766,6 +5794,57 @@ const Game = {
     s.boss = null;                         // _startRound bossOrder'dan bu stage'in boss'unu alır
     this._startRound();
     return { ok: true, boss: info.key, stage: info.stage, mode: info.mode, target: s.target };
+  },
+  /* TRAINER · LANETLİ RUN (kullanıcı 2026-12-12: "run'ı baştan oynamadan duraklarımı, mini oyunlarımı test edeyim") —
+     istenen durağa doğrudan git: yolun ulaştığı ilk şerit bu türe çevrilir ve seçilir. Olayda istenen olay çıkar
+     (olay havuzu o olaya daraltılır). Raund ortasındaysan raund bırakılır; satırlar bittiyse haritanın başına dönülür.
+     Yalnız Trainer; normal run'a dokunmaz. */
+  trainerGoNode(type, evKey) {
+    if (!this.trainerMode) return { ok: false, error: 'Yalnız Trainer modunda.' };
+    const s = this.state;
+    if (!s || !this.lanetliOn() || !s.lmap) return { ok: false, error: 'Lanetli Run değil.' };
+    if (s.status === 'node') this.leaveNode();
+    if (s.status !== 'map') { s.status = 'map'; s.store = null; s.lnode = null; }
+    if (type === 'boss') {
+      if (s.lmap.row < LMAP.rows - 1) { s.lmap.row = LMAP.rows - 1; s.lmap.lane = 0; }
+      return this.chooseNode('boss');
+    }
+    if (s.lmap.row >= LMAP.rows - 1) { s.lmap.row = -1; s.lmap.lane = null; }
+    const r = s.lmap.row + 1, lane = s.lmap.row < 0 ? 0 : s.lmap.rows[s.lmap.row][s.lmap.lane].to[0];   // yolun ulaştığı ilk şerit
+    s.lmap.rows[r][lane].type = type;
+    const prev = s.levUsed;
+    if (type === 'olay') s.levUsed = evKey ? LEVENT.pool.filter((k) => k !== evKey) : [];   // trainer olayı run'ın havuzundan düşmez
+    const res = this.chooseNode(lane);
+    if (type === 'olay') s.levUsed = prev;
+    return res;
+  },
+  /* TRAINER · KUMARHANE (kullanıcı 2026-12-12) — raundu oynamadan pencereleri aç:
+       'katla' → hedef tutmuş sayılır, Katla teklifi gelir (Kasada kal / Katla);
+       'win'   → raund o an kazanılır: sonuç ekranı, bahis ödülü / JACKPOT, Blackjack teklifi, bahis jokeri seçimi. */
+  trainerKumar(what) {
+    if (!this.trainerMode) return { ok: false, error: 'Yalnız Trainer modunda.' };
+    const s = this.state;
+    if (!s || s.status !== 'playing') return { ok: false, error: 'Şu an oynanan bir raund yok.' };
+    if (what === 'katla') {
+      if (!this._katlaEligible()) return { ok: false, error: 'Katla bu raundda açılamaz.' };
+      s.score = Math.max(s.score, s.target);
+      s.katlaOffer = { base: s.target };
+      s.phase = 'discard';
+      return { ok: true, katlaOffer: true };
+    }
+    s.katlaOffer = null;
+    s.score = Math.max(s.score, s.target);
+    if (s.wonOnTurn == null) s.wonOnTurn = s.turn;
+    this._finishWin();
+    return { ok: true, won: s.status === 'won' };
+  },
+  /* TRAINER · lanet seviyesi doğrudan (eşik kurallarını, Lanet Taşı sayısını denemek için) */
+  trainerSetCurse(n) {
+    if (!this.trainerMode) return { ok: false, error: 'Yalnız Trainer modunda.' };
+    const s = this.state;
+    if (!s || !this.lanetliOn()) return { ok: false, error: 'Lanetli Run değil.' };
+    s.curseStored = Math.max(0, Math.min(CURSE.max, Math.floor(n) - this.curseCarried()));
+    return { ok: true, curse: this.curseLevel() };
   },
   /* Trainer haritası: bu stage'in boss raunduna hemen geç (aradaki raundlar
      atlanır, ödülleri verilmez — yalnız test kolaylığı). */
@@ -6126,11 +6205,6 @@ const Game = {
        bütünlük denetiminde "çoğalma" alarmı veriyordu (ölçüm botu yakaladı). */
     if (this._orionClear) this._orionClear();
     s.roundSerial = (s.roundSerial || 0) + 1;   // P90e — kemer "raund başına 1 kez" sayacı (store bu raunda sayılır)
-    /* P142 — Sessiz raundu geç bitirmenin cezası bu raunda işler (eskiden seçiliyor ama hiç uygulanmıyordu) */
-    s.silencedJoker = s.silencedNext != null && s.jokers.some((j) => j.id === s.silencedNext) ? s.silencedNext : null;
-    s.silencedNext = null;
-    if (s.silencedJoker != null)
-      s.roundStartNotes.push(`🔕 Sessiz raund cezası: ${s.jokers.find((j) => j.id === s.silencedJoker).name} bu raund susuyor`);
     // fresh bayrağı: raund başlarken temizlenir — bu raund boyunca aktif
     // olan her joker, raund sonundaki yaşlanmada (GDD 7.2) süre kaybeder
     for (const j of [...s.jokers, ...s.deckJokers]) j.fresh = false;
@@ -6262,7 +6336,7 @@ const Game = {
         && t.color === s.okey.color && t.number === s.okey.number;
     const pactCut = this._pactRoundCuts();   // LANETLİ BOYUT — Adak Sunağı kısa bedelleri (bu raund)
     s.hand = s.deck.splice(0, Math.min(MAX_HAND, Math.max(pactCut.hand ? ALTAR.minHand : 0,
-      (s.trainerHandSize || handSizeFor(s.stage)) + (s.permHandBonus || 0) - pactCut.hand - (this.hasTotem('kemikTaht') ? 1 : 0))));
+      (s.trainerHandSize || handSizeFor(s.stage)) + (s.permHandBonus || 0) - pactCut.hand)));
     /* Grup E nöbetçisi — raund yeni dağıtıldı: burada deste bozulmuş
        olamaz, bozulmuşsa hata dağıtımdan ÖNCEki adımlardadır. */
     /* Grup A: yeni raund yeni deste demek — el fotoğrafı ve defter
@@ -6275,11 +6349,13 @@ const Game = {
     this._integrityWatch(s.roundStartNotes, 'raund başı');
     s.karaKediMax = null; // Kara Kedi boss eşiği her raund yeniden ölçülür
     s.turn = 1;
-    this._rotSeed();   // LANETLİ BOYUT — Çürük Taş (diğer modlarda yalnız eski bayrakları temizler)
+    this._curseTilesSeed();   // LANETLİ RUN — Lanet Taşları (diğer modlarda yalnız geçici değerleri geri alır)
+    if (this.lanetliOn()) this._markOkeyTiles();   // eşik 9: Okeysiz
     this._cursedRoundStart();
-    // Uzun Soluk yükseltmesi her raunda kalıcı +1 tur ekler
-    const kalpCut = 0;   // denge turu 1: Lanet Kalbi'nin tur bedeli kalktı (her stage lanet +1 oldu)
-    s.maxTurns = Math.max(pactCut.turns || kalpCut ? ALTAR.minTurns : 0, 4 + (s.permTurns || 0) - pactCut.turns - kalpCut);
+    // Cep Saati yükseltmesi her raunda kalıcı +1 tur ekler
+    /* LANETLİ RUN eşik 6 — Kısa Gece: raund 3 tur (Sessiz Çan susturursa kesilen tur geri gelir) */
+    s.kisaCut = this.curseRule('kisaGece') ? 4 - CURSE.kisaGece : 0;
+    s.maxTurns = Math.max(pactCut.turns || s.kisaCut ? ALTAR.minTurns : 0, 4 + (s.permTurns || 0) - pactCut.turns - s.kisaCut);
     s.roundOpenDone = false;   // Ebedi Alev: raundun ilk açılımı
     s.toyBox = [];
     if (this._toyOn() && (s.toyCarry || []).length) {   // Oyuncak Kutusu — önceki raundun kutusu yeni destedeki aynı yüzlerle
@@ -6598,7 +6674,7 @@ const Game = {
     /* GRUP F (kullanıcı raporu 2026-09-06) — RAUND BAZLI TETİKLENME.
        Eski koşul `!j.applied` idi: joker run boyunca YALNIZ BİR KEZ
        çalışıyordu. `uses: 1` olduğu için normalde görünmüyordu, ama süresi
-       uzatılan/korunan bir Boşluk (Sarmaşık, Ustanın Mührü, Zaman Kumu,
+       uzatılan/korunan bir Boşluk (Sarmaşık, Ebedi Mühür, Zaman Kumu,
        Trainer'ın ∞ süresi) 2. raundtan itibaren hiç tetiklenmiyordu.
        Kağıt Jokeri'nde Playtest 20'de düzeltilen kalıbın aynısı. */
     const kdRoundKey = `${s.stage}-${s.roundInStage}`;
@@ -7007,7 +7083,6 @@ const Game = {
   /* Tur başı efektleri — raund başında ve her çekişten sonra çalışır */
   _onTurnStart(events) {
     const s = this.state;
-    this._rotTurnStart(events);   // LANETLİ BOYUT — Çürüme Saati
     this._cursedTurnStart(events);
     this._cocukTurnStart(events);   // LANETLİ ÇOCUK — sis / kilit çözülmesi
     s.ladyStarId = null;   // P71 — yıldız _bossTurnStart'tan SONRA seçilir (aşağıda)
@@ -7647,12 +7722,12 @@ const Game = {
      sayı değil "Run boyunca" diyorsa). Bu jokerler hiç yaşlanmaz ve UI'da
      raund sayacı yerine ∞ gösterilir. Tanımdan okunur ki eski kayıtlardaki
      jokerler de (usesLeft 97, 96...) aynı kurala tabi olsun. */
-  /* denetim BE-16 — Ustanın Mührü'nün anlamlı hedefi: gerçekten yaşlanan joker */
+  /* denetim BE-16 — Ebedi Mühür'ün anlamlı hedefi: gerçekten yaşlanan joker */
   _sealable(j) {
     return !!j && !this.isRunLong(j) && j.beltStars !== 3 && Number.isFinite(j.usesLeft);
   },
   isRunLong(j) {
-    /* denetim BE-16 — Ustanın Mührü KAYDA `runLong` yazar; eskiden yalnız tanıma bakılıyordu
+    /* denetim BE-16 — Ebedi Mühür KAYDA `runLong` yazar; eskiden yalnız tanıma bakılıyordu
        ve mühürlenen joker yaşlanmaya devam ediyordu (UI'da ∞ da görünmüyordu). */
     return !!(j && (j.runLong || (JOKER_DEFS[j.key] && JOKER_DEFS[j.key].runLong)));
   },
@@ -7812,7 +7887,7 @@ const Game = {
     const islemeSum = s.islemeler.reduce((a, e) => a + e.addSum, 0);
     /* denetim CS-02 / karar 18 — SAF GRUP DEĞERİ (previewBase): onaydan önceki çubuk Balatro gibi
        yalnız grubun tablo değerini gösterir. Deste jokerleri, özel taşlar, kalıcı/raundluk çarpan,
-       işleme/Bileme/Altın Damar, Kumarbaz atışı ve boss kesintileri bu hesapta YOK — hepsi onaydan
+       işleme/Bileme/Mihenk Taşı, Kumarbaz atışı ve boss kesintileri bu hesapta YOK — hepsi onaydan
        sonra puanlama sahnesinde ayrı adım olarak eklenir (her biri `triggered`'da bir satırdır). */
     const base = !!this._calcBaseOnly;
     /* kalıcı / raundluk çarpan sahnede adım olsun diye döküm satırı (sahnenin ilk adımları) */
@@ -7863,10 +7938,14 @@ const Game = {
         triggered.push({ id: mdj.id, name: mdj.name,
           text: `+${MEDUSA_MULT.toFixed(1)}x +${MEDUSA_FLAT} puan (heykel taş)` });
       }
-      // LANETLİ BOYUT — Çürük Taş: Taze / Olgun / Çürük çarpanı (ROT.mult, taş başına)
+      /* LANETLİ RUN — Kanlı Açılım (eşik 3): her açılım +1.0x · Fısıltı: elde tutulan her Lanet Taşı +1.0x */
+      if (this.curseRule('kanliAcilim')) {
+        mult += CURSE.kanliAcilim;
+        triggered.push({ id: 'kanliAcilim', name: 'Kanlı Açılım', text: `+${CURSE.kanliAcilim.toFixed(1)}x` });
+      }
       if (this.hasActive('fisilti')) {
-        const nr = ctx.tiles.filter((t) => { const st = this.rotStage(t); return st >= 1 && st <= 3; }).length;
-        if (nr) { mult += CURSED2.fisiltiRot * nr; triggered.push({ id: 'fisilti', name: 'Fısıltı', text: `+${(CURSED2.fisiltiRot * nr).toFixed(1)}x (çürük)` }); }
+        const nh = this.curseTilesHeld();
+        if (nh) { mult += CURSED.fisiltiPer * nh; triggered.push({ id: 'fisilti', name: 'Fısıltı', text: `+${(CURSED.fisiltiPer * nh).toFixed(1)}x (${nh} Lanet Taşı)` }); }
       }
       if (this.hasActive('anomali')) {
         const na = ctx.tiles.filter((t) => t.anomAlt != null).length;
@@ -7875,7 +7954,7 @@ const Game = {
       if (ctx.tiles.some((t) => t.kabus)) { mult += CURSED2.kabusOpen; triggered.push({ id: 'kabus', name: 'Kâbus', text: `+${CURSED2.kabusOpen.toFixed(1)}x` }); }
       if (s.mezarciMult && this.hasActive('mezarci')) {
         mult += s.mezarciMult;
-        triggered.push({ id: 'mezarci', name: 'Mezarcı', text: `+${s.mezarciMult.toFixed(1)}x (gömülen Çöp)` });
+        triggered.push({ id: 'mezarci', name: 'Mezarcı', text: `+${s.mezarciMult.toFixed(1)}x (gömülen Lanet Taşı)` });
       }
       if (s.rehinRound === s.roundSerial && this.hasActive('rehinci')) {
         mult += CURSED2.rehinMult;
@@ -7886,20 +7965,6 @@ const Game = {
         const fm = round2(CURSED2.fosilPer * s.fossil.age);
         mult += fm;
         triggered.push({ id: 'fosil', name: 'Fosil', text: `+${fm.toFixed(1)}x (yaş ${s.fossil.age})` });
-      }
-      const sent = ctx.tiles.filter((t) => this.isSentinel(t)).length;
-      if (sent) {
-        mult += round2(CURSED2.nobetci * sent);
-        triggered.push({ id: 'nobetci', name: 'Nöbetçi', text: `+${(CURSED2.nobetci * sent).toFixed(1)}x (${sent} nöbetçi taş)` });
-      }
-      if (this.hasTotem('kemikTaht')) {
-        mult += CURSED.kemikTaht;
-        triggered.push({ id: 'kemikTaht', name: 'Kemik Taht', text: `+${CURSED.kemikTaht.toFixed(1)}x` });
-      }
-      const rot = this.rotMultOf(ctx.tiles);
-      if (rot.n) {
-        mult += rot.m;
-        triggered.push({ id: 'rot', name: 'Çürük Taş', text: `+${rot.m.toFixed(1)}x (${rot.n} çürük taş)` });
       }
       // Anka Kuşu — Yükselen Alev (P33 · Grup A): son raundunda alev büyür
       const ankj = this.slotRecs().find(j => j.key === 'ankaKusu');
@@ -8199,7 +8264,7 @@ const Game = {
        onu susturmaz. */
     if ((s.permComboBonus || 0) > 0 && ctx.count >= 2) {
       mult += s.permComboBonus;
-      triggered.push({ id: 'up-bileme', name: 'Bileme Taşı',
+      triggered.push({ id: 'up-bileme', name: 'Çift Hançer',
         text: `+${s.permComboBonus.toFixed(1)}x (${ctx.count} grup)` });
     }
     }   // denetim karar 18 — saf grup değeri: özel taş / işleme / Bileme bloğu sonu
@@ -8301,7 +8366,7 @@ const Game = {
     if ((s.permRawBonus || 0) > 0 && !base) {   // denetim karar 18 — sahnede adım
       const before = baseScore;
       baseScore = Math.ceil(baseScore * (1 + s.permRawBonus));
-      triggered.push({ id: 'up-altinDamar', name: 'Altın Damar',
+      triggered.push({ id: 'up-altinDamar', name: 'Mihenk Taşı',
         text: `ham puan +%${Math.round(s.permRawBonus * 100)} (+${baseScore - before})` });
     }
 
@@ -8348,11 +8413,17 @@ const Game = {
       final += b4;
       triggered.push({ id: 'kiyamet', name: 'Kıyamet Saati', text: `⏳ son tur ×${CURSED2.kiyametK} (+${b4})` });
     }
-    /* EBEDİ ALEV (totem) — her raundun ilk açılımı ×2 */
-    if (final > 0 && !s.roundOpenDone && this.hasTotem('ebediAlev')) {
-      const b2 = Math.ceil(final * (CURSED.ebediAlev - 1));
+    /* SON NEFES (lanet eşiği 6) — son turda açılan gruplar ×2 */
+    if (final > 0 && this.curseRule('sonNefes') && s.turn >= s.maxTurns) {
+      const b5 = final * (CURSE.sonNefes - 1);
+      final += b5;
+      triggered.push({ id: 'sonNefes', name: 'Son Nefes', text: `son tur ×${CURSE.sonNefes} (+${b5})` });
+    }
+    /* EBEDİ ALEV (değnek) — bu raundun ilk açılımı ×2 */
+    if (final > 0 && !s.roundOpenDone && s.alevRound === s.roundSerial) {
+      const b2 = Math.ceil(final * (CURSED.alevK - 1));
       final += b2;
-      triggered.push({ id: 'ebediAlev', name: 'Ebedi Alev', text: `🔥 raundun ilk açılımı ×${CURSED.ebediAlev} (+${b2})` });
+      triggered.push({ id: 'ebediAlev', name: 'Ebedi Alev', text: `🔥 raundun ilk açılımı ×${CURSED.alevK} (+${b2})` });
     }
     let damgaBonus = 0;
     const damgaJ = !s.jokersDisabled && this.slotRecs().find(j => j.key === 'ayna');
@@ -8440,8 +8511,8 @@ const Game = {
     // Terzi'nin İğnesi BOSS Koşulu (Grup F): dikili taş bu tur açılıma giremez
     if (tiles.some(t => t.bossSewn))
       return { ok: false, error: '👹 İğne bu taşı dikti — bu tur açılımda kullanılamaz (tur bitince serbest kalır).' };
-    if (tiles.some(t => this.rotStage(t) === 4))
-      return { ok: false, error: '🦠 Çöp Taş hiçbir gruba giremez — atabilirsin.' };
+    if (tiles.some(t => t.curseTile) && !this.curseWild())
+      return { ok: false, error: 'Lanet Taşı hiçbir gruba giremez; atabilirsin.' };
     { const g = this._cocukGate(tiles); if (g) return g; }
 
     /* P55 · Grup A (bug) — TERS TAŞ DENEMEDE AÇILIYORDU. Eskiden yüz burada,
@@ -9029,6 +9100,22 @@ const Game = {
     const all = [...c.tiles, ...list.flatMap(e => e.tiles)];
     const tiles = (c.type === 'sirali' || c.type === 'per') ? orderComboTiles(c.type, all, vals, (t) => this.isOkeyTile(t)) : all;
     return { tiles, added, values: vals };
+  },
+
+  /* İşleme önizlemesi (kullanıcı 2026-12-03): seçili taşlar bu gruba eklense dizilim ne olur — yan etkisiz.
+     Dönüş islemeLayout gibi; `ghost`: önizlenen (henüz eklenmemiş) taşların id kümesi. Eklenemiyorsa null. */
+  islemePreview(comboIndex, ids) {
+    if (!this.canIslemeWith(comboIndex, ids)) return null;
+    const s = this.state;
+    const c = s.prevOpen[comboIndex];
+    const lay = this.islemeLayout(comboIndex);
+    const tiles = this._tilesByIds(ids).tiles || [];
+    const all = [...lay.tiles, ...tiles];
+    const res = resolveCombo(all, (t) => this.isOkeyTile(t), this._freePerColors());
+    const vals = new Map(lay.values || []);
+    for (const [k, v] of (res.values || [])) if (!vals.has(k)) vals.set(k, v);
+    const ordered = (c.type === 'sirali' || c.type === 'per') ? orderComboTiles(c.type, all, vals, (t) => this.isOkeyTile(t)) : all;
+    return { tiles: ordered, added: lay.added, ghost: new Set(tiles.map((t) => t.id)), values: vals };
   },
 
   addIsleme(comboIndex, ids, opts) {
@@ -9803,8 +9890,9 @@ const Game = {
        öğrensin; kopmadıysa taşlar `bungiePending` kuyruğunda bekler.
        Kopya sade tutulur (yalnız renk + sayı): özel taş / glitch / Freedom
        işareti / gizli bonus gibi durum bayrakları TAŞINMAZ — yoksa her
-       turda kendini çoğaltan bonuslar oluşurdu. Gerçek okey de geri
-       dönmez (joker çoğaltılmaz).
+       turda kendini çoğaltan bonuslar oluşurdu. Okey (Elma dahil) de
+       geri döner (kullanıcı 2026-12-10): kuyrukta taşın kendisi durduğu
+       için okey çoğalmaz.
        KAPANMA KURALI: taşları geri çekilen açılım artık masada AÇIK
        DURMUYOR sayılır → gelecek tur o gruba İŞLEME yapılamaz
        (`gumClosed`). Oyuncu taşları yeni bir açılımda sıfırdan kullanır. */
@@ -9812,7 +9900,7 @@ const Game = {
       /* P29 · Grup B: hayalet taş sakıza yapışmaz — yoksa bir
          turluk kopya, Bungie kuyruğuna girip kalıcı hâle gelirdi. */
       const used = [...r.ctx.tiles, ...s.islemeler.flatMap(e => e.tiles)]
-        .filter(t => !t.jokerTile && !this.isOkeyTile(t) && !t.ghost);
+        .filter(t => !t.jokerTile && !t.ghost);
       if (this.rng() < BUNGIE_SNAP) {
         /* P58 (kullanıcı raporu "Katla'dan sonra Bungie çalışmıyor"): kopma
            yalnız olay listesine yazılıyordu ve bildirim kartları kapalı (P37) —
@@ -10141,12 +10229,25 @@ const Game = {
        katıdır. Muaf taşlar (okey, deste jokeri, taşlaşmış, Kara Delik) aday
        listesine hiç girmez. */
     const islekCands = picks.filter(t => !t.jokerTile && !this.isOkeyTile(t)
-      && !t.stoned && t.special !== 'karaDelikTasi' && !t.toyFell);
+      && !t.stoned && t.special !== 'karaDelikTasi' && !t.toyFell && !t.curseTile);
+    /* LANETLİ RUN — Lanet Taşı attığın tur işlek riski +%15. Yalnız Lanet Taşı atıldıysa zar yine atılır;
+       tutarsa Lanet Taşı 10 sayılır (−100 puan). */
+    const curseOut = picks.some((t) => t.curseTile);
+    if (curseOut && !islekCands.length) {
+      const rate = Math.max(0, (this.bossOn() ? 0.30 : 0.20) + (s.islekRateBonus || 0) + CURSE.tileIslek - (s.permIslekReduce || 0));
+      events.push(`Lanet Taşı attın: işlek riski +%${Math.round(CURSE.tileIslek * 100)}`);
+      if (this.rngIslek() < rate) {
+        const pen = CURSE.tileIslekVal * 10;
+        s.score = Math.max(0, s.score - pen);
+        events.push(`İŞLEK! Lanet Taşı → -${pen} puan`);
+      }
+    }
     for (const t of picks) delete t.toyFell;
     if (islekCands.length) {
       const top = islekCands.reduce((a, b) => (b.number > a.number ? b : a));
       let rate = this.bossOn() ? (s.openedThisTurn ? 0.20 : 0.30) : 0.20;
       rate += s.islekRateBonus;
+      if (curseOut) { rate += CURSE.tileIslek; events.push(`Lanet Taşı attın: işlek riski +%${Math.round(CURSE.tileIslek * 100)}`); }
       /* P29 · Grup J — Terazi'nin işlek riski borcu KALDIRILDI; bedel
          artık cezanın KENDİSİNE bağlı (aşağıdaki iptal bloğu). */
       /* Grup F (2026-07-09): açılmadan geçme cezası — üst üste açılımsız
@@ -10158,10 +10259,7 @@ const Game = {
         rate += skipPen;
         events.push(`Açılım yapmadan geçtin: işlek riski +%${Math.round(skipPen * 100)}`);
       }
-      rate = Math.max(0, rate - (s.permIslekReduce || 0)); // Nazar Boncuğu + Muska
-      /* NÖBETÇİ (totem) bedeli — nöbetçi taşın kopyası atıldıysa işlek kesin, ceza o taştan */
-      const sentPick = islekCands.find((t) => this.isSentinel(t));
-      if (sentPick) { rate = 1; events.push('🗿 Nöbetçi taşın kopyasını attın: işleğe düştü'); }
+      rate = Math.max(0, rate - (s.permIslekReduce || 0)); // Kırmızı İp + Muska
       if (this.rngIslek() < rate) {
         const extra = islekCands.length > 1
           ? ` (yalnız en yüksek taş sayılır — ${islekCands.length} taş atıldı)` : '';
@@ -10515,12 +10613,12 @@ const Game = {
     // çekiş — Grup A: el üst sınırına (MAX_HAND=21) kırpılır; Kara Kedi dönüşümü
     let wantN = 5 + (s.permDraw || 0) // kalıcı çekiş yükseltmesi (madde 24 · Bol Çekiş, eski adı Derin Nefes)
       + (s.tuccarDraw || 0)  // Tüccar takası: bu raund +1 taş
-      - (s.appleEaten ? 999 : 0);   // P121 — Adem ile Havva: kovulunca raundun kalanında çekiş yok
+      - (s.appleEaten ? 999 : 0)   // P121 — Adem ile Havva: kovulunca raundun kalanında çekiş yok
+      - (this.curseRule('kuruEl') ? CURSE.kuruElDraw : 0);   // LANETLİ RUN eşik 3 — Kuru El: her tur 4 taş
     /* P71 — LADY LUCK · Tamamlama: el 21'in altındaysa eksik kadar çek
        (normal çekişten azsa normal çekiş geçerli; ıstaka sınırı aşağıda) */
     if (this._ladyActive()) wantN = Math.max(wantN, LADY_REFILL_TO - this.realHandCount());
     if (s.orionDebt) { wantN = Math.max(0, wantN - s.orionDebt); s.orionDebt = 0; }   // P90 — Orion'un attığını aldın
-    if (s.noDrawNext) { wantN = 0; s.noDrawNext = false; events.push('🧵 Kader İpi: bu tur çekiş yok'); }
     const drawN = Math.max(0, Math.min(wantN, MAX_HAND - this.realHandCount()));
     /* TANRININ ELİ (P31 · Grup E) — otomatik çekiş YOK: hak `s.godPick`
        olarak bekler, oyuncu destesinden seçer (godPickTake). Tur yine
@@ -10687,7 +10785,10 @@ const Game = {
       if (this.isRunLong(j)) continue;   // Grup B2 — süresi "run boyunca"
       /* Trainer'da süre ∞ seçilebilir (test kolaylığı) — sonsuz süreli
          joker yaşlanmaz. Normal oyunda böyle bir joker hiç oluşmaz. */
-      if (!j.fresh && !j.protected && !s.ageSkip && Number.isFinite(j.usesLeft)) j.usesLeft--;
+      if (!j.fresh && !j.protected && !s.ageSkip && Number.isFinite(j.usesLeft)) {
+        j.usesLeft--;
+        if (this.curseRule('curuyen')) j.usesLeft -= CURSE.curuyenAge;   // LANETLİ RUN eşik 9 — Çürüyen Jokerler: 2 yaşlanır
+      }
       if (j.extraAge && Number.isFinite(j.usesLeft) && !this.isRunLong(j)) j.usesLeft -= j.extraAge;   // Kukla Ustası / Ruh Aynası
       delete j.extraAge;
       delete j.protected;
@@ -10922,7 +11023,7 @@ const Game = {
     if (s.wonOnTurn == null) s.wonOnTurn = s.turn;
     const boss = this.isBossRound();
     if (this.lanetliOn() && this.hasActive('fosil')) {   // Fosil: elde kalan en büyük taş fosilleşir
-      const cands = s.hand.filter((t) => this._rotOk(t) && !t.fossil && !t.kabus);
+      const cands = s.hand.filter((t) => this._plainTile(t) && !t.fossil && !t.kabus);
       if (!s.fossil && cands.length) {
         const top = cands.reduce((a, c) => (c.number > a.number ? c : a));
         s.fossil = { color: top.color, number: top.number, age: 0 };
@@ -10930,16 +11031,6 @@ const Game = {
     }
     /* KÂBUS (P142, kullanıcı 2026-11-27: "basitleştirelim") — açılmadan elde kalan Kâbus Taşı raund sonunda lanet +1 */
     if (this.lanetliOn() && s.hand.some((t) => t.kabus)) this._curseAdd(1);
-    if (this.hasTotem('curukKok'))   // bu raundun Çöp'leri kalıcı olur
-      s.permJunk = Math.min(CURSED.kokJunkCap, (s.permJunk || 0) + s.hand.filter((t) => this.rotStage(t) === 4 && !t.junk).length);
-    if (this.isSilent(s.stage, s.roundInStage)) {
-      if (s.wonOnTurn === 1) this._curseAdd(-1);
-      else {
-        /* geç bitti: rastgele bir lanetli eşya bir sonraki raund susar (lanetli eşyalar Aşama 4'te gelir) */
-        const items = [...s.jokers, ...s.backup].filter((j) => JOKER_DEFS[j.key]?.cursed);
-        if (items.length) s.silencedNext = items[Math.floor(this.rng() * items.length)].id;
-      }
-    }
     // Grup M — zafer ekranının istatistik özeti için kümülatif sayaçlar
     s.roundsWon = (s.roundsWon || 0) + 1;
     s.totalScore = (s.totalScore || 0) + s.score;
@@ -11023,7 +11114,7 @@ const Game = {
     this._ageJokers(extraNotes);
 
     /* ① + ④ (Grup I): taban tabloya göre, sonra stage ölçeğiyle çarpılır.
-       `wonOnTurn` tablo dışına taşabilir (Uzun Soluk tur ekler) — son
+       `wonOnTurn` tablo dışına taşabilir (Cep Saati tur ekler) — son
        basamak taban kabul edilir, yoksa `undefined` gelirdi. */
     const baseTable = boss ? COIN_BASE_BOSS : COIN_BASE_NORMAL;
     const rawBase = baseTable[Math.min(s.wonOnTurn, baseTable.length) - 1];
@@ -11031,7 +11122,7 @@ const Game = {
     /* MADDE D4 — mod coin çarpanı stage ölçeğiyle BİRLİKTE uygulanır ve
        tıpkı stage ölçeği gibi YALNIZ taban + aşıma işler; joker coinleri
        (Midas, Kristal, Gümüş, Bal Küpü, Tahvil, faiz) hariçtir. */
-    const scale = stageCoinScale(s.stage) * runModeOf(s).coinMult;
+    const scale = stageCoinScale(s.stage) * (runModeOf(s).lanetli && boss ? 1 : runModeOf(s).coinMult);   // Lanetli Run: çarpan yalnız boss dışı raundlarda
     const base = Math.round(rawBase * scale);
     const bonus = Math.round(rawBonus * scale);
     /* MADDE C2: tavan 3 → 4. Dizi bir basamak uzadı, aşağıdaki "net = 1"
@@ -11047,6 +11138,7 @@ const Game = {
     /* P58 · Kumarhane — bahis ödülü: raund coini ×bahis, katlama tuttuysa ×2 daha */
     const kumar = runModeOf(s).kumarhane ? this._betPayout(extraNotes) : null;
     if (kumar) net = net * kumar.coinMult;
+    if (this.lanetliOn()) net = Math.round(net * this.curseCoinMult());   // LANETLİ RUN — lanet seviyesi başına raund coin'i +%10
 
     s.coinReport = { base, bonus, penalty, net, jokerCoins, permCoin, bondCoin: 0, noMeldTurns: s.noMeldTurns, boss, extraNotes };   // P52: Tahvil kaldırıldı
     gainCoins(s, net + jokerCoins + permCoin);
@@ -11055,7 +11147,7 @@ const Game = {
     if (s.bloodPact && s.bloodPact.round === s.roundSerial && s.bloodPact.hard) {
       gainCoins(s, net);
       if (!Array.isArray(s.betPicks)) s.betPicks = [];
-      const pk = this._rollCursedPick(this.rng() < CURSE.legendaryChance ? 'legendary' : 'rare', new Set());
+      const pk = this._rollCursedPick(this.rng() < this.cursedLegChance() ? 'legendary' : 'rare', new Set());
       if (pk) { pk.source = 'cursedPath'; s.betPicks.push(pk); }
       extraNotes.push(`🩸 Kan Sözleşmesi tuttu: +${net} coin ve lanetli eşya`);
       s.bloodPact = null;
@@ -11065,15 +11157,16 @@ const Game = {
     s.coinReport.interest = interestFor(s.coins);
     gainCoins(s, s.coinReport.interest);
     if (kumar) s.coinReport.bet = kumar;
-    if (boss) this._lanetStageEnd(extraNotes);   // LANETLİ BOYUT — yol ödülü
+    this._lanetRoundEnd(extraNotes);   // LANETLİ RUN — Lanetli Raund ödülü, Sessiz Çan / Lanet Kalbi bedeli
+    if (boss) this._lanetStageEnd(extraNotes);
     /* P58 · Kumarhane — raund arası store YOK; yalnız stage sonu (boss) */
-    if (runModeOf(s).stageStore && !boss) s.store = null;
+    if ((runModeOf(s).stageStore || this.lanetliOn()) && !boss) s.store = null;   // Lanetli Run: store yalnız durakta ve boss sonrası
     else { s.store = this._generateStore(s.pendingLocks); s.pendingLocks = null; }
 
     // Boss ödülü: Epic joker + stage geçiş yükseltmesi (GDD 5.3, 13.3)
     if (boss) {
       this._grantBossEpic();
-      s.upgradeOffer = this._genUpgradeOffer();
+      s.upgradeOffer = this.lanetliOn() ? null : this._genUpgradeOffer();   // Lanetli Run: stage güçlendirmesi yalnız Pınar'da
     }
     this._sealRunIfFinished();   // Grup M: son boss geçildiyse run burada biter
   },
@@ -11182,7 +11275,8 @@ const Game = {
        cezalandırılan bir raund, birikimi de cezalandırmamalı. */
     s.coinReport.interest = interestFor(s.coins);
     gainCoins(s, s.coinReport.interest);
-    if (runModeOf(s).stageStore && !this.isBossRound()) s.store = null;   // P58 · Lanetli Boyut da
+    this._lanetRoundEnd(extraNotes);
+    if ((runModeOf(s).stageStore || this.lanetliOn()) && !this.isBossRound()) s.store = null;   // P58 · Lanetli Run da
     else { s.store = this._generateStore(s.pendingLocks); s.pendingLocks = null; }
     if (this.isBossRound()) {
       /* PLAYTEST 26 · GRUP D — sıyrılarak geçilen boss da Epic ödülünü ALIR.
@@ -11190,7 +11284,7 @@ const Game = {
          istisna tanımlamıyor, bkz. _grantBossEpic notu.) Sıyrılmanın
          bedeli coin tarafında kalır: taban ödeme sabit 1'dir. */
       this._grantBossEpic();
-      s.upgradeOffer = this._genUpgradeOffer();
+      s.upgradeOffer = this.lanetliOn() ? null : this._genUpgradeOffer();   // Lanetli Run: stage güçlendirmesi yalnız Pınar'da
     }
     this._sealRunIfFinished();   // Grup M: sıyrılarak geçilse de run biter
   },
@@ -11209,11 +11303,11 @@ const Game = {
      etkiler `rollStageUpgrades()` çağrılınca UYGULANIR ve `applied`
      bayrağıyla ikinci kez uygulanamaz. */
   UPGRADE_PICKS: 2,
-  _genUpgradeOffer() {
+  _genUpgradeOffer(picks = this.UPGRADE_PICKS) {
     const s = this.state;
     const avail = Object.values(UPGRADE_DEFS).filter(u => {
       /* RAF TAVANI: joker rafı 4'e VE değnek/paket rafı 5'e ulaştıysa
-         Eskici Rafı artık hiçbir şey yapamaz → çarka hiç girmez. */
+         Vitrin artık hiçbir şey yapamaz → çarka hiç girmez. */
       if (u.key === 'raf' && this.shopShelvesFull()) return false;
       if (u.key === 'usta' && (s.carpanScale || 0) >= 1) return false;  // Grup E: tek sefer
       if (u.key === 'tilsimU' && (s.permIslekReduce || 0) >= 0.20) return false;
@@ -11237,7 +11331,7 @@ const Game = {
     });
     const rolled = [];
     const pool = [...avail];
-    while (rolled.length < this.UPGRADE_PICKS && pool.length)
+    while (rolled.length < picks && pool.length)
       rolled.push(pool.splice(Math.floor(this.rng() * pool.length), 1)[0].key);
     /* P63 — ETKİLİ STOP: her makaranın şeridi motorda. Kalan havuz makaralara
        AYRIK dağıtılır → iki makara asla aynı güçlendirmede duramaz. Şeridin
@@ -11284,17 +11378,17 @@ const Game = {
       notes.push(`✖️ Kalıcı Çarpan: tüm açılımlara kalıcı +${UP_VAL.carpan}x`);
     } else if (key === 'altinDamar') {
       s.permRawBonus = round2((s.permRawBonus || 0) + UP_VAL.altinDamar);
-      notes.push(`💎 Altın Damar: her açılımın ham puanı kalıcı +%${Math.round(s.permRawBonus * 100)}`);
+      notes.push(`💎 Mihenk Taşı: her açılımın ham puanı kalıcı +%${Math.round(s.permRawBonus * 100)}`);
     } else if (key === 'bileme') {
       s.permComboBonus = UP_VAL.bileme;
-      notes.push(`🔩 Bileme Taşı: bir turda 2+ grup açtığında +${UP_VAL.bileme.toFixed(1)}x`);
+      notes.push(`🔩 Çift Hançer: bir turda 2+ grup açtığında +${UP_VAL.bileme.toFixed(1)}x`);
     } else if (key === 'uzunSoluk') {
       s.permTurns = (s.permTurns || 0) + UP_VAL.uzunSoluk;
       if (s.status === 'playing') s.maxTurns = 4 + s.permTurns;
-      notes.push(`⏱ Uzun Soluk: her raund artık ${4 + s.permTurns} tur`);
+      notes.push(`⏱ Cep Saati: her raund artık ${4 + s.permTurns} tur`);
     } else if (key === 'sigorta') {
       s.sellFull = true;
-      notes.push(`🛡 Sigorta Poliçesi: bundan sonra jokerler alış fiyatının %${Math.round(SIGORTA_RATE * 100)}'ine satılır`);
+      notes.push(`🛡 Sigorta: bundan sonra jokerler alış fiyatının %${Math.round(SIGORTA_RATE * 100)}'ine satılır`);
     } else if (key === 'ikinciSans') {
       s.secondChance = 1;
       s.secondChanceTaken = true;   // Grup E (P22): bir daha teklif edilmez
@@ -11320,10 +11414,10 @@ const Game = {
       const best = cand.sort((a, b) => order.indexOf(b.rarity) - order.indexOf(a.rarity))[0];
       if (best) {
         best.runLong = true;
-        notes.push(`🔮 Ustanın Mührü: ${best.name} artık yaşlanmıyor — run boyu senin`);
+        notes.push(`🔮 Ebedi Mühür: ${best.name} artık yaşlanmıyor — run boyu senin`);
       } else {
         gainCoins(s, 20);
-        notes.push('🔮 Ustanın Mührü: mühürlenecek joker yok — +20 coin');
+        notes.push('🔮 Ebedi Mühür: mühürlenecek joker yok — +20 coin');
       }
     } else if (key === 'cekis') {
       s.permDraw = (s.permDraw || 0) + UP_VAL.cekis;
@@ -11339,14 +11433,14 @@ const Game = {
       if (this.shopJokerSlots() < SHOP_JOKER_MAX) {
         s.extraShopSlots = (s.extraShopSlots || 0) + UP_VAL.raf;
         this._addShopSlotNow();   // mevcut store'a da hemen 1 raf (his: anında etki)
-        notes.push(`🏪 Eskici Rafı: joker rafı artık ${this.shopJokerSlots()} kart (tavan ${SHOP_JOKER_MAX})`);
+        notes.push(`🏪 Vitrin: joker rafı artık ${this.shopJokerSlots()} kart (tavan ${SHOP_JOKER_MAX})`);
       } else if (this.shopExtraSlots() < SHOP_EXTRA_MAX) {
         s.extraRowSlots = (s.extraRowSlots || 0) + UP_VAL.raf;
         this._addExtraSlotNow();
-        notes.push(`🏪 Eskici Rafı: değnek/paket rafı artık ${this.shopExtraSlots()} kart (tavan ${SHOP_EXTRA_MAX})`);
+        notes.push(`🏪 Vitrin: değnek/paket rafı artık ${this.shopExtraSlots()} kart (tavan ${SHOP_EXTRA_MAX})`);
       } else {
         gainCoins(s, 10);
-        notes.push('🏪 Eskici Rafı: iki raf da tavanda — +10 coin');
+        notes.push('🏪 Vitrin: iki raf da tavanda — +10 coin');
       }
     } else if (key === 'kasa') {
       gainCoins(s, UP_VAL.kasaNow);   // GRUP I (P20): 25 → 40
@@ -11354,7 +11448,7 @@ const Game = {
       notes.push(`💰 Coin Kasası: +${UP_VAL.kasaNow} coin ve her raund sonunda kalıcı +${UP_VAL.kasaPer} coin`);
     } else if (key === 'tilsimU') {
       s.permIslekReduce = round2((s.permIslekReduce || 0) + UP_VAL.tilsim);   // GRUP I: %5 → %8 · P42: %8 → %10
-      notes.push(`🧿 Nazar Boncuğu: işlek riski kalıcı -%${Math.round(s.permIslekReduce * 100)}`);
+      notes.push(`🧵 Kırmızı İp: işlek riski kalıcı -%${Math.round(s.permIslekReduce * 100)}`);
     } else if (key === 'usta') {
       s.carpanScale = 1;
       notes.push('🀄 Usta Eli: grup sayın artık çarpan tablosunda iki kat sayılıyor');
@@ -11411,8 +11505,8 @@ const Game = {
     const s = this.state;
     const items = [];
     /* denetim3 #30 (kullanıcı: "joker rafı en çok 4 olabilir, 5-6'ya çıkıp taşıyor") — Kumarhane'nin
-       stage sonu bonusu (+2) ve Eskici Rafı ile birlikte de raf SHOP_JOKER_MAX'ı (4) geçmez */
-    const slotCount = Math.min(SHOP_JOKER_MAX, this.shopJokerSlots()   // 2 taban, tavan 3 (Eskici Rafı) — P51
+       stage sonu bonusu (+2) ve Vitrin ile birlikte de raf SHOP_JOKER_MAX'ı (4) geçmez */
+    const slotCount = Math.min(SHOP_JOKER_MAX, this.shopJokerSlots()   // 2 taban, tavan 3 (Vitrin) — P51
       + (runModeOf(s).storeBonus || 0));   // P58 · Kumarhane: tek, büyük store
     let pool = this.jokerPool(d => d.rarity !== 'epic');
     // Trainer: opsiyonel store filtresi — yalnız seçilen jokerler çıkabilir
@@ -11526,7 +11620,7 @@ const Game = {
     const stageBonus = Math.min(PACK_STAGE_CAP,
       PACK_STAGE_BONUS * Math.max(0, (s.stage || 1) - 1));
     /* P67 — paketler GARANTİ: her tür bir kez (verecek şeyi kalmayan tür
-       hariç); Eskici Rafı'yla açılan fazladan slot rastgele bir türün
+       hariç); Vitrin'le açılan fazladan slot rastgele bir türün
        İKİNCİ paketidir. `chance`/`stageBonus` artık yalnız eski kayıt
        uyumu için tanımlı, üretimde kullanılmaz. */
     void stageBonus;
@@ -11764,7 +11858,7 @@ const Game = {
       /* 1. raund açılış jokerleriyle zaten kurulmuştu (oyuncu henüz elini
          görmedi): yeni kadroyla BAŞTAN kurulur — raund başı etkileri ve
          deste jokerinin taşı doğru jokerden gelsin. */
-      if (s.stage === 1 && s.roundInStage === 1 && s.turn <= 1) this._startRound();
+      if (s.stage === 1 && s.roundInStage === 1 && s.turn <= 1 && s.status === 'playing') this._startRound();
       return { ok: true, got, landed: sym };
     }
     if (where === 'pack') {
@@ -11910,10 +12004,6 @@ const Game = {
   _grantPackOption(opt, cap) {
     const s = this.state;
     if (!opt) return null;
-    if (opt.type === 'totem') {   // LANETLİ BOYUT — totem slot kaplamaz, her zaman alınır
-      const got = this.grantTotem(opt.key);
-      return got ? { ...opt } : null;
-    }
     /* GRUP N (P20) — YER YOKSA ÖDÜL KAYBOLMAZ, COİN'E ÇEVRİLİR.
        Eskiden burada `null` dönülüyordu; `buyPack` da bunu "paket boş"
        sayıp satışı iptal ediyordu. Bu, envanteri dolu oyuncunun paketi
@@ -12252,24 +12342,17 @@ const Game = {
     };
     switch (key) {
       case 'kanSozlesmesi': {
-        if (s.status !== 'playing' || this.isFinalStage()) return { ok: false, error: 'Kan Sözleşmesi raund içinde imzalanır.' };
+        if (s.status !== 'playing' || (this.isFinalStage() && this.isBossRound())) return { ok: false, error: 'Kan Sözleşmesi raund içinde imzalanır.' };
         if (!target || (target.choice !== 'easy' && target.choice !== 'hard')) return { ok: false, needsTarget: 'pact' };
         if (target.choice === 'easy') {
           s.target = niceTarget(s.target * (1 - CURSED2.kanEasy));
-          this._curseAdd(1); this._bedelPaid();
+          this._curseAdd(1);
         } else {
           s.target = niceUp(s.target, s.target * (1 + CURSED2.kanHard));
           s.bloodPact = { round: s.roundSerial, hard: true };
         }
         consume();
         return { ok: true, note: target.choice === 'easy' ? `🩸 Kan Sözleşmesi: hedef ${s.target}, lanet +1` : `🩸 Kan Sözleşmesi: hedef ${s.target} — kazanırsan 2× coin + lanetli eşya` };
-      }
-      case 'kaderIpi': {
-        if (s.status !== 'playing' || s.phase !== 'meld' || s.godPick) return { ok: false, error: 'Kader İpi açılım aşamasında çekilir.' };
-        s.godPick = { n: 1, fate: true };
-        s.noDrawNext = true;
-        this._curseAdd(1); this._bedelPaid(); consume();
-        return { ok: true, note: '🧵 Kader İpi: desteden istediğin taşı seç (sonraki tur çekiş yok, lanet +1)' };
       }
       case 'ruhAynasi': {
         const j = s.jokers.find((x) => x.id === target?.jokerId);
@@ -12286,52 +12369,55 @@ const Game = {
         return { ok: true, note: `⏳ Kıyamet Saati: ilk ${CURSED2.kiyametLock} tur açılım yok, son tur ×${CURSED2.kiyametK}` };
       }
       case 'boyutYirtigi': {
-        if (s.status !== 'playing' || s.phase !== 'meld') return { ok: false, error: 'Boyut Yırtığı açılım aşamasında açılır.' };
-        const back = s.hand.filter((t) => !t.fossil && !t.kabus && !t.hidra);
-        const n = back.length;
-        s.hand = s.hand.filter((t) => !back.includes(t));
-        for (const t of back) { delete t.slot; s.deck.splice(Math.floor(this.rng() * (s.deck.length + 1)), 0, t); }
-        const drawn = s.deck.splice(0, n);
-        s.hand.push(...drawn);
-        const pool = drawn.filter((t) => this._rotOk(t) && !t.rot);
-        for (let k = 0; k < CURSED2.yirtikRot && pool.length; k++) {
-          const t = pool.splice(Math.floor(this.rng() * pool.length), 1)[0];
-          t.rot = true; t.rotBorn = s.turn - 1;   // Olgun
-        }
+        if (s.status !== 'playing') return { ok: false, error: 'Boyut Yırtığı yalnız raund içinde açılır.' };
         s.target = niceTarget(s.target * (1 - CURSED2.yirtikCut));
         s.permHandBonus = (s.permHandBonus || 0) - 1;
-        s.handSnapshot = s.hand.map((t) => ({ id: t.id, face: `${COLOR_TR[t.color] || t.color} ${t.number}` }));   // el denetimi yeni elle başlar
         consume();
-        return { ok: true, note: `🌀 Boyut Yırtığı: yeni el, hedef ${s.target}, run boyu el 1 taş eksik` };
+        return { ok: true, note: `🌀 Boyut Yırtığı: hedef ${s.target}, run boyu el 1 taş eksik` };
+      }
+      case 'kanKadehi': {
+        if (!this.lanetliOn() || s.status !== 'playing') return { ok: false, error: 'Kan Kadehi yalnız raund içinde içilir.' };
+        const tiles = s.hand.filter((t) => t.curseTile);
+        if (!tiles.length) return { ok: false, error: 'Elinde Lanet Taşı yok.' };
+        for (const t of tiles) this._takeTile(t, 'kan kadehi');
+        const c = CURSED.kadehPer * tiles.length;
+        gainCoins(s, c); this._curseAdd(1); consume();
+        return { ok: true, note: `Kan Kadehi: ${tiles.length} Lanet Taşı yok oldu, +${c} coin, lanet +1` };
+      }
+      case 'lanetKalbi': {
+        if (!this.lanetliOn() || s.status !== 'playing') return { ok: false, error: 'Lanet Kalbi yalnız raund içinde çalışır.' };
+        if (s.kalpRound === s.roundSerial) return { ok: false, error: 'Lanet Kalbi bu raund zaten atıyor.' };
+        s.kalpRound = s.roundSerial;
+        consume();
+        return { ok: true, note: 'Lanet Kalbi: bu raund Lanet Taşları okey gibi, raund sonunda lanet +1' };
+      }
+      case 'ebediAlev': {
+        if (s.status !== 'playing' || s.roundOpenDone) return { ok: false, error: 'Ebedi Alev raundun ilk açılımından önce yakılır.' };
+        if (s.alevRound === s.roundSerial) return { ok: false, error: 'Ebedi Alev bu raund zaten yanıyor.' };
+        s.alevRound = s.roundSerial;
+        this._curseAdd(1); consume();
+        return { ok: true, note: `🔥 Ebedi Alev: bu raundun ilk açılımı ×${CURSED.alevK}, lanet +1` };
       }
       case 'sessizCan': {
-        if (!this.lanetliOn() || s.status !== 'playing' || this.isBossRound() || this.isFinalStage())
-          return { ok: false, error: 'Sessiz Çan yalnız boss olmayan bir raundda çalınır.' };
-        if (this.isSilent(s.stage, s.roundInStage)) return { ok: false, error: 'Bu raund zaten Sessiz.' };
-        if (!s.silent || s.silent.stage !== s.stage) s.silent = { stage: s.stage, rics: [] };
-        s.silent.rics.push(s.roundInStage);
-        s.target = this.targetFor(s.stage, s.roundInStage);
+        if (!this.lanetliOn() || s.status !== 'playing') return { ok: false, error: 'Sessiz Çan yalnız raund içinde çalınır.' };
+        if (s.canRound === s.roundSerial) return { ok: false, error: 'Sessiz Çan bu raund zaten çaldı.' };
+        const was = { kisa: this.curseRule('kisaGece'), okeysiz: this.curseRule('okeysiz') };
+        s.canRound = s.roundSerial;
+        if (was.kisa && s.kisaCut) { s.maxTurns += s.kisaCut; s.kisaCut = 0; }   // Kısa Gece susar: kesilen tur geri gelir
+        if (was.okeysiz) this._markOkeyTiles();                               // Okeysiz susar: okey geri döner
         consume();
-        return { ok: true, note: `🔕 Sessiz Çan: bu raund Sessiz — hedef ${s.target}` };
+        return { ok: true, note: 'Sessiz Çan: bu raund lanet eşikleri susuyor, raund sonunda lanet +1' };
       }
       case 'kemikler': {
         if (s.status !== 'playing') return { ok: false, error: 'Kemikler yalnız raund içinde atılır.' };
         for (const t of s.hand) {
-          if (t.jokerTile || t.fakeOkey || t.special || this.isOkeyTile(t)) continue;
+          if (t.jokerTile || t.fakeOkey || t.special || t.curseTile || this.isOkeyTile(t)) continue;
           const d = Math.floor(this.rng() * (2 * CURSED.kemiklerShift + 1)) - CURSED.kemiklerShift;
           if (t.tmpOrig == null) t.tmpOrig = t.number;   // raund sonunda geri döner (deste bozulmasın)
           t.number = Math.max(1, Math.min(13, t.number + d));
         }
-        this._curseAdd(1); this._bedelPaid(); consume();
+        this._curseAdd(1); consume();
         return { ok: true, note: '🦴 Kemikler atıldı: taşların ±2 kaydı, lanet +1' };
-      }
-      case 'curukAsi': {
-        if (s.status !== 'playing') return { ok: false, error: 'Çürük Aşı yalnız raund içinde vurulur.' };
-        for (const t of s.hand) if (t.rot && !t.junk && t.rotBorn != null) t.rotBorn = Math.min(s.turn, t.rotBorn + 1);
-        const pool = s.deck.filter((t) => this._rotOk(t) && !t.rot);
-        for (let k = 0; k < CURSED.asiAdd && pool.length; k++) pool.splice(Math.floor(this.rng() * pool.length), 1)[0].rot = true;
-        consume();
-        return { ok: true, note: '💉 Çürük Aşı: çürüklerin saati 1 tur geri, desteye 2 Çürük Taş' };
       }
       case 'kumbara':
         gainCoins(s, KUMBARA_COIN); consume();
@@ -12889,7 +12975,6 @@ const Game = {
   },
   isMoonTile(t) { return isMoonTile(t); },
   moonFullNow() { return moonFullNow(); },
-  moonIconNow() { return moonFullNow() ? '🌕' : '🌙'; },
 
   /* Geri alınan kombinasyonun taşları ele döner (P57'deki dünya ayrımı kalktı) */
   _toWorld(tiles) {
@@ -13210,7 +13295,7 @@ const Game = {
      (tooltip'ten "Sat" → sonra "Satın Al"). Takas yeni bir ekonomi değil,
      o iki adımın tek düğmeye inmiş hâlidir; başka bir fiyat koymak aynı
      sonucu iki farklı fiyattan satmak olurdu. Bu yüzden satış yolu tek
-     kalır: `sellJoker` çağrılır — Sigorta Poliçesi (`sellFull`), satış
+     kalır: `sellJoker` çağrılır — Sigorta (`sellFull`), satış
      kilidi (`noSell`) ve coin sayaçları kendiliğinden doğru işler.
      MADDE E7'nin takası ise bilerek DAHA PAHALIDIR (sat+al yolundan
      yukarıda); orada satın alınan şey karttır değil, ERİŞİMDİR.
@@ -13705,7 +13790,7 @@ const Game = {
      Değnek envanteri eskiden tek yönlüydü: alınır, kullanılır, başka çıkışı
      yoktu. Envanter 2-4 slotluk dar bir yer olduğu için "işime yaramayan
      değnek" bir slotu run boyunca ölü tutuyordu. Artık satılabilir.
-     ⚠ Sigorta Poliçesi (`sellFull`) DEĞNEKLERE İŞLEMEZ — joker satışını
+     ⚠ Sigorta (`sellFull`) DEĞNEKLERE İŞLEMEZ — joker satışını
      alış fiyatına eşitleyen o yükseltme, Anarşist indirimiyle birleşince
      değnekte koşulsuz kâr eden bir al-sat döngüsü doğururdu. */
   consumSellPrice(key) {
@@ -13792,7 +13877,8 @@ const Game = {
      (3-5-8-12) ayrıca kalibre edilmiştir.
      ========================================================================== */
   modePrice(n) {
-    const m = runModeOf(this.state).priceMult * (this.hasTotem('kanKadehi') ? CURSED.kadehPrice : 1);   // Kan Kadehi: fiyatlar %25 artar
+    /* LANETLİ RUN eşik 3 — Kan Pazarı: store fiyatları +%30 */
+    const m = runModeOf(this.state).priceMult * (this.curseRule('kanPazari') ? 1 + CURSE.kanPazari : 1);
     return m === 1 ? n : Math.max(1, Math.ceil(n * m));
   },
 
@@ -14255,7 +14341,7 @@ if (typeof module !== 'undefined') {
     LADY_REFILL_TO, LADY_STAR_MULT, LADY_USES, STAR_SCORE_KEYS, overshootBonus, stageCoinScale,
     COIN_BASE_NORMAL, COIN_BASE_BOSS, NOMELD_PEN_NORMAL, NOMELD_PEN_BOSS,
     CIFT_EXTRA_STEP, BETS, BET_KEYS, KATLA, RUN_MODES,
-    SIDE_BETS, SIDE_KEYS, SIDE_STAKE, BJ, bjValue, CURSE, ROT, SILENT, ALTAR, CURSED, CURSED2, TOTEM_DEFS, TAKAS, FAL, COCUK, OYUNCAK, FIS_USTASI_MULT, RULET_HIT, RULET_MISS, RULET_PER, KRUPIYE_MULT, KRUPIYE_SAFE_PERM, MARTINGALE_CAP, MARTINGALE_PERM, HILELI_ZAR_BASE, HILELI_ZAR_GROW, SANSLI_ZAR_MIN, UC_PEEK_COST, AY_WELL_SIZE, AY, moonFillIcon, isMoonTile,
+    SIDE_BETS, SIDE_KEYS, SIDE_STAKE, BJ, bjValue, CURSE, LMAP, ALTAR, LEVENT, CURSED, CURSED2, COCUK, OYUNCAK, FIS_USTASI_MULT, RULET_HIT, RULET_MISS, RULET_PER, KRUPIYE_MULT, KRUPIYE_SAFE_PERM, MARTINGALE_CAP, MARTINGALE_PERM, HILELI_ZAR_BASE, HILELI_ZAR_GROW, SANSLI_ZAR_MIN, UC_PEEK_COST, AY_WELL_SIZE, AY, moonFillIcon, isMoonTile,
     CONSUMABLES, MAX_CONSUMABLES, SPECIAL_TILES, SPECIAL_MAX_COPIES, TOTAL_STAGES, handSizeFor, MAX_HAND,
     RACK_COLS,
     CARPAN_TABLE, STAGE_TARGETS, UPGRADE_DEFS, PACK_DEFS, PACK_MAX_SLOTS, TUCCAR_MAX_REFUSE,

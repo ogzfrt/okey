@@ -388,38 +388,8 @@ body::before {
   background: var(--cs-art) no-repeat center / 100% 100%;
   image-rendering: pixelated;
 }
-.consum-card .c-body { flex: 1; min-width: 0; }
-.consum-card .c-body b { font-size: 12px; display: block; }
-.consum-card .c-body span { font-size: 10px; color: #9a9abc; line-height: 1.3; display: block; }
-.consum-card .c-use {
-  background: none;
-  border: 1px solid #4a4a72;
-  color: #2ecc71;
-  border-radius: 7px;
-  font-size: 11px;
-  font-weight: 700;
-  padding: 3px 8px;
-  cursor: pointer;
-  flex-shrink: 0;
-}
-.consum-card .c-use:hover { border-color: #2ecc71; }
 /* Grup C (P22) — değnek satış butonu: Kullan ile aynı kalıp, altın renk.
    Yalnız store açıkken çizilir (bkz. ui.js consumCard). */
-.consum-card .c-sell {
-  background: none;
-  border: 1px solid #4a4a72;
-  color: #e6b422;
-  border-radius: 7px;
-  font-size: 11px;
-  font-weight: 700;
-  padding: 3px 8px;
-  cursor: pointer;
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-}
-.consum-card .c-sell:hover { border-color: #e6b422; }
 .store-item.r-consum { border-top-color: #2ecc71; }
 /* Grup K — hedefli tüketilebilir: taş seçme modu vurgusu */
 .consum-card.picking {
@@ -427,7 +397,6 @@ body::before {
   box-shadow: 0 0 10px rgba(46, 204, 113, .45);
   animation: consumPulse 1.1s ease-in-out infinite;
 }
-.consum-card.picking .c-use { color: #e74c3c; }
 @keyframes consumPulse {
   0%, 100% { box-shadow: 0 0 6px rgba(46, 204, 113, .3); }
   50% { box-shadow: 0 0 14px rgba(46, 204, 113, .6); }
@@ -1063,16 +1032,8 @@ body::before {
 .isleme-btn:disabled { opacity: .4; cursor: default; }
 .isleme-btn:hover:not(:disabled) { transform: translateX(-50%) scale(1.08); }
 .tile.isleme-tile { box-shadow: 0 0 0 2px var(--gold), 0 3px 6px rgba(0,0,0,.4); }
-.isleme-undo {
-  background: transparent;
-  border: 1px dashed #56568a;
-  color: #a5a5c8;
-  border-radius: 8px;
-  font-size: 11px;
-  padding: 4px 8px;
-  cursor: pointer;
-  align-self: center;
-}
+/* önizlenen (henüz eklenmemiş) taş: koyulaşmış, kesikli altın çerçeve (saydamlık değil: Unity birebir çizebilsin) */
+.tile.isleme-ghost { filter: brightness(.55); outline: 2px dashed #E6BE4E; outline-offset: 1px; pointer-events: none; }
 
 /* Upgrade overlay stilleri kaldirildi (playtest 3) —
    stage yukseltmeleri artik otomatik verilir, secim ekrani yok */
@@ -1102,7 +1063,6 @@ body::before {
   animation: epicPulse 2.2s ease-in-out infinite;
   gap: 2px;
 }
-.tile.deck-joker .dj-icon { font-size: calc(var(--tw) * .34); line-height: 1; }
 .tile.deck-joker .dj-name {
   font-size: calc(var(--tw) * .155);
   font-weight: 800;
@@ -1116,19 +1076,6 @@ body::before {
   -webkit-box-orient: vertical;
 }
 
-/* ---------- Ozel Normal Taslar (GDD 6.5c) ---------- */
-.tile.sp-altin {
-  box-shadow: 0 0 0 2px #F5A623, 0 0 12px rgba(245,166,35,.6), 0 3px 6px rgba(0,0,0,.4);
-  background: linear-gradient(160deg, #fff8e0 0%, #ffedb3 55%, #f5d87a 100%);
-}
-.tile.sp-gumus {
-  box-shadow: 0 0 0 2px #B0B8C1, 0 0 12px rgba(176,184,193,.7), 0 3px 6px rgba(0,0,0,.4);
-  background: linear-gradient(160deg, #ffffff 0%, #e8ecf1 55%, #c9d2dc 100%);
-}
-.tile.sp-yankiTasi {
-  box-shadow: 0 0 0 2px #1abc9c, 0 0 12px rgba(26,188,156,.55), 0 3px 6px rgba(0,0,0,.4);
-  background: linear-gradient(160deg, #eafffa 0%, #d0f5ec 55%, #a8e6d8 100%);
-}
 /* Grup J: eski "gri filtre + halka" temsili kaldırıldı — taşlaşmış taşın
    kendi Figma çizimi var (dosyanın altındaki .tile.stoned bloğu). */
 
@@ -1159,7 +1106,6 @@ body::before {
 #crimsonPeek .tile:hover { transform: none; }
 #crimsonPeek .tile .num { font-size: 17px; }
 #crimsonPeek .tile .dot { width: 5px; height: 5px; margin-top: 3px; }
-#crimsonPeek .tile.deck-joker .dj-icon { font-size: 13px; }
 #crimsonPeek .tile.deck-joker .dj-name { font-size: 6px; }
 
 /* ---------- Kompakt store kartlari (aciklama tooltipte) ---------- */
@@ -1209,11 +1155,16 @@ body::before {
 }
 #terziPick .tp-box p, #okeySlotPick .tp-box p { color: #9a9abc; font-size: 12.5px; margin: 8px 0 14px; }
 #terziPick .tp-row, #okeySlotPick .tp-row { display: flex; gap: 10px; justify-content: center; }
+/* seçenek düğmeleri sığmazsa alt satıra geçer (iki "Kırmızı 5" düğmesi kutunun iç payına taşıyordu) */
+#terziPick .tp-row:not(:has(.tp-color)) { flex-wrap: wrap; }
+#terziPick .tp-row:has(.tp-color) { gap: 8px; }
 #terziPick .tp-color, #okeySlotPick .tp-color {
-  padding: 10px 16px;
+  padding: 10px 10px;
   border-radius: 10px;
   border: 2px solid transparent;
-  font-weight: 800;
+  /* düğme yazısı sistem fontuna (Arial) düşüyordu — oyunun her yazısı Okey Pixel; Okey Pixel daha geniş,
+     dört renk kutuya sığsın diye yazı 12px, iç pay ve aralık daraltıldı */
+  font: 800 12px/1 var(--gm-font);
   cursor: pointer;
   color: #fff;
 }
@@ -1320,6 +1271,8 @@ body::before {
   font: 700 24px/1 var(--gm-font); color: #22384A; cursor: pointer; box-shadow: 0 6px 0 #22384A;
   touch-action: manipulation; user-select: none;
 }
+/* "Davul" 24 px'te yuvarlak düğmenin iç genişliğinin (124 px) 118 px'ini kaplayıp kenarlara değiyordu — 20 px */
+#ritimOv .rt-pad { font-size: 20px; }
 #ritimOv .rt-pad:active { transform: translateY(3px); box-shadow: 0 3px 0 #22384A; }
 #ritimOv .rt-pad.hit { animation: rtHit .18s ease-out; }
 @keyframes rtHit { 0% { transform: scale(.92); filter: brightness(1.25); } 100% { transform: none; filter: none; } }
@@ -1383,7 +1336,6 @@ body::before {
   color: #ededf2;
   text-align: left;
 }
-#fuzyonPick .fz-opt span { display: block; font-size: 10px; color: #8f8fb4; margin-top: 2px; }
 #fuzyonPick .fz-opt:hover { border-color: #9B59B6; }
 #fuzyonPick .fz-opt.picked { border-color: var(--gold); box-shadow: 0 0 12px rgba(245,166,35,.4); }
 /* PLAYTEST 26 · GRUP E1 — "Seçimi Geri Al". Yalnız 1. adım seçildikten
@@ -1458,7 +1410,6 @@ body::before {
 .panel-title span { color: #5A6B7E; }
 .joker-slot-empty { border-color: #C9D4DF; }
 .consum-card { background: #fff; border-color: var(--line); }
-.consum-card .c-body span { color: var(--muted); }
 .joker-tile { box-shadow: 0 3px 7px rgba(34,56,74,.28), inset 0 1px 0 #fff; }
 /* ÇİZİMLİ BOSS JOKER KARTI — KABUKSUZ VE TAM BOYUT.
    Bu blok `.joker-tile.r-*` kurallarından SONRA durur: aynı özgüllükteki
@@ -1518,7 +1469,6 @@ body::before {
 .combo-tag { color: var(--muted); }
 .combo.locked { border-color: #D3DCE4; }
 .combo.locked .combo-tag { color: var(--soft); }
-.isleme-undo { border-color: #B9C6D4; color: #62788D; }
 
 /* ---------- Butonlar ---------- */
 .btn.sort { background: #fff; border-color: #C9D4DF; color: #44576B; }
@@ -1592,7 +1542,6 @@ body::before {
 #fuzyonMenu .tp-box { background: #fff; border-color: var(--line); }
 #fuzyonMenu p { color: var(--muted); }
 #fuzyonPick .fz-opt { background: #FBFCFE; border-color: var(--line); border-left-width: 5px; color: var(--ink); }
-#fuzyonPick .fz-opt span { color: var(--muted); }
 #okeyBanner { background: rgba(30,45,60,.5); }
 #okeyBanner .ob-box { background: #fff; border-color: var(--gold); box-shadow: 0 20px 60px rgba(34,56,74,.3); }
 #okeyBanner .ob-sub { color: var(--muted); }
@@ -1753,15 +1702,6 @@ html, body { height: 100%; overflow: hidden; }
 .okey-mini.yellow { color: var(--c-yellow); }
 .okey-mini.black { color: var(--c-black); }
 
-/* ---------- Hipnotize tas (madde 20) ---------- */
-.tile.hipno {
-  box-shadow: 0 0 0 3px #9B59B6, 0 0 16px rgba(155,89,182,.8), 0 3px 6px rgba(0,0,0,.4);
-  animation: hipnoSwirl 1.4s ease-in-out infinite;
-}
-@keyframes hipnoSwirl {
-  0%, 100% { box-shadow: 0 0 0 3px #9B59B6, 0 0 10px rgba(155,89,182,.6), 0 3px 6px rgba(0,0,0,.4); }
-  50%      { box-shadow: 0 0 0 3px #C39BD3, 0 0 22px rgba(155,89,182,1), 0 3px 6px rgba(0,0,0,.4); }
-}
 
 /* Ozel tastaki gorunurluk asagida, `content: none` blogunun ARDINDA
    geri aciliyor (bkz. "MIKNATIS ozel tasta da gorunur"). */
@@ -2414,12 +2354,8 @@ body::before { border-color: var(--swoosh); }
   flex-direction: column; align-items: stretch; gap: 4px; padding: 6px 7px;
   min-height: 0;
 }
-#storeSide #storeConsumRow .consum-card .c-body span { display: none; }
-#storeSide #storeConsumRow .consum-card .c-body b { font-size: 11px; line-height: 1.15; }
 #storeSide #storeConsumRow .consum-card .c-icon { font-size: 16px; }
 #storeSide #storeConsumRow .consum-card .c-icon.cs-art { width: 30px; height: 41px; margin: 0 auto; }
-#storeSide #storeConsumRow .consum-card .c-use { padding: 3px 0; font-size: 10px; width: 100%; }
-#storeSide #storeConsumRow .consum-card .c-sell { padding: 3px 0; font-size: 10px; width: 100%; justify-content: center; }
 #storeMain {
   flex: 1;
   min-width: 0;
@@ -3028,6 +2964,18 @@ body.menu-open #app {
   box-shadow: none;
   image-rendering: pixelated;
 }
+/* Gizli paket kartı — Figma STORE_PAKETLER (655:2) çizimi, 81:110 (değnek çizimiyle aynı oran).
+   SVG'lerin en altında kendi silüetinde tek renk taban var: kesirli ölçekte katman aralarından
+   zemin sızmaz, doğal boyda Figma çıktısıyla piksel farkı 0. Yol JS'e yazılmaz (sınıf JS'ten). */
+.store-item .s-ico.ico-pack {
+  border-radius: 0;
+  background: var(--pk-art) no-repeat center / 100% 100%;
+  box-shadow: none;
+  image-rendering: pixelated;
+}
+.pka-special { --pk-art: url('assets/game/pack/special.svg'); }
+.pka-consum  { --pk-art: url('assets/game/pack/consum.svg'); }
+.pka-joker   { --pk-art: url('assets/game/pack/joker.svg'); }
 /* Paket çarkı ve paket sonuç kartındaki küçük yüz. */
 /* GRUP H (2026-09-06) — KUZEY YILDIZI seçim penceresi.
    Gizli paketin "seçimli açılış" kabuğunu (pk-*) kullanır; farkı, kartın
@@ -3063,7 +3011,6 @@ body.menu-open #app {
   background: var(--cs-art) no-repeat center / 100% 100%;
   image-rendering: pixelated;
 }
-.store-item.r-pack      .s-ico { background: radial-gradient(circle at 35% 30%, #FFF6E8, #FCE3BC); box-shadow: inset 0 0 0 2px rgba(230,126,34,.45), 0 2px 6px rgba(34,56,74,.10); }
 
 .s-chips { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; }
 .s-chip {
@@ -3252,17 +3199,6 @@ body.menu-open #app {
   box-shadow: 0 0 0 2px rgba(201,138,12,.45);
 }
 
-/* Asıl deste dışı taşlar — kaynak başına ayrı kenarlık rengi */
-.tile.src-alien   { outline: 2px dashed rgba(120, 200, 130, .85); outline-offset: -3px; }
-.tile.src-revived { outline: 2px dashed rgba(190, 120, 210, .85); outline-offset: -3px; }
-
-/* --- Bungie Gum (Playtest 9 · Grup Q) ---
-   Eski "SABİTLENEN TAŞLAR" kutusunun stilleri SİLİNDİ; artık ayrı bir alan
-   yok. Sakızdan ıstakaya geri dönen taş, normal taş gibi seçilebilir ama
-   nereden geldiği anlaşılsın diye pembe sakız halkası + 🍬 işareti taşır. */
-.tile.bungie-back {
-  box-shadow: 0 0 0 2px #E88FB4, 0 3px 6px rgba(0,0,0,.4);
-}
 
 
 
@@ -3587,7 +3523,6 @@ body.menu-open #app {
 .store-item.r-pack.tone-gold   .s-chip { background: #FBEFD4; border-color: #E6CE94; color: #8A6516; }
 .store-item.r-pack.tone-violet .s-chip { background: #F0E6FB; border-color: #D3BDEE; color: #6A3FA0; }
 .store-item.r-pack.tone-azure  .s-chip { background: #E3EFFB; border-color: #B7D3EF; color: #26608F; }
-.store-item.r-pack .s-ico { font-size: 26px; }
 .s-pack-out { font-size: 11px; line-height: 1.35; color: var(--ink, #22384A); }
 .s-pack-out hr { border: none; border-top: 1px dashed rgba(34,56,74,.18); margin: 5px 0; }
 
@@ -3621,34 +3556,9 @@ body.menu-open #app {
   pointer-events: none;
 }
 
-.tile.bm-bsewn   { outline: 2px solid rgba(142,68,173,.85); outline-offset: -3px; opacity: .78; }
-/* PLAYTEST 18 · GRUP A — TERZİ'NİN İĞNESİ (JOKER) dikişi.
-   Boss varyantından bilerek AYRI okunur: boss dikişi bir CEZA (soluk, düz
-   mor kontur), joker dikişi bir ÖDÜLDÜR (+0.6x) — bu yüzden taş solmaz,
-   kesikli altın-mor "dikiş" konturu alır. */
-.tile.bm-jsewn   { outline: 2px dashed rgba(142,68,173,.95); outline-offset: -3px;
-                   box-shadow: 0 0 0 1px rgba(212,175,55,.55) inset; }
-.tile.bm-binf    { outline: 2px solid rgba(90,160,90,.9);   outline-offset: -3px; filter: grayscale(.45); }
-.tile.bm-bglitch { outline: 2px dashed rgba(230,120,60,.95); outline-offset: -3px; animation: bGlitchOutline 1.6s steps(2) infinite; }
+/* Dikili / Zombi (Enfekte) / Glitch taşın kendi Figma çizimi var (.ta-art). */
 .tile.bm-bff     { box-shadow: 0 0 0 2.5px #8E44AD, 0 0 12px rgba(142,68,173,.5); }
 .tile.bm-bff.bm-done { box-shadow: 0 0 0 2px rgba(142,68,173,.35); }
-/* PLAYTEST 10 (bug) — GLITCH TİTREŞİMİ ARTIK TAŞIN `transform`'UNA DOKUNMAZ.
-   Eski hâli `@keyframes bGlitch { 50% { transform: translateX(1px) } }`
-   idi ve taşın kendisinde SONSUZ çalışıyordu. CSS'te çalışan bir animasyon
-   `transform`'u her author bildiriminden üstün tutar; bu yüzden glitch'li
-   taşta `.tile:hover` ve `.tile.selected` kalkışı (translateY) HİÇ
-   uygulanmıyordu → taş seçiliyor ama görsel olarak hiç tepki vermiyordu,
-   oyuncu "tıklanmıyor" sanıyordu. Titreşim rozete taşındı, taşta yalnız
-   kontur rengi kırpışıyor — görsel kimlik duruyor, etkileşim serbest. */
-@keyframes bGlitch {
-  0%, 100% { transform: none; opacity: 1; }
-  50%      { transform: translateX(1px); opacity: .55; }
-}
-@keyframes bGlitchOutline {
-  0%, 100% { outline-color: rgba(230,120,60,.95); }
-  50%      { outline-color: rgba(230,120,60,.40); }
-}
-
 /* Tüccar BOSS pop-up'ı — reddetme hakkı yok, tonu sert */
 .offer-box.boss-box {
   background: linear-gradient(180deg, #F9F3FC, #F0E4F8);
@@ -3752,28 +3662,15 @@ body.menu-open #app {
    katman hex'leri DÖRDÜNDE DE AYNI — değişen tek şey sayının kendi rengi
    (ör. sarı satırda #E4B70A, bizim '.tile.yellow .num' rengiyle birebir).
    Bu yüzden renk başına ayrı varlık yok, tek şablon yeter.
-   Katman sırası (altta → üstte) ve ölçüleri (81×110 taşta) tasarımdan:
-     color_fba077_1  #FBA077  73×102 @ (4,4)    → ff-face.svg
-     color_e52b56_1  #E52B56  81×110 @ (0,0)    → ff-border.svg   (yırtık kırmızı kontur)
-     color_f3d648_1  #F3D648  81×109 @ (0,1)    → ff-rays.svg     (ışınlar)
-     color_fff5c1_1  #FFF5C1  27× 27 @ (27,68)  → ff-gem-mid.svg
-     color_f5e284_1  #F5E284  35× 34 @ (23,64)  → ff-gem-out.svg
-     color_fffce9_1  #FFFCE9  17× 18 @ (32,72)  → ff-gem-core.svg
-     color_f3d648_2  #F3D648   9× 53 @ (0,0)    → ff-tick-l.svg
-     color_f3d648_3  #F3D648   6×  4 @ (56,0)   → ff-tick-a.svg
-     color_f3d648_4  #F3D648   4×  4 @ (20,0)   → ff-tick-b.svg
-     color_f3d648_5  #F3D648   4×  4 @ (39,0)   → ff-tick-c.svg
-   CSS'te 'background' listesi ÜSTTEN alta yazılır, yani sıra terstir.
-   Yüzde hesabı: konum% = ofset ÷ (kap − görsel), boyut% = görsel ÷ kap.       */
+   2026-11-28 (kullanıcı: "Freedom Fighters taşları kayık duruyor") — taş eskiden 7 ayrı
+   SVG katmanından (yüz, kontur, ışınlar, dört çentik) yüzdeyle ölçeklenerek kuruluyordu.
+   Taş boyu tam sayı olmayınca (ıstakada 70 px → 95.06 px boy) her katman ayrı
+   yuvarlandığından yüz ile kontur arasında zemin rengi bir çizgi açılıyor, çentikler
+   kayıyordu. Artık Figma'nın (LUSORIA 346:2008) sayı DIŞINDAKİ bütün katmanları,
+   mühür ışık topu da dahil, tasarım sırasıyla TEK dosyada: ff-tile.svg. 81×110'da
+   Figma çıktısıyla piksel piksel aynıdır; tek görsel olduğu için kayma olamaz. */
 .tile.ff-mark, .tile.bm-bff {
-  background:
-    url('assets/game/ff-tick-c.svg') no-repeat 50.649%     0 /  4.938%  3.636%,
-    url('assets/game/ff-tick-b.svg') no-repeat 25.974%     0 /  4.938%  3.636%,
-    url('assets/game/ff-tick-a.svg') no-repeat 74.667%     0 /  7.407%  3.636%,
-    url('assets/game/ff-tick-l.svg') no-repeat       0     0 / 11.111% 48.182%,
-    url('assets/game/ff-rays.svg')   no-repeat       0  100% / 100%    99.091%,
-    url('assets/game/ff-border.svg') no-repeat       0     0 / 100%    100%,
-    url('assets/game/ff-face.svg')   no-repeat 50%      50%  / 90.123% 92.727%;
+  background: url('assets/game/ff-tile.svg') no-repeat 0 0 / 100% 100%;
   box-shadow: none !important;
   animation: none;
   z-index: 4;
@@ -4145,15 +4042,6 @@ body.menu-open #app {
   letter-spacing: .04em;
 }
 
-/* Playtest 9 · Grup N — GLITCH jokerinin ÖDÜL glitch'i (boss'un ceza
-   glitch'inden ayrı okunsun: turkuaz kesikli çerçeve, kırmızımsı değil) */
-/* Playtest 10 (bug): titreşim taştan rozete alındı — bkz. bGlitchOutline
-   notu. Taşın `transform`'u serbest kaldı, hover/seçim kalkışı çalışıyor. */
-.tile.bm-bglitchgift { outline: 2px dashed rgba(60,190,200,.95); outline-offset: -3px; animation: bGlitchGiftOutline 1.6s steps(2) infinite; }
-@keyframes bGlitchGiftOutline {
-  0%, 100% { outline-color: rgba(60,190,200,.95); }
-  50%      { outline-color: rgba(60,190,200,.40); }
-}
 
 /* Playtest 9 · Grup O — taşlaşmış taş RENK OLARAK WILD olduğu için sayısı
    renksiz (kurşuni) gösterilir; eski hâli sadece gri filtreydi, taşın hâlâ
@@ -4197,24 +4085,8 @@ body.menu-open #app {
 .combo.isleme-target.gum-closed .combo-tag { color: #C46A96; }
 
 
-/* Playtest 10 · Grup A — ZOMBIE JOKERİNİN enfekte taşı (ÖDÜL tarafı).
-   Boss varyantı (.bm-binf) griye çalan bir CEZA işaretidir; jokerinki ise
-   canlı yeşil bir ödül işaretidir — ikisi bir bakışta ayrılmalıdır. */
-.tile.bm-zinf {
-  outline: 2px dashed rgba(74, 175, 80, .95);
-  outline-offset: -3px;
-  animation: zPulse 1.8s ease-in-out infinite;
-}
-@keyframes zPulse {
-  0%, 100% { outline-color: rgba(74, 175, 80, .95); }
-  50%      { outline-color: rgba(74, 175, 80, .45); }
-}
 
 
-/* Dr. Frankenstein'ın iki ameliyatının yarattığı taşlar. İkisi de
-   "masada üretilmiş" kimliğini paylaşır ama birbirinden ayrılır:
-   dirilen sarı-şimşek, dikilmiş turkuaz. */
-.tile.src-stitched { outline: 2px dashed rgba(26, 188, 156, .95); outline-offset: -3px; }
 
 
 /* Playtest 10 · Grup A — Füzyon seçicisi: otomatik açılış başlığı ve
@@ -4242,18 +4114,8 @@ body.menu-open #app {
 
 /* ============================================================
    PLAYTEST 11 · GRUP F — Pandora varyant taşları
-   Dertli taş yeşil-hastalıklı, armağan taşı altın parıltılı.
+   Hasta taşın kendi Figma çizimi var (.ta-hasta); Pandora'nın armağanı Altın Taş olur.
    ============================================================ */
-.tile.src-plague {
-  outline: 2px solid rgba(106, 168, 79, .95);
-  outline-offset: -3px;
-  filter: saturate(.75) hue-rotate(-8deg);
-}
-.tile.src-gift {
-  outline: 2px solid #E0B950;
-  outline-offset: -3px;
-  box-shadow: 0 0 12px rgba(224, 185, 80, .55), 0 3px 6px rgba(0,0,0,.35);
-}
 
 /* ============================================================
    PLAYTEST 11 · GRUP F — PANDORA'NIN KUTUSU açılış sahnesi
@@ -4622,9 +4484,6 @@ body.game-open #storeScene { transform: none; }
   #storeDeckRow .sd-row { gap: 4px; margin: 4px 0 5px; }
   #storeSide #storeConsumRow { gap: 4px; }
   #storeSide #storeConsumRow .consum-card { padding: 4px 5px; gap: 2px; }
-  #storeSide #storeConsumRow .consum-card .c-body b { font-size: 9.5px; }
-  #storeSide #storeConsumRow .consum-card .c-use { padding: 2px 0; font-size: 9px; }
-  #storeSide #storeConsumRow .consum-card .c-sell { padding: 2px 0; font-size: 9px; }
   #storeMain { padding: 12px 14px; gap: 8px; }
 }
 body.game-open #storeOverlay,
@@ -4904,9 +4763,14 @@ body.game-open #overlay { align-items: center; justify-content: center; }
 .gm-stage .gm-meld .okey-swap-btn {
   font-family: var(--gm-font); font-size: 12px; padding: 3px 7px;
 }
-.gm-stage .gm-meld .isleme-undo {
-  font-family: var(--gm-font); font-size: 12px; padding: 3px 8px;
+/* kullanıcı 2026-12-03 — işlemeyi geri al: eklendiği tepsinin içinde, "+ İşle"nin yerinde */
+.gm-stage #meldArea .isleme-undo {
+  margin-top: 4px; font: 700 12px/1 var(--gm-font); color: var(--gm-light); background: #2A2350;
+  border: 2px solid #8C7BD8; border-radius: 7px; padding: 4px 9px 6px; cursor: pointer; box-shadow: 0 2px 0 rgba(0, 0, 0, .4);
 }
+.gm-stage #meldArea .isleme-undo:hover { filter: brightness(1.12); }
+/* masadaki (bu turun) grupta "Okey'i Al" sistem fontuyla çiziliyordu: her yazı Okey Pixel */
+.gm-stage #combosRow .okey-swap-btn { font-family: var(--gm-font); }
 
 /* ---------- Sağ: joker ızgarası (Figma 210:3732, 211×388) ---------- */
 .gm-stage :is(#jokerPanel, #mapJokerPanel).gm-jokers {
@@ -4972,9 +4836,10 @@ body.game-open #overlay { align-items: center; justify-content: center; }
   font: 700 12px/1 var(--gm-font); color: var(--gm-dark);
 }
 .gm-stage .gm-trays .combo.locked { opacity: .78; }
+/* kullanıcı 2026-12-03 — açılımı geri al: kırmızı yuvarlak rozet (koyu kare anlaşılmıyordu) */
 .gm-stage .gm-trays .combo-x {
-  font-family: var(--gm-font); background: var(--gm-dark); color: var(--gm-light);
-  border: 0; border-radius: 0;
+  font: 700 13px/1 var(--gm-font); background: #E5484D; color: #fff;
+  border: 2px solid #1B1640; border-radius: 50%; box-shadow: 0 2px 0 rgba(0, 0, 0, .4); padding: 0 0 2px;
 }
 
 /* Puan önizlemesi (Figma 210:3744, 260×60) */
@@ -5156,12 +5021,6 @@ body.game-open #overlay { align-items: center; justify-content: center; }
 }
 .gm-stage .gm-sh-body .consum-card .c-icon { font-size: 26px; line-height: 1; }
 .gm-stage .gm-sh-body .consum-card .c-icon.cs-art { width: 36px; height: 49px; }
-.gm-stage .gm-sh-body .consum-card .c-body { text-align: center; width: 100%; }
-.gm-stage .gm-sh-body .consum-card .c-body b { font-size: 10px; line-height: 1.1; }
-.gm-stage .gm-sh-body .consum-card .c-body span { display: none; }
-.gm-stage .gm-sh-body .consum-card .c-use {
-  font-size: 10px; padding: 1px 6px; margin-top: auto; border-radius: 0;
-}
 .gm-stage .gm-sh-body .joker-tile .jt-name { font-size: 11px; line-height: 1.15; }
 /* Kapalıyken slotlar ıstakanın arkasında; tıklanamasınlar */
 .gm-stage .gm-shoulder:not(.open) .gm-sh-body { pointer-events: none; opacity: 0; }
@@ -5369,15 +5228,15 @@ body.game-open #toast { top: 44%; }
 /* Boss adı artık raund çipinde yazıyor — ayrı boss çipi tasarımda YOK */
 .gm-stage .gm-left #bossChip { display: none; }
 
-/* Deste jokeri taşı Figma şablonunu kullanmaz (sayı/mühür yok) — krem yüz
-   şablonundaki mühür deliğinden zemin görünmesin diye düz zemin. */
+/* Deste jokeri taşı Figma şablonunu kullanmaz (sayı/mühür yok): çerçevenin
+   içinde krem degrade. tile-border.svg'nin içi artık dolu (kesirli ölçekte
+   çerçeve ile yüz arasından zemin sızmasın diye) → degrade yüzün yerinde, üstte. */
 .tile.deck-joker {
   background:
-    url('assets/game/tile-border.svg') no-repeat 0 0 / 100% 100%,
-    linear-gradient(180deg, #FFFCEF, #F1E9CE);
+    linear-gradient(180deg, #FFFCEF, #F1E9CE) no-repeat 50% 50% / 90.12% 92.73%,
+    url('assets/game/tile-border.svg') no-repeat 0 0 / 100% 100%;
   background-clip: border-box;
 }
-.tile.deck-joker .dj-icon { color: var(--gm-dark); }
 /* ÇİZİMİ OLAN DESTE JOKERİ — çizim taşın TAMAMIDIR (kullanıcı isteği
    2026-09-10). Özel taştaki kuralın aynısı: varlık kendi çerçevesini
    taşıdığı için taşın krem yüzü, `tile-border.svg` katmanı, çerçevesi ve
@@ -5732,37 +5591,6 @@ body.game-open #toast { top: 44%; }
 .gm-stage #rackRow1 { top: 30px; }
 .gm-stage #rackRow2 { top: 161px; }
 
-/* --- GRUP C: SÜREKLİ EFEKT VEREN JOKERLERİN TAŞ İŞARETİ ---
-   Hipnotizör / Bungie Gum gibi bir taşın üstünde sürekli duran efektler
-   artık taşın DIŞINA taşan bulanık glow değil: taşın kendi dikdörtgen
-   konturuna oturan ince bir çerçeve + o konturun üstünde dönen tek bir
-   ışık. `.tile-fx` ui.js'teki fxOrbit() ile eklenir (::before/::after
-   slotları jokerin emoji rozetinde kullanıldığı için ayrı eleman). */
-.tile.hipno, .tile.bungie-back { box-shadow: none; animation: none; }
-.tile-fx {
-  position: absolute; inset: 0; z-index: 3; pointer-events: none;
-  box-shadow: inset 0 0 0 3px var(--fx-edge);
-}
-.tile-fx > i {
-  position: absolute; left: 0; top: 0;
-  width: 11px; height: 11px; margin: -5px 0 0 -5px;
-  background: var(--fx-lit);
-  box-shadow: 0 0 6px 2px var(--fx-lit), 0 0 2px 1px #FFFFFF;
-  animation: tileOrbit 2.4s linear infinite;
-}
-/* Işık taşın konturunu takip eder: sol üst → sağ üst → sağ alt → sol alt */
-@keyframes tileOrbit {
-  0%   { left: 0;    top: 0; }
-  25%  { left: 100%; top: 0; }
-  50%  { left: 100%; top: 100%; }
-  75%  { left: 0;    top: 100%; }
-  100% { left: 0;    top: 0; }
-}
-.tile-fx.fx-hipno  { --fx-edge: #9B59B6; --fx-lit: #E4C7F2; }
-.tile-fx.fx-bungie { --fx-edge: #E88FB4; --fx-lit: #FFE3EF; }
-.tile-fx.fx-ghost  { --fx-edge: #8FD3E8; --fx-lit: #E6F7FD; }
-/* Seçim/hover geri bildirimi üstte kalsın (Playtest 10 dersi) */
-#rack .tile.selected .tile-fx { box-shadow: inset 0 0 0 3px var(--fx-edge); }
 
 /* --- GRUP D: SAHTE OKEY TAŞINDA "FAKE"/"SAHTE" YAZISI YOK ---
    Yazı ui.js'ten kaldırıldı; sayı da artık yazıya yer açmak için yukarı
@@ -6071,30 +5899,10 @@ body.game-open #toast { top: 44%; }
   background-position: 50% 50%, 50% 53.33%, 50% 50%, 50% 50%, 50% 50%, 50% 50%;
 }
 
-/* --- P52 · GRUP A: FREEDOM FIGHTERS MÜHRÜ (Figma 346:2466) ---------------
-   Dönüşen taşta renkli elmas YOKTUR; yerine üç katlı sarı bir ışık topu
-   durur. `.dot` kabı (taşta 20,60 · 41×42) aynen korunur:
-     #FFF5C1 27×27 @ (27,68) → kapta (7,8)   → ff-gem-mid   (altta)
-     #F5E284 35×34 @ (23,64) → kapta (3,4)   → ff-gem-out   (ortası boş halka)
-     #FFFCE9 17×18 @ (32,72) → kapta (12,12) → ff-gem-core  (üstte)
-   Konumlar yukarıdaki GRUP C ölçümüyle aynı mantıkta: out ve core tam
-   merkezde (50% 50%), mid tasarımda yarım piksel aşağıda (50% 53.33%).
-   ⚠ BU BLOK EN SONDA DURMALI: yukarıdaki P40/GRUP C düzeltmeleri `.dot`u
-   aynı özgüllükle (0,3,0) yeniden yazıyor; daha önce konsaydı onlar kazanır
-   ve mühür yine krem elmas çizilirdi.
-   `background-color` taşın KENDİ yüzü olmalı (#FBA077): yüz SVG'sinde mühür
-   deliği açıktır, aksi hâlde delikten ıstakanın yeşili sızar (bkz. GRUP A/1b). */
-.tile.ff-mark .dot, .tile.bm-bff .dot {
-  background:
-    url('assets/game/ff-gem-core.svg') no-repeat 50% 50%     / 41.463% 42.857%,
-    url('assets/game/ff-gem-out.svg')  no-repeat 50% 50%     / 85.366% 80.952%,
-    url('assets/game/ff-gem-mid.svg')  no-repeat 50% 53.33%  / 65.854% 64.286%;
-  /* ŞEFFAF: mühür kabının 60-63. satırları tasarımda IŞINLARI gösterir
-     (ışın katmanı taşın arka planında, mührün altındadır). Buraya yüz rengi
-     konulsaydı o dört satır orange kalırdı. Yüzün deliklerinden yeşil sızması
-     ayrı bir konudur ve ff-face.svg'nin dolu hâliyle çözüldü. */
-  background-color: transparent;
-}
+/* --- FREEDOM FIGHTERS MÜHRÜ: ışık topu ff-tile.svg'nin içinde (taşın arka planı);
+   `.dot` kabı boş ve saydam kalır. ⚠ BU BLOK EN SONDA DURMALI: yukarıdaki
+   `.tile .dot` kuralları aynı özgüllükle (0,3,0) arka plan yazıyor. */
+.tile.ff-mark .dot, .tile.bm-bff .dot { background: none; }
 .tile.ff-mark .dot::after, .tile.bm-bff .dot::after { content: none; }
 /* Sayının kırmızı konturu (Figma: #E52B56, 1 tasarım pikseli, ortalanmış).
    Kod üreticisi metin konturunu yazmıyor; ölçüm ekran görüntüsünden yapıldı
@@ -6516,8 +6324,6 @@ body.game-open .note-card.out { opacity: 0; transform: translateY(-14px); }
 }
 .gm-stage .gm-sh-body .consum-card .c-icon { font-size: calc(var(--slot-w) * .32); }
 .gm-stage .gm-sh-body .consum-card .c-icon.cs-art { width: calc(var(--slot-w) * .44); height: calc(var(--slot-w) * .6); }
-.gm-stage .gm-sh-body .consum-card .c-body b { font-size: calc(var(--slot-w) * .124); }
-.gm-stage .gm-sh-body .consum-card .c-use { font-size: calc(var(--slot-w) * .124); padding: 1px 5px; }
 .gm-stage .gm-sh-body .joker-tile .jt-name { font-size: calc(var(--slot-w) * .136); }
 
 /* P38 (kullanıcı kararı 2026-09-14) — ÇİZİMLİ DEĞNEK KARTI = YALNIZ ÇİZİM.
@@ -7058,10 +6864,17 @@ body.game-open .note-card.out { opacity: 0; transform: translateY(-14px); }
 .cs-ferman       { --cs-art: url('assets/game/totem/ferman.svg'); }
 .cs-okeyMuhru    { --cs-art: url('assets/game/totem/okey-muhru.svg'); }
 .cs-simyaSisesi  { --cs-art: url('assets/game/totem/altin-vernik.svg'); }
+/* 2026-12-13 — Figma 295:176: 9 lanetli değnek (artık her değneğin çizimi var) */
+.cs-sessizCan     { --cs-art: url('assets/game/totem/sessiz-can.svg'); }
+.cs-kemikler      { --cs-art: url('assets/game/totem/kemikler.svg'); }
+.cs-kanSozlesmesi { --cs-art: url('assets/game/totem/kan-sozlesmesi.svg'); }
+.cs-kanKadehi     { --cs-art: url('assets/game/totem/kan-kadehi.svg'); }
+.cs-ruhAynasi     { --cs-art: url('assets/game/totem/ruh-aynasi.svg'); }
+.cs-kiyametSaati  { --cs-art: url('assets/game/totem/kiyamet-saati.svg'); }
+.cs-ebediAlev     { --cs-art: url('assets/game/totem/ebedi-alev.svg'); }
+.cs-lanetKalbi    { --cs-art: url('assets/game/totem/lanet-kalbi.svg'); }
+.cs-boyutYirtigi  { --cs-art: url('assets/game/totem/boyut-yirtigi.svg'); }
 
-/* Çizimi hazırlanmamış değnek koleksiyonda kart ARKASIYLA durur (boss
-   joker GRUP E kuralı). Ad yazmaz; bilgi hover tooltip'inde tam. */
-.col-cs-card.blank .col-cs-art { --cs-art: url('assets/game/deck-back.svg'); }
 
 /* Koleksiyondaki değnek rafı — özel taş ve boss joker rafıyla AYNI dil:
    kart kabuğu yok, yalnız çizim; ad/açıklama hover'da; ölçü 110 × 150. */
@@ -7204,6 +7017,74 @@ body.game-open .note-card.out { opacity: 0; transform: translateY(-14px); }
 .tile.stoned .dot { display: none; }   /* mühür varlığın içinde çizili */
 .tile.stoned::before { content: none; }
 .tile.stoned .num { color: #C4D4CF !important; }   /* kontur: --sp-num-out */
+.tile.sp-yankiTasi .num { color: #C4D4CF !important; }   /* Su Taşı tek renk (Figma 669:5015): kırık beyaz, kontur #427BC5 */
+
+
+/* ==========================================================================
+   EFEKTLİ TAŞLAR — Figma LUSORIA 275:1054 "Özel_Taşlar_Part_2" (2026-12-10).
+   Her tür TEK çizim (çerçeve + yüz + mühür, sayısız; tek parça satırı y=4866), sayı
+   taşın renginde, konturu türüne göre — özel taşlardaki (.sp-*) kalıbın aynısı.
+   SVG'lerin altında kendi silüetinde tek renk taban var (kesirli ölçekte sızıntı yok).
+   Çizim taşın tamamıdır: şablonun yüz / çerçeve / elmas yuvası çizilmez.
+   ========================================================================== */
+.ta-dikili      { --ta-art: url('assets/game/efekt/dikili.svg');       --sp-num-out: #A456C9; }   /* 668:576 · Dikili Taş */
+.ta-uzayliKopya { --ta-art: url('assets/game/efekt/uzayli-kopya.svg'); --sp-num-out: #F2AAAA; }   /* 668:32 · Uzaylı Kopyası */
+.ta-fosil       { --ta-art: url('assets/game/efekt/fosil.svg');        --sp-num-out: #563218; }   /* 668:9 · Fosil */
+.ta-elma        { --ta-art: url('assets/game/efekt/elma.svg');         --sp-num-out: #2F3332; }   /* 668:19 · Elma */
+.ta-kabus       { --ta-art: url('assets/game/efekt/kabus.svg');        --sp-num-out: #1D1323; }   /* 668:4113 · Kâbus Taşı */
+.ta-hipnoz      { --ta-art: url('assets/game/efekt/hipnoz.svg');       --sp-num-out: #320934; }   /* 677:17 · Transtaki Taş */
+.ta-hasta       { --ta-art: url('assets/game/efekt/hasta.svg');        --sp-num-out: #162B24; }   /* 677:24 · Hasta Taş */
+.ta-ucube       { --ta-art: url('assets/game/efekt/ucube.svg');        --sp-num-out: #B6B285; }   /* 680:38 · Ucube Taş */
+.ta-diriltilmis { --ta-art: url('assets/game/efekt/diriltilmis.svg');  --sp-num-out: #0B1713; }   /* 680:59 · Diriltilmiş Taş */
+.ta-glitch      { --ta-art: url('assets/game/efekt/glitch.svg');       --sp-num-out: #88F697; }   /* 683:1458 · Glitch Taşı */
+.ta-zombie      { --ta-art: url('assets/game/efekt/zombie.svg');       --sp-num-out: #5A6060; }   /* 683:1466 · Zombi / Enfekte Taş */
+.tile.ta-art {
+  background: var(--ta-art) no-repeat 0 0 / 100% 100%;
+  background-color: transparent;
+  border-radius: 0;
+  box-shadow: none;
+  outline: none;
+  filter: none;
+  animation: none;
+}
+.tile.ta-art .dot { display: none; }
+.tile.ta-art::before, .tile.ta-art::after { content: none; display: none; }
+.tile.ta-art .num {
+  -webkit-font-smoothing: antialiased;
+  text-rendering: geometricPrecision;
+  paint-order: stroke fill;
+  -webkit-text-stroke: calc(var(--tw) * .0247) var(--sp-num-out);
+  text-shadow: none;
+}
+/* Elma ve Kâbus okey kopyasıdır: sayı okeyin renginde (okeyin mor sayı kuralı değil) */
+.tile.ta-art.red .num { color: #E74C3C; }
+.tile.ta-art.blue .num { color: #1E88E4; }
+.tile.ta-art.yellow .num { color: #E4B70A; }
+.tile.ta-art.black .num { color: #2C3E50; }
+
+/* BUNGIE GUM SAKIZI — Figma 686:3603: tek taşta 95×124 sakız çerçevesi (taşın 7 px dışına taşar, taşın üstünde);
+   yan yana iki sakızlı taşta aradaki ara parça (sakız_ara, 42×124) iki sakızın da üstünde. */
+.tile.gum .gum-ring {
+  position: absolute; z-index: 4; pointer-events: none;
+  left: calc(var(--tw) * -7 / 81); top: calc(var(--tw) * 1.358 * -7 / 110);
+  width: calc(var(--tw) * 95 / 81); height: calc(var(--tw) * 1.358 * 124 / 110);
+  background: url('assets/game/efekt/sakiz.svg') no-repeat 0 0 / 100% 100%;
+}
+.gum-ara {
+  position: absolute; z-index: 5; pointer-events: none;
+  left: calc(var(--tw) * 68 / 81); top: calc(var(--tw) * 1.358 * -7 / 110);
+  width: calc(var(--tw) * 28 / 81 + var(--gum-gap, 0px)); height: calc(var(--tw) * 1.358 * 124 / 110);
+  background: url('assets/game/efekt/sakiz-ara.svg') no-repeat 0 0 / 100% 100%;
+}
+/* ıstakada ara parçalar taşların üstündeki katmanda (ui.js gumBridges): yeri soldaki taşın kutusu (--gx, --gy) */
+#rack > .gum-layer { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 6; pointer-events: none; }
+#rack > .gum-layer > .gum-ara { left: calc(var(--gx) + var(--tw) * 68 / 81); top: calc(var(--gy) - var(--tw) * 1.358 * 7 / 110); }
+#rack > .gum-layer > .gum-ara.lifted { transform: translateY(-12px); }   /* iki taş birden seçili: #rack .tile.selected ile birlikte kalkar */
+/* yapışık taşlar üstüne gelince birlikte kalkar, eğilmez (ara parça taşlarla hizalı kalsın; ui.js gumHover) */
+#rack .tile.gum.gum-hov:not(.selected),
+#rack > .gum-layer > .gum-ara.gum-hov { transform: translateY(-4px); }
+#rack > .gum-layer > .gum-ara { transition: transform .12s ease; }
+#rack .tile.gum.gum-hov:not(.selected):hover { transform: translateY(-4px); }
 
 
 /* ==========================================================================
@@ -7732,7 +7613,9 @@ body.game-open .note-card.out { opacity: 0; transform: translateY(-14px); }
 }
 #jokerTip .tip-num {
   font-weight: 700;
-  font-size: 1.2em;
+  /* kullanıcı 2026-12-02: 1.2em (19.2px) piksel fontu kesirli ölçekliyordu, sayılar bulanıktı — gövdeyle aynı boy
+     (16px = font pikseli tam 1 ekran pikseli); vurgu kalınlık + altın renkte */
+  font-size: 1em;
   color: var(--tip-num);
   white-space: nowrap;
 }
@@ -8091,9 +7974,7 @@ body.game-open .note-card.out { opacity: 0; transform: translateY(-14px); }
   animation: awPulse 1.2s ease-in-out infinite; }
 .gm-stage .gm-well.aw-dolunay { box-shadow: 0 0 0 2px #FFF2B8, 0 0 22px rgba(255, 236, 160, .9), 0 4px 0 rgba(0, 0, 0, .35); }
 @keyframes awPulse { 50% { box-shadow: 0 0 0 2px #E8EEFF, 0 0 30px rgba(220, 230, 255, 1), 0 4px 0 rgba(0, 0, 0, .35); } }
-/* Dolunay turunda Ay Taşları OKEY: altın-beyaz ay halesi + 🌕 rozeti (okey stili
-   `.tile.okey::after { display: none }` ile rozeti gizliyordu → geri açılır) */
-.tile.moon-tile::after { display: block; }
+/* Dolunay turunda Ay Taşları OKEY: altın-beyaz ay halesi (köşe ay rozeti yok — kullanıcı 2026-10-29) */
 .tile.moon-tile.moon-full { outline: 4px solid #FFF2B8; outline-offset: 1px;
   box-shadow: 0 0 22px 6px rgba(255, 236, 160, .95), 0 3px 6px rgba(0, 0, 0, .35); animation: moonOkey 1.4s ease-in-out infinite; }
 @keyframes moonOkey { 50% { box-shadow: 0 0 34px 10px rgba(255, 246, 200, 1), 0 3px 6px rgba(0, 0, 0, .35); } }
@@ -8116,15 +7997,8 @@ body.game-open .note-card.out { opacity: 0; transform: translateY(-14px); }
 @keyframes dlRise { from { transform: translateY(160px) scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes dlIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { #dolunayFx, #dolunayFx * { animation: none !important; } }
-/* 2026-10-29 — Ay Taşı artık Figma çizimiyle (V1/V2): mavi halka ve köşe ay rozeti Figma'da yok → yalnız Dolunay (okey) turunda */
+/* Ay Taşı Figma çizimiyle (V1/V2) */
 .tile.moon-tile { position: relative; }
-.tile.moon-tile::after {
-  content: attr(data-moon); position: absolute; top: -8px; right: -8px;
-  font-size: 15px; line-height: 1; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .6));
-  pointer-events: none;
-}
-.tile.moon-tile::after { font-size: 18px; top: -10px; right: -10px; z-index: 2; }
-.tile.moon-tile::after { display: none; }   /* 2026-10-29 kullanıcı: köşe ay rozeti hiç yok (Dolunay'da da) */
 
 /* ============================================================
    P61 — KUMARHANE HİSSİ (bahis sahnesi, Katla, jackpot, yan bahis,
@@ -8399,6 +8273,9 @@ body.game-open .note-card.out { opacity: 0; transform: translateY(-14px); }
   padding: 12px; gap: 14px; align-items: stretch; min-height: 176px;
   box-shadow: 0 4px 0 rgba(0, 0, 0, .4);
 }
+/* kullanıcı 2026-12-02: mod değişince pencere büyüyüp küçülmesin — kart her modda aynı boyda (en uzun açıklama Kozmik Run
+   ve istatistik kutusu sığar); kısa açıklama kutunun ortasında kalır, OYNA / Seed / sekmeler / noktalar yerinden oynamaz */
+.rp-slide { height: 262px; }   /* 2026-12-02: istatistik ayrı kutuya geçince en uzun (Kozmik) 257 px */
 .rp-slide.on { display: flex; animation: rpIn .2s ease; }
 @keyframes rpIn { from { opacity: 0; transform: translateX(12px); } to { opacity: 1; transform: none; } }
 .rp-slide.mp-card { cursor: default; }
@@ -8423,6 +8300,8 @@ body.game-open .note-card.out { opacity: 0; transform: translateY(-14px); }
 .rp-locked { filter: saturate(.4); }
 .rp-locked .rp-name { opacity: .7; }
 .rp-stats { font: 700 13px/1 var(--gm-font); color: var(--gm-dark); letter-spacing: -.5px; }
+/* kullanıcı 2026-12-02: istatistik satırı açıklamadan ayrı kendi kutusunda (açıklama kutusuyla aynı zemin) */
+.rp-info > .rp-stats { background: rgba(255, 255, 255, .5); border-radius: 6px; padding: 8px 12px; text-align: center; }
 /* "Çok yakında" — düz bir damga plakası (çapraz kurdele değil) */
 .rp-ribbon {
   align-self: center;
@@ -8458,7 +8337,7 @@ body.game-open .note-card.out { opacity: 0; transform: translateY(-14px); }
   .rp-tab { font-size: 15px; padding: 7px 14px; }
   .rp-carousel { gap: 6px; }
   .rp-arrow { flex-basis: 30px; height: 30px; font-size: 16px; border-width: 3px; }
-  .rp-slide { padding: 10px; gap: 10px; }
+  .rp-slide { padding: 10px; gap: 10px; height: auto; }
   .rp-slide.on { flex-direction: column; align-items: center; }
   .rp-art { flex-basis: auto; width: 72px; height: 92px; font-size: 40px; border-width: 3px; }
   .rp-art-soon span { font-size: 48px; }
@@ -8515,6 +8394,8 @@ body.game-open .note-card.out { opacity: 0; transform: translateY(-14px); }
 @media (max-width: 700px) { .rp-art.rp-art-img { width: 72px; height: auto; } }
 .rp-art-img.mode-base  { --mode-art: url('assets/game/mode/temel-run.svg'); }
 .rp-art-img.mode-hizli { --mode-art: url('assets/game/mode/kumarhane-run.svg'); }
+/* kullanıcı 2026-12-02: Kozmik mavi, Kumarhane kırmızı, Lanetli Boyut yeşil mühür (eski 🜏 simgesi kalktı) */
+.rp-art-img.mode-lanetli { --mode-art: url('assets/game/mode/lanetli-run.svg'); }
 
 /* ============================================================
    P64 — BÜTÜN POP-UP'LAR OYUNUN UI DİLİNDE (kullanıcı 2026-10-04:
@@ -8693,7 +8574,8 @@ body.game-open .note-card.out { opacity: 0; transform: translateY(-14px); }
   border: 4px solid var(--gm-edge); border-radius: 8px; padding: 8px 20px;
   font: 700 24px/1 var(--gm-font); letter-spacing: -1px; box-shadow: 0 5px 0 rgba(0, 0, 0, .45);
 }
-#collectionScene #colSub { color: var(--gm-light); opacity: .85; font: 700 12px/1.4 var(--gm-font); margin-top: 8px; }
+/* açıklama başlık plakasının gölgesine yapışmasın (kullanıcı 2026-11-29: "başlık kutusuna çok yakın") */
+#collectionScene #colSub { color: var(--gm-light); opacity: .85; font: 700 12px/1.4 var(--gm-font); margin-top: 14px; }
 /* P119 (kullanıcı 2026-10-30) — Geri düğmesi Ayarlar'ınkiyle aynı: altta, tam genişlik, vurgu renginde (.ep-btn.ep-blue) */
 #collectionScene #btnColBack { width: 100%; flex: 0 0 auto; margin-top: 4px; }
 .col-well { background: rgba(0, 0, 0, .28); border-radius: 8px; padding: 14px; box-shadow: inset 0 3px 0 rgba(0, 0, 0, .35); }
@@ -9012,7 +8894,7 @@ body.game-open .note-card.out { opacity: 0; transform: translateY(-14px); }
   background-color: var(--gm-tile-face); outline: 2px solid var(--gm-tile-edge, #CAC2A1); outline-offset: -2px;
   font-size: 96px; line-height: 1;
 }
-#storeStage .store-item .s-ico:is(.s-jk-art, .cs-art) {
+#storeStage .store-item .s-ico:is(.s-jk-art, .cs-art, .ico-pack) {
   outline: 0; background-color: transparent; background-size: 100% 100%; background-repeat: no-repeat; background-position: center;
 }
 /* ürün (değnek / paket) kartı daha küçük */
@@ -9114,13 +8996,20 @@ body.game-open .note-card.out { opacity: 0; transform: translateY(-14px); }
   box-shadow: 0 5px 0 rgba(0, 0, 0, .45); transition: box-shadow .06s ease, border-color .1s ease;
 }
 #fuzyonPick .fz-opt .fz-card.fz-art { background: var(--jk-art) no-repeat center / 100% 100%; border-color: transparent; }
-#fuzyonPick .fz-opt b { color: var(--gm-light); font: 700 14px/1.15 var(--gm-font); letter-spacing: -.5px; }
-#fuzyonPick .fz-opt span { color: var(--gm-light); opacity: .75; font: 700 11px/1.2 var(--gm-font); margin: 0; }
+#fuzyonPick .fz-opt .fz-card { position: relative; }
+/* kalan raund rozeti (oyundaki .jt-uses plakası) */
+#fuzyonPick .fz-uses {
+  position: absolute; top: -9px; right: -9px; min-width: 24px; height: 24px; padding: 0 5px; box-sizing: border-box;
+  border-radius: 5px; background: var(--gm-light); border: 2px solid var(--gm-dark); color: var(--gm-dark);
+  font: 700 13px/20px var(--gm-font); font-style: normal; text-align: center; box-shadow: 0 2px 0 rgba(0, 0, 0, .45);
+}
+#fuzyonPick .fz-uses.danger { background: var(--gm-turn-on); }
+#fuzyonPick .fz-uses.frozen { background: #CFE6FF; border-color: #2C5F8E; color: #1B3D5E; }
+#fuzyonPick .fz-uses.run-long { background: #7C6FD6; color: #fff; }
 #fuzyonPick .fz-opt:hover .fz-card { filter: brightness(1.06); }
 #fuzyonPick .fz-opt:active { transform: translateY(3px); }
 #fuzyonPick .fz-opt:active .fz-card { box-shadow: 0 2px 0 rgba(0, 0, 0, .45); }
 #fuzyonPick .fz-opt.picked .fz-card { border-color: var(--gm-turn-on); box-shadow: 0 0 0 3px var(--gm-turn-on), 0 5px 0 rgba(0, 0, 0, .45); }
-#fuzyonPick .fz-opt.picked b { color: var(--gm-turn-on); }
 #fuzyonPick .fz-opt.fz-backup .fz-card { border-style: dashed; }
 #fuzyonPick .tp-box { max-width: 680px; width: auto; }
 #fuzyonPick .fz-opt.picked { box-shadow: none !important; }
@@ -9952,7 +9841,7 @@ html[data-theme="boss"][data-boss-ui="uzayli"] {
   --img-tile-back: url('assets/game/boss/uzayli/tile-back.png');
   --img-rack-glow: url('assets/game/boss/uzayli/rack-glow.png');
   --boss-char: url('assets/game/boss/uzayli/character.png');
-  --boss-char-x: 586px; --boss-char-y: 0px; --boss-char-w: 765px; --boss-char-h: 844px;
+  --boss-char-x: 652px; --boss-char-y: 55px; --boss-char-w: 686px; --boss-char-h: 718px;
   --st-edge: #3A1A22; --st-edge-soft: rgba(58, 26, 34, .38); --st-bg: #F2D6CE;
   --st-head: #3A1A22; --st-rule: rgba(58, 26, 34, .35); --st-glow: rgba(122, 176, 255, .25);
 }
@@ -10527,7 +10416,8 @@ html[data-theme="boss"][data-boss-ui="lanetliCocuk"] {
 }
 /* boss kartları */
 .tr-boss-grid { display: flex; flex-wrap: wrap; gap: 12px; }
-.tr-boss {
+/* yalnız Trainer boss ızgarasındaki kartlar: genel ".tr-boss" Koleksiyon'un "Boss" filtre çipiyle (col-chip tr-boss) çakışıyordu */
+.tr-boss-grid > .tr-boss {
   position: relative; width: 120px; box-sizing: border-box; padding: 8px 4px 7px;
   display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer;
   background: var(--gm-light); color: var(--gm-dark);
@@ -10535,18 +10425,18 @@ html[data-theme="boss"][data-boss-ui="lanetliCocuk"] {
   font: 700 11px/1.05 var(--gm-font); letter-spacing: -.8px;
   transition: transform .06s ease, box-shadow .06s ease;
 }
-.tr-boss:hover { filter: brightness(1.06); }
-.tr-boss:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0, 0, 0, .4); }
-.tr-boss.on { background: var(--gm-turn-on); border-color: var(--gm-turn-on); box-shadow: 0 0 0 3px var(--gm-dark), 0 0 0 6px var(--gm-turn-on), 0 4px 0 6px rgba(0, 0, 0, .4); }
+.tr-boss-grid > .tr-boss:hover { filter: brightness(1.06); }
+.tr-boss-grid > .tr-boss:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0, 0, 0, .4); }
+.tr-boss-grid > .tr-boss.on { background: var(--gm-turn-on); border-color: var(--gm-turn-on); box-shadow: 0 0 0 3px var(--gm-dark), 0 0 0 6px var(--gm-turn-on), 0 4px 0 6px rgba(0, 0, 0, .4); }
 .tr-boss-art { width: 66px; height: 90px; background: var(--jk-art) center / 100% 100% no-repeat; image-rendering: pixelated; }
 .tr-boss-art.blank, .tr-bs-art.blank { background: rgba(0, 0, 0, .18); border: 2px dashed currentColor; border-radius: 4px; box-sizing: border-box; }
 .tr-boss-name { width: 100%; min-height: 2.1em; display: flex; align-items: center; justify-content: center; text-align: center; text-transform: uppercase; }
-.tr-boss .tr-check {
+.tr-boss-grid > .tr-boss .tr-check {
   position: absolute; top: -9px; right: -9px; width: 20px; height: 20px; border-radius: 50%;
   text-align: center; box-shadow: 0 1px 3px rgba(0, 0, 0, .3); display: none; z-index: 2;
   border: 2px solid var(--gm-dark);
 }
-.tr-boss.on .tr-check { display: block; }
+.tr-boss-grid > .tr-boss.on .tr-check { display: block; }
 /* sağ sütun: seçili boss özeti */
 .tr-ov .tr-boss-sum {
   display: flex; gap: 12px; align-items: flex-start; text-align: left;
@@ -10632,7 +10522,9 @@ html[data-theme="boss"][data-boss-ui="lanetliCocuk"] {
 #trainerMapBar .tmb-f select { flex: 1 1 auto; min-width: 0; width: 0; }
 #trainerMapBar .tmb-wide .tmb-f select + select { flex: 0 0 58px; }
 #trainerMapBar .tmb-f > span { flex: 0 0 auto; }
-#trainerMapBar .tmb-foot .btn.tmb-btn { flex: 1; }
+#trainerMapBar .tmb-line.tmb-split > .tmb-f:first-child:not(:only-child) { flex: 1 1 auto; }
+#trainerMapBar .tmb-split > .tmb-f + .tmb-f { flex: 0 0 auto; }
+#trainerMapBar .tmb-split > .tmb-f + .tmb-f select { flex: 0 0 50px; width: 50px; }
 .gm-stage #trainerMapBar select {
   height: 26px; padding: 0 3px; margin: 0; max-width: none; box-sizing: border-box;
   background: var(--gm-light); color: var(--gm-dark); border: 0; border-radius: 4px;
@@ -10833,7 +10725,11 @@ html:is([data-theme="kumarhane"], [data-theme="kozmik"], [data-theme="boss"]) .g
 #settingsOv .set-two .set-card { width: 100%; }
 #settingsOv .set-two .prev-theme { width: 100%; max-width: 260px; height: 64px; }
 #settingsOv .set-two .prev-pat { width: 100%; max-width: 260px; height: 64px; }
-#settingsOv .set-pane[data-pane="game"] .set-grid { width: min(580px, 100%); grid-template-columns: 1fr; }
+#settingsOv .set-pane[data-pane="game"] .set-grid { width: 100%; grid-template-columns: 1fr; }
+/* kullanıcı 2026-12-02: Dil ve Final jokerleri kartları ortadaki ikili satırla aynı hizada (aynı genişlik) */
+#settingsOv .set-pane[data-pane="game"] > .set-card { width: 100%; }
+/* kullanıcı 2026-12-02: Ses kartları da öteki sekmeler gibi kuyunun tam genişliğinde */
+#settingsOv .set-pane[data-pane="audio"] > * { width: 100%; box-sizing: border-box; }
 #settingsOv .set-go-row .set-label { text-transform: uppercase; }
 #settingsOv .st-cols { grid-template-columns: 1.08fr 1fr; }
 #settingsOv .st-col .ep-row { font-size: 13.5px; letter-spacing: -.8px; }
@@ -10884,7 +10780,7 @@ html[data-theme="kozmik"] .gm-stage .gm-meld-h { color: var(--kz-neon); text-sha
 #settingsOv .set-fw-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); grid-auto-flow: column; gap: 10px; }   /* finaller tek sırada (Lanetli Çocuk ile 3) */
 #settingsOv .set-fw-grid .set-chk { width: 100%; margin: 0; }
 #settingsOv .set-fw-grid .set-chk { min-width: 0; padding-left: 10px; padding-right: 10px; gap: 6px; box-sizing: border-box; }
-#settingsOv .set-fw-grid .set-label { font-size: 13px; line-height: 1.05; min-width: 0; }
+#settingsOv .set-fw-grid .set-label { font-size: 13px; line-height: 1.3; min-width: 0; }   /* 1.05 iken İ noktası üst satıra biniyordu */
 @media (max-width: 760px) { #settingsOv .set-fw-grid { grid-template-columns: 1fr; } }
 
 /* P90e — kemer bu raund bağlandı: diğer kartlar pasif, üstte kilit notu */
@@ -10935,7 +10831,8 @@ html[data-theme="kozmik"] .gm-stage .gm-meld-h { color: var(--kz-neon); text-sha
 .gm-stage #orionPanel .up-dheadrow .up-hand, .gm-stage #orionPanel .up-dropbox.empty .up-hand { font-size: 12px; margin-left: 0; white-space: nowrap; }
 .gm-stage #orionPanel .up-dropbox.empty { justify-content: space-between; }
 .gm-stage #orionPanel .up-head > span { white-space: nowrap; }
-.gm-stage #orionPanel .up-dhead { letter-spacing: -.8px; }
+/* başlık (13 px) ve "21 taş" kutunun iç genişliğine sığmıyordu: el sayısı kenara taşıyordu — başlık 12 px */
+.gm-stage #orionPanel .up-dhead { letter-spacing: -.8px; font-size: 12px; }
 
 /* P91 · Figma 383:1000 — Pandora varyantları (kutu açılınca slot + açılış sahnesi) */
 .jk-truva.pd-umut    { --jk-art: url('assets/game/joker/pandora-umut.svg'); }     /* 468:2 */
@@ -10951,6 +10848,15 @@ html[data-theme="kozmik"] .gm-stage .gm-meld-h { color: var(--kz-neon); text-sha
 .jk-tercuman  { --jk-art: url('assets/game/joker/renk-koru.svg'); }   /* 485:35 Renk_körü · P105 */
 .jk-ikiYuzlu  { --jk-art: url('assets/game/joker/iki-yuzlu.svg'); }   /* 485:21 Two_face · P105 */
 .jk-krupiye   { --jk-art: url('assets/game/joker/krupiye.svg'); }     /* 488:85 Krupiye · P105 */
+/* Lanetli jokerler (Figma RARE 468:256 + LEGENDARY 383:1000, 2026-12-10) */
+.jk-karaMum       { --jk-art: url('assets/game/joker/kara-mum.svg'); }        /* 661:46 */
+.jk-rehinci       { --jk-art: url('assets/game/joker/rehinci.svg'); }         /* 661:59 */
+.jk-anomali       { --jk-art: url('assets/game/joker/anomali.svg'); }         /* 661:75 */
+.jk-fosil         { --jk-art: url('assets/game/joker/fosil.svg'); }           /* 661:93 */
+.jk-kabus         { --jk-art: url('assets/game/joker/kabus.svg'); }           /* 661:85 */
+.jk-lanetTaci     { --jk-art: url('assets/game/joker/lanet-taci.svg'); }      /* 661:18 */
+.jk-kuklaUstasi   { --jk-art: url('assets/game/joker/kukla-ustasi.svg'); }    /* 661:30 */
+.jk-zamanTefecisi { --jk-art: url('assets/game/joker/zaman-tefecisi.svg'); }  /* 661:2 */
 #pandoraOv .pd-art { width: 162px; height: 220px; margin: 0 auto; background: var(--jk-art) no-repeat center / 100% 100%; image-rendering: pixelated; }
 /* P91 — Füzyon kartının ipucunda içindeki jokerler ilk satırdan başlar */
 #jokerTip.tip-fz .tip-fused:first-of-type { margin-top: 6px; }
@@ -11269,7 +11175,8 @@ html[data-theme="kozmik"] .gm-stage .gm-meld-h { color: var(--kz-neon); text-sha
   pointer-events: none;
 }
 .tip-var-hint {
-  margin-top: 8px; padding-top: 6px;
+  /* kullanıcı 2026-12-02: yazı kartın kenarına yapışıktı — açıklama ve süre satırlarıyla aynı iç pay (11px), altta nefes */
+  margin-top: 8px; padding: 7px 11px 2px;
   border-top: 1px dashed currentColor;
   font: 11px var(--gm-font); color: #FFD45A;
 }
@@ -11577,6 +11484,13 @@ html[data-theme="kozmik"] .gm-stage .gm-meld-h { color: var(--kz-neon); text-sha
 #buySwap .sw-row.locked { opacity: .5; cursor: not-allowed; filter: grayscale(.6); }
 #buySwap .sw-row:not(.locked):hover { filter: brightness(1.06); }
 #buySwap #swBack, #buySwap #swCancel { margin: 0 6px; }
+/* kullanıcı 2026-12-02: takas penceresi ayrıktı (1100px kutu, kartlar dağınık) ve "Ödersin: $8" kartın dışına taşıyordu —
+   pencere içeriği kadar dar, kartlar yan yana sıkı dizilir, kart yazısı kadar genişler */
+#buySwap .pk-box { width: fit-content; min-width: 420px; max-width: min(760px, 94vw); }
+#buySwap .sw-want { white-space: nowrap; }
+#buySwap .pk-sub-title { width: min-content; max-width: none !important; margin-left: auto; margin-right: auto; }   /* "Almak istediğin" satırı kadar; kural onun içinde kırılır */
+#buySwap .pk-body.sw-list { display: flex; flex-direction: row; flex-wrap: wrap; justify-content: center; align-items: stretch; gap: 12px; width: fit-content; max-width: 100%; margin-left: auto; margin-right: auto; }
+#buySwap .sw-row { width: auto; min-width: 136px; flex: none; padding: 10px 12px; }
 #buySwap .sw-row { background: var(--gm-light); color: var(--gm-dark); border: 4px solid var(--gm-edge); border-top-width: 7px; border-radius: 8px; box-shadow: 0 4px 0 rgba(0, 0, 0, .4); }
 #buySwap .sw-row.r-rare { border-top-color: #4A90D9; } #buySwap .sw-row.r-legendary { border-top-color: #F5A623; } #buySwap .sw-row.r-mythic { border-top-color: #FF3CAC; } #buySwap .sw-row.r-epic { border-top-color: #9B59B6; }
 .belt-ov .belt-pick .bp-fz { max-width: 120px; font: 700 12px/1.25 var(--gm-font); color: var(--gm-dark); opacity: .8; text-align: center; }
@@ -11855,6 +11769,9 @@ html[data-theme="kozmik"] .gm-stage .gm-meld-h { color: var(--kz-neon); text-sha
 .joker-tile .av-badge b { font: 700 7px/1.2 var(--gm-font); color: var(--gm-light); letter-spacing: -.6px; white-space: nowrap; padding-block: .45em .3em; margin-block: -.45em -.3em; }
 /* denetim UI-13 — Koleksiyon › Müzikler: "Store · Musi…" — ad iki satıra kadar */
 .col-mus .cm-txt b { white-space: normal; text-overflow: clip; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; padding-block: .45em .3em; margin-block: -.45em -.3em; }
+/* kullanıcı 2026-12-02: iki satırlı başlıkta ü/ö/ğ işareti üst satıra biniyordu — satır aralığı 1.3 */
+.col-mus .cm-txt b { line-height: 1.3; }
+#settingsOv .set-cyc-pair .set-label, #settingsOv .set-chk .set-label, #settingsOv .set-two .set-label { line-height: 1.3; }   /* iki satıra kırılabilen etiketler */
 
 /* denetim3 #41 — bahis ödülünde dolu raf: takas penceresiyle (#buySwap) aynı kart dili */
 #betSwap { position: fixed; inset: 0; z-index: 1700; display: flex; align-items: center; justify-content: center; }
@@ -11887,6 +11804,9 @@ html[data-theme="kozmik"] .gm-stage .gm-meld-h { color: var(--kz-neon); text-sha
 
 /* denetim3 #10 — store düğmelerinde para kutusunun $ glifi (Edit Undo BRK) */
 .st-cur { font: 400 1.3em/1 'Edit Undo BRK', var(--gm-font); position: relative; top: -1px; margin-right: 1px; }
+/* 2026-12-02: 1.3em'lik $ satırı 20→26 px büyütüp yazıyı düğmede 3 px yukarı itiyordu — satır yüksekliğine katılmaz */
+.st-cur { line-height: 0; }
+#storeStage .store-item .s-buy:has(.st-cur) { line-height: 1.3; }   /* düğme boyu eskisi gibi (1.3em satır), yazı ortada */
 
 /* denetim3 #27 (kullanıcı: "bahis pop-up'ı çok yer kaplıyor, diğer öğelerin üstüne geliyor") — yan bahis / Rulet kutusu
    içeriği kadar geniş, ortada; kart metni sığar */
@@ -11999,7 +11919,7 @@ html .gm-stage #bossBanner.gm-boss-cond.bb-glow {
 .bn-date { font: 700 18px/1 var(--gm-font); color: var(--gm-turn-on); margin: 6px 0 10px; }
 .bn-sec { margin-bottom: 14px; }
 .bn-sec:last-child { margin-bottom: 0; }
-.bn-tag { display: inline-block; margin-bottom: 8px; padding: 9px 12px 5px; border-radius: 6px; color: #fff;
+.bn-tag { display: inline-block; margin-bottom: 8px; padding: 7px 12px 7px;   /* 9/5 eski yazı tipi ölçüsüne göreydi; ortalama accFix'te */ border-radius: 6px; color: #fff;
   font: 700 15px/1 var(--gm-font); letter-spacing: 1px; box-shadow: 0 3px 0 rgba(0, 0, 0, .4); }
 .bn-yeni .bn-tag { background: #2FAE6B; }
 .bn-degisti .bn-tag { background: #E08A1E; }
@@ -12046,31 +11966,63 @@ html .gm-stage #bossBanner.gm-boss-cond.bb-glow {
   flex-direction: row; justify-content: flex-end; align-items: center; gap: 10px;
   background: none; border: 0; box-shadow: none; cursor: default;
 }
+/* kullanıcı 2026-12-03 — çerçeve Figma ROZETLER çiziminin biçimi (6 px merdiven köşe, 2 px kenar; simgeler bu iç alana
+   göre çizildi, taşmasın). Biçim maskeden (Figma çerçevesinin yolları, CSS içinde: dosyadan maske Chrome'da file:// altında yüklenmez), renkler temadan: kenar --gm-turn-on, zemin
+   --gm-dark; tuttu yeşil, bozuldu kırmızı. Gölge de çerçevenin biçiminde. Kenar şeridi (.kb-ring) simgenin ÜSTÜNDE,
+   simge çerçevenin biçimiyle kırpılır: Figma'da kenar simgenin üstünde (Kelebek, Fatality… kenara binmez). */
 .gm-stage #kahinChip .kb {
   position: relative; width: 54px; height: 54px; padding: 0; display: flex; align-items: center; justify-content: center;
-  background: var(--gm-dark); border: 3px solid var(--gm-turn-on); border-radius: 10px;
-  box-shadow: 0 4px 0 rgba(0, 0, 0, .35); cursor: pointer;
+  background: none; border: 0; border-radius: 0; box-shadow: none; cursor: pointer; --kb-edge: var(--gm-turn-on); isolation: isolate;
+}
+.gm-stage #kahinChip .kb::before {
+  content: ''; position: absolute; inset: 0; transform: translateY(4px); background: rgba(0, 0, 0, .35); pointer-events: none;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='54' height='54' viewBox='0 0 54 54' shape-rendering='crispEdges'%3E%3Cpath d='M0 6H1V5H2V4H3V3H4V2H5V1H6V0H7H8H9H10H11H12H13H14H15H16H17H18H19H20H21H22H23H24H25H26H27H28H29H30H31H32H33H34H35H36H37H38H39H40H41H42H43H44H45H46H47H48V1H49V2H50V3H51V4H52V5H53V6H54V7V8V9V10V11V12V13V14V15V16V17V18V19V20V21V22V23V24V25V26V27V28V29V30V31V32V33V34V35V36V37V38V39V40V41V42V43V44V45V46V47V48H53V49H52V50H51V51H50V52H49V53H48V54H47H46H45H44H43H42H41H40H39H38H37H36H35H34H33H32H31H30H29H28H27H26H25H24H23H22H21H20H19H18H17H16H15H14H13H12H11H10H9H8H7H6V53H5V52H4V51H3V50H2V49H1V48H0V47V46V45V44V43V42V41V40V39V38V37V36V35V34V33V32V31V30V29V28V27V26V25V24V23V22V21V20V19V18V17V16V15V14V13V12V11V10V9V8V7V6Z' fill='%23000'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='54' height='54' viewBox='0 0 54 54' shape-rendering='crispEdges'%3E%3Cpath d='M0 6H1V5H2V4H3V3H4V2H5V1H6V0H7H8H9H10H11H12H13H14H15H16H17H18H19H20H21H22H23H24H25H26H27H28H29H30H31H32H33H34H35H36H37H38H39H40H41H42H43H44H45H46H47H48V1H49V2H50V3H51V4H52V5H53V6H54V7V8V9V10V11V12V13V14V15V16V17V18V19V20V21V22V23V24V25V26V27V28V29V30V31V32V33V34V35V36V37V38V39V40V41V42V43V44V45V46V47V48H53V49H52V50H51V51H50V52H49V53H48V54H47H46H45H44H43H42H41H40H39H38H37H36H35H34H33H32H31H30H29H28H27H26H25H24H23H22H21H20H19H18H17H16H15H14H13H12H11H10H9H8H7H6V53H5V52H4V51H3V50H2V49H1V48H0V47V46V45V44V43V42V41V40V39V38V37V36V35V34V33V32V31V30V29V28V27V26V25V24V23V22V21V20V19V18V17V16V15V14V13V12V11V10V9V8V7V6Z' fill='%23000'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
+}
+.gm-stage #kahinChip .kb-frame {
+  position: absolute; inset: 0; background: var(--kb-edge); pointer-events: none;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='54' height='54' viewBox='0 0 54 54' shape-rendering='crispEdges'%3E%3Cpath d='M0 6H1V5H2V4H3V3H4V2H5V1H6V0H7H8H9H10H11H12H13H14H15H16H17H18H19H20H21H22H23H24H25H26H27H28H29H30H31H32H33H34H35H36H37H38H39H40H41H42H43H44H45H46H47H48V1H49V2H50V3H51V4H52V5H53V6H54V7V8V9V10V11V12V13V14V15V16V17V18V19V20V21V22V23V24V25V26V27V28V29V30V31V32V33V34V35V36V37V38V39V40V41V42V43V44V45V46V47V48H53V49H52V50H51V51H50V52H49V53H48V54H47H46H45H44H43H42H41H40H39H38H37H36H35H34H33H32H31H30H29H28H27H26H25H24H23H22H21H20H19H18H17H16H15H14H13H12H11H10H9H8H7H6V53H5V52H4V51H3V50H2V49H1V48H0V47V46V45V44V43V42V41V40V39V38V37V36V35V34V33V32V31V30V29V28V27V26V25V24V23V22V21V20V19V18V17V16V15V14V13V12V11V10V9V8V7V6Z' fill='%23000'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='54' height='54' viewBox='0 0 54 54' shape-rendering='crispEdges'%3E%3Cpath d='M0 6H1V5H2V4H3V3H4V2H5V1H6V0H7H8H9H10H11H12H13H14H15H16H17H18H19H20H21H22H23H24H25H26H27H28H29H30H31H32H33H34H35H36H37H38H39H40H41H42H43H44H45H46H47H48V1H49V2H50V3H51V4H52V5H53V6H54V7V8V9V10V11V12V13V14V15V16V17V18V19V20V21V22V23V24V25V26V27V28V29V30V31V32V33V34V35V36V37V38V39V40V41V42V43V44V45V46V47V48H53V49H52V50H51V51H50V52H49V53H48V54H47H46H45H44H43H42H41H40H39H38H37H36H35H34H33H32H31H30H29H28H27H26H25H24H23H22H21H20H19H18H17H16H15H14H13H12H11H10H9H8H7H6V53H5V52H4V51H3V50H2V49H1V48H0V47V46V45V44V43V42V41V40V39V38V37V36V35V34V33V32V31V30V29V28V27V26V25V24V23V22V21V20V19V18V17V16V15V14V13V12V11V10V9V8V7V6Z' fill='%23000'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
+}
+.gm-stage #kahinChip .kb-ring {
+  position: absolute; inset: 0; background: var(--kb-edge); pointer-events: none;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='54' height='54' viewBox='0 0 54 54' shape-rendering='crispEdges'%3E%3Cpath d='M0 6H1V5H2V4H3V3H4V2H5V1H6V0H7H8H9H10H11H12H13H14H15H16H17H18H19H20H21H22H23H24H25H26H27H28H29H30H31H32H33H34H35H36H37H38H39H40H41H42H43H44H45H46H47H48V1H49V2H50V3H51V4H52V5H53V6H54V7V8V9V10V11V12V13V14V15V16V17V18V19V20V21V22V23V24V25V26V27V28V29V30V31V32V33V34V35V36V37V38V39V40V41V42V43V44V45V46V47V48H53V49H52V50H51V51H50V52H49V53H48V54H47H46H45H44H43H42H41H40H39H38H37H36H35H34H33H32H31H30H29H28H27H26H25H24H23H22H21H20H19H18H17H16H15H14H13H12H11H10H9H8H7H6V53H5V52H4V51H3V50H2V49H1V48H0V47V46V45V44V43V42V41V40V39V38V37V36V35V34V33V32V31V30V29V28V27V26V25V24V23V22V21V20V19V18V17V16V15V14V13V12V11V10V9V8V7V6ZM2 47H3V48H4V49H5V50H6V51H7V52H8H9H10H11H12H13H14H15H16H17H18H19H20H21H22H23H24H25H26H27H28H29H30H31H32H33H34H35H36H37H38H39H40H41H42H43H44H45H46H47V51H48V50H49V49H50V48H51V47H52V46V45V44V43V42V41V40V39V38V37V36V35V34V33V32V31V30V29V28V27V26V25V24V23V22V21V20V19V18V17V16V15V14V13V12V11V10V9V8H51V7H50V6H49V5H48V4H47V3H46V2H45H44H43H42H41H40H39H38H37H36H35H34H33H32H31H30H29H28H27H26H25H24H23H22H21H20H19H18H17H16H15H14H13H12H11H10H9H8H7V3H6V4H5V5H4V6H3V7H2V8V9V10V11V12V13V14V15V16V17V18V19V20V21V22V23V24V25V26V27V28V29V30V31V32V33V34V35V36V37V38V39V40V41V42V43V44V45V46V47Z' fill='%23000' fill-rule='evenodd'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='54' height='54' viewBox='0 0 54 54' shape-rendering='crispEdges'%3E%3Cpath d='M0 6H1V5H2V4H3V3H4V2H5V1H6V0H7H8H9H10H11H12H13H14H15H16H17H18H19H20H21H22H23H24H25H26H27H28H29H30H31H32H33H34H35H36H37H38H39H40H41H42H43H44H45H46H47H48V1H49V2H50V3H51V4H52V5H53V6H54V7V8V9V10V11V12V13V14V15V16V17V18V19V20V21V22V23V24V25V26V27V28V29V30V31V32V33V34V35V36V37V38V39V40V41V42V43V44V45V46V47V48H53V49H52V50H51V51H50V52H49V53H48V54H47H46H45H44H43H42H41H40H39H38H37H36H35H34H33H32H31H30H29H28H27H26H25H24H23H22H21H20H19H18H17H16H15H14H13H12H11H10H9H8H7H6V53H5V52H4V51H3V50H2V49H1V48H0V47V46V45V44V43V42V41V40V39V38V37V36V35V34V33V32V31V30V29V28V27V26V25V24V23V22V21V20V19V18V17V16V15V14V13V12V11V10V9V8V7V6ZM2 47H3V48H4V49H5V50H6V51H7V52H8H9H10H11H12H13H14H15H16H17H18H19H20H21H22H23H24H25H26H27H28H29H30H31H32H33H34H35H36H37H38H39H40H41H42H43H44H45H46H47V51H48V50H49V49H50V48H51V47H52V46V45V44V43V42V41V40V39V38V37V36V35V34V33V32V31V30V29V28V27V26V25V24V23V22V21V20V19V18V17V16V15V14V13V12V11V10V9V8H51V7H50V6H49V5H48V4H47V3H46V2H45H44H43H42H41H40H39H38H37H36H35H34H33H32H31H30H29H28H27H26H25H24H23H22H21H20H19H18H17H16H15H14H13H12H11H10H9H8H7V3H6V4H5V5H4V6H3V7H2V8V9V10V11V12V13V14V15V16V17V18V19V20V21V22V23V24V25V26V27V28V29V30V31V32V33V34V35V36V37V38V39V40V41V42V43V44V45V46V47Z' fill='%23000' fill-rule='evenodd'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
+}
+.gm-stage #kahinChip .kb-frame::before {
+  content: ''; position: absolute; inset: 0; background: var(--gm-dark);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='54' height='54' viewBox='0 0 54 54' shape-rendering='crispEdges'%3E%3Cpath d='M2 47H3V48H4V49H5V50H6V51H7V52H8H9H10H11H12H13H14H15H16H17H18H19H20H21H22H23H24H25H26H27H28H29H30H31H32H33H34H35H36H37H38H39H40H41H42H43H44H45H46H47V51H48V50H49V49H50V48H51V47H52V46V45V44V43V42V41V40V39V38V37V36V35V34V33V32V31V30V29V28V27V26V25V24V23V22V21V20V19V18V17V16V15V14V13V12V11V10V9V8H51V7H50V6H49V5H48V4H47V3H46V2H45H44H43H42H41H40H39H38H37H36H35H34H33H32H31H30H29H28H27H26H25H24H23H22H21H20H19H18H17H16H15H14H13H12H11H10H9H8H7V3H6V4H5V5H4V6H3V7H2V8V9V10V11V12V13V14V15V16V17V18V19V20V21V22V23V24V25V26V27V28V29V30V31V32V33V34V35V36V37V38V39V40V41V42V43V44V45V46V47Z' fill='%23000'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='54' height='54' viewBox='0 0 54 54' shape-rendering='crispEdges'%3E%3Cpath d='M2 47H3V48H4V49H5V50H6V51H7V52H8H9H10H11H12H13H14H15H16H17H18H19H20H21H22H23H24H25H26H27H28H29H30H31H32H33H34H35H36H37H38H39H40H41H42H43H44H45H46H47V51H48V50H49V49H50V48H51V47H52V46V45V44V43V42V41V40V39V38V37V36V35V34V33V32V31V30V29V28V27V26V25V24V23V22V21V20V19V18V17V16V15V14V13V12V11V10V9V8H51V7H50V6H49V5H48V4H47V3H46V2H45H44H43H42H41H40H39H38H37H36H35H34H33H32H31H30H29H28H27H26H25H24H23H22H21H20H19H18H17H16H15H14H13H12H11H10H9H8H7V3H6V4H5V5H4V6H3V7H2V8V9V10V11V12V13V14V15V16V17V18V19V20V21V22V23V24V25V26V27V28V29V30V31V32V33V34V35V36V37V38V39V40V41V42V43V44V45V46V47Z' fill='%23000'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
+}
+/* parıltı halkası (kbPulse, kbAct): çerçevenin biçiminde, ölçekle büyür */
+.gm-stage #kahinChip .kb::after {
+  content: ''; position: absolute; inset: 0; background: rgba(255, 214, 102, 0); pointer-events: none; z-index: -1;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='54' height='54' viewBox='0 0 54 54' shape-rendering='crispEdges'%3E%3Cpath d='M0 6H1V5H2V4H3V3H4V2H5V1H6V0H7H8H9H10H11H12H13H14H15H16H17H18H19H20H21H22H23H24H25H26H27H28H29H30H31H32H33H34H35H36H37H38H39H40H41H42H43H44H45H46H47H48V1H49V2H50V3H51V4H52V5H53V6H54V7V8V9V10V11V12V13V14V15V16V17V18V19V20V21V22V23V24V25V26V27V28V29V30V31V32V33V34V35V36V37V38V39V40V41V42V43V44V45V46V47V48H53V49H52V50H51V51H50V52H49V53H48V54H47H46H45H44H43H42H41H40H39H38H37H36H35H34H33H32H31H30H29H28H27H26H25H24H23H22H21H20H19H18H17H16H15H14H13H12H11H10H9H8H7H6V53H5V52H4V51H3V50H2V49H1V48H0V47V46V45V44V43V42V41V40V39V38V37V36V35V34V33V32V31V30V29V28V27V26V25V24V23V22V21V20V19V18V17V16V15V14V13V12V11V10V9V8V7V6Z' fill='%23000'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='54' height='54' viewBox='0 0 54 54' shape-rendering='crispEdges'%3E%3Cpath d='M0 6H1V5H2V4H3V3H4V2H5V1H6V0H7H8H9H10H11H12H13H14H15H16H17H18H19H20H21H22H23H24H25H26H27H28H29H30H31H32H33H34H35H36H37H38H39H40H41H42H43H44H45H46H47H48V1H49V2H50V3H51V4H52V5H53V6H54V7V8V9V10V11V12V13V14V15V16V17V18V19V20V21V22V23V24V25V26V27V28V29V30V31V32V33V34V35V36V37V38V39V40V41V42V43V44V45V46V47V48H53V49H52V50H51V51H50V52H49V53H48V54H47H46H45H44H43H42H41H40H39H38H37H36H35H34H33H32H31H30H29H28H27H26H25H24H23H22H21H20H19H18H17H16H15H14H13H12H11H10H9H8H7H6V53H5V52H4V51H3V50H2V49H1V48H0V47V46V45V44V43V42V41V40V39V38V37V36V35V34V33V32V31V30V29V28V27V26V25V24V23V22V21V20V19V18V17V16V15V14V13V12V11V10V9V8V7V6Z' fill='%23000'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
 }
 .gm-stage #kahinChip .kb:hover { transform: translateY(-2px); }
-.gm-stage #kahinChip .kb-ico { font-family: "Segoe UI Emoji", "Segoe UI Symbol", sans-serif; font-size: 26px; line-height: 1; color: var(--gm-turn-on); }
 .gm-stage #kahinChip .kb-txt { display: none; }
+/* çizimli simge: rozetin kutusu boyunda (kenar dahil), çerçeve ve zemin temadan */
+.gm-stage #kahinChip .kb-ico.kb-art { position: absolute; inset: 0; width: auto; height: auto; font-size: 0;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='54' height='54' viewBox='0 0 54 54' shape-rendering='crispEdges'%3E%3Cpath d='M0 6H1V5H2V4H3V3H4V2H5V1H6V0H7H8H9H10H11H12H13H14H15H16H17H18H19H20H21H22H23H24H25H26H27H28H29H30H31H32H33H34H35H36H37H38H39H40H41H42H43H44H45H46H47H48V1H49V2H50V3H51V4H52V5H53V6H54V7V8V9V10V11V12V13V14V15V16V17V18V19V20V21V22V23V24V25V26V27V28V29V30V31V32V33V34V35V36V37V38V39V40V41V42V43V44V45V46V47V48H53V49H52V50H51V51H50V52H49V53H48V54H47H46H45H44H43H42H41H40H39H38H37H36H35H34H33H32H31H30H29H28H27H26H25H24H23H22H21H20H19H18H17H16H15H14H13H12H11H10H9H8H7H6V53H5V52H4V51H3V50H2V49H1V48H0V47V46V45V44V43V42V41V40V39V38V37V36V35V34V33V32V31V30V29V28V27V26V25V24V23V22V21V20V19V18V17V16V15V14V13V12V11V10V9V8V7V6Z' fill='%23000' fill-rule='evenodd'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='54' height='54' viewBox='0 0 54 54' shape-rendering='crispEdges'%3E%3Cpath d='M0 6H1V5H2V4H3V3H4V2H5V1H6V0H7H8H9H10H11H12H13H14H15H16H17H18H19H20H21H22H23H24H25H26H27H28H29H30H31H32H33H34H35H36H37H38H39H40H41H42H43H44H45H46H47H48V1H49V2H50V3H51V4H52V5H53V6H54V7V8V9V10V11V12V13V14V15V16V17V18V19V20V21V22V23V24V25V26V27V28V29V30V31V32V33V34V35V36V37V38V39V40V41V42V43V44V45V46V47V48H53V49H52V50H51V51H50V52H49V53H48V54H47H46H45H44H43H42H41H40H39H38H37H36H35H34H33H32H31H30H29H28H27H26H25H24H23H22H21H20H19H18H17H16H15H14H13H12H11H10H9H8H7H6V53H5V52H4V51H3V50H2V49H1V48H0V47V46V45V44V43V42V41V40V39V38V37V36V35V34V33V32V31V30V29V28V27V26V25V24V23V22V21V20V19V18V17V16V15V14V13V12V11V10V9V8V7V6Z' fill='%23000' fill-rule='evenodd'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
+  background: var(--kb-art) center / 100% 100% no-repeat; image-rendering: pixelated; pointer-events: none; }
+.gm-stage #kahinChip .kb-mark { z-index: 2; }
+.gm-stage #kahinChip .kb.kb-icotop .kb-ico { z-index: 1; }   /* Figma: bu rozetlerde simge kenarın üstünde */
 .gm-stage #kahinChip .kb-mark {
-  position: absolute; right: -9px; bottom: -9px; min-width: 24px; height: 24px; padding: 0 5px; box-sizing: border-box;
+  position: absolute; right: -6px; bottom: -6px; min-width: 24px; height: 24px; padding: 0 5px; box-sizing: border-box;
   display: flex; align-items: center; justify-content: center; border-radius: 12px;
   background: var(--gm-turn-on); color: var(--gm-dark); border: 2px solid var(--gm-dark);
   font: 700 14px/1 var(--gm-font); letter-spacing: -.5px;
 }
-.gm-stage #kahinChip .kb.ok { border-color: #3FBF6E; }
+.gm-stage #kahinChip .kb.ok { --kb-edge: #3FBF6E; }
 .gm-stage #kahinChip .kb.ok .kb-mark { background: #3FBF6E; color: #fff; }
-.gm-stage #kahinChip .kb.fail { border-color: #E5484D; }
+.gm-stage #kahinChip .kb.fail { --kb-edge: #E5484D; }
 .gm-stage #kahinChip .kb.fail .kb-mark { background: #E5484D; color: #fff; }
-.gm-stage #kahinChip .kb.kb-act { animation: kbAct 1.6s ease-in-out infinite; }
-@keyframes kbAct { 0%, 100% { box-shadow: 0 4px 0 rgba(0, 0, 0, .35); } 50% { box-shadow: 0 4px 0 rgba(0, 0, 0, .35), 0 0 0 4px rgba(255, 214, 102, .55); } }
+.gm-stage #kahinChip .kb.kb-act::after { animation: kbAct 1.6s ease-in-out infinite; }
+@keyframes kbAct { 0%, 100% { transform: scale(1); background: rgba(255, 214, 102, 0); } 50% { transform: scale(1.148); background: rgba(255, 214, 102, .55); } }
 .gm-stage #kahinChip .kb.kb-pulse { animation: kbPulse .9s ease-out 1; }
-@keyframes kbPulse {
-  0% { transform: scale(.6); box-shadow: 0 0 0 0 rgba(255, 214, 102, .9); }
-  45% { transform: scale(1.18); box-shadow: 0 0 0 10px rgba(255, 214, 102, .35); }
-  100% { transform: scale(1); box-shadow: 0 4px 0 rgba(0, 0, 0, .35); }
+.gm-stage #kahinChip .kb.kb-pulse::after { animation: kbPulseRing .9s ease-out 1; }
+@keyframes kbPulse { 0% { transform: scale(.6); } 45% { transform: scale(1.18); } 100% { transform: scale(1); } }
+/* halka: 0 → 10 px yayılım (54 px kutuda ölçek 74/54) */
+@keyframes kbPulseRing {
+  0% { transform: scale(1); background: rgba(255, 214, 102, .9); }
+  45% { transform: scale(1.37); background: rgba(255, 214, 102, .35); }
+  100% { transform: scale(1); background: rgba(255, 214, 102, 0); }
 }
 @media (prefers-reduced-motion: reduce) { .gm-stage #kahinChip .kb { animation: none !important; } }
 
@@ -12170,13 +12122,9 @@ html[data-theme="kozmik"][data-run="lanetli"] .gm-stage #rack::after { filter: h
 .gm-stage .gm-left .curse-meter { width: 350px; box-sizing: border-box; padding: 8px 12px 10px; background: var(--gm-dark); border: 3px solid var(--kz-neon, #8E5BD6); border-radius: 10px; cursor: help; }
 .curse-meter .cm-head { display: flex; justify-content: space-between; font: 700 18px/1 var(--gm-font); color: var(--kz-neon, #C9A6FF); letter-spacing: 1px; }
 .curse-meter .cm-pips { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; margin-top: 8px; }
-.curse-meter .cm-pips i { height: 12px; border-radius: 3px; background: rgba(255, 255, 255, .12); }
-.curse-meter .cm-pips i.on { background: linear-gradient(#B46CFF, #6A2BB8); box-shadow: 0 0 6px rgba(180, 108, 255, .7); }
-.curse-meter .cm-path { margin-top: 6px; font: 700 13px/1.2 var(--gm-font); color: #FF8BD0; }
-/* Yol seçimi */
-.path-ov .path-card { width: 230px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; padding: 16px 14px; }
-.path-ov .path-card .pk-ico { font-size: 34px; }
-.path-ov .path-card .path-t { font: 700 14px/1.2 var(--gm-font); color: var(--gm-dark); opacity: .85; }
+/* kullanıcı 2026-12-04: tasarım diline uysun — TUR kutularıyla aynı düz bloklar (degrade / parıltı yok), tema renkleri */
+.curse-meter .cm-pips i { height: 12px; border-radius: 3px; background: var(--gm-turn-off); opacity: .22; }
+.curse-meter .cm-pips i.on { background: var(--gm-turn-on); opacity: 1; }
 /* LANETLİ BOYUT — Yol Haritası (harita ekranının kendisi): harita x 424…1204, sağda lanet/açıklama + tek raund kartı */
 .gm-stage .path-map { position: absolute; left: 514px; top: 22px; width: 600px; height: 1005px; box-sizing: border-box;
   background: var(--gm-dark); border: 3px solid var(--kz-neon, #8E5BD6); border-radius: 14px;
@@ -12199,6 +12147,7 @@ html[data-theme="kozmik"][data-run="lanetli"] .gm-stage #rack::after { filter: h
 .path-map .pm-node.t-final { width: 70px; height: 70px; margin: -35px 0 0 -35px; background: #12081D; border-color: #FF4FA3; box-shadow: 0 0 18px rgba(255, 79, 163, .55), 0 5px 0 rgba(0, 0, 0, .45); }
 .path-map .pm-node.pm-round { cursor: default; }
 .path-map .pm-node.r-boss { width: 68px; height: 68px; margin: -34px 0 0 -34px; overflow: visible; }
+.path-map .pm-final-art { display: block; width: 54px; height: 54px; background: url('assets/game/badges/cocukFaz.svg') no-repeat center / contain; image-rendering: pixelated; }
 .path-map .pm-boss-art { width: 58px; height: 58px; border-radius: 7px; background: var(--jk-art) center / cover no-repeat; image-rendering: pixelated; }
 .path-map .pm-node.s-done { outline: 3px solid var(--kz-neon, #5CFF9D); outline-offset: 3px; opacity: .7; }
 .path-map .pm-node.s-here { outline: 4px solid #FFD666; outline-offset: 4px; cursor: pointer; animation: pm-pulse 1.1s ease-in-out infinite; }
@@ -12207,143 +12156,70 @@ html[data-theme="kozmik"][data-run="lanetli"] .gm-stage #rack::after { filter: h
 .path-map .pm-node.focus { outline-color: #FFFFFF; }
 .path-map .pm-node.s-closed { opacity: .2; filter: grayscale(.7); }
 @keyframes pm-pulse { 50% { outline-color: rgba(255, 214, 102, .25); box-shadow: 0 0 22px rgba(255, 214, 102, .7), 0 5px 0 rgba(0, 0, 0, .45); } }
-.path-map .pm-ev { position: absolute; right: -12px; top: -12px; width: 26px; height: 26px; border-radius: 8px; background: #1E0F2E; border: 2px solid #FFD666;
-  display: flex; align-items: center; justify-content: center; }
 .path-map .pm-round-lbl { position: absolute; transform: translateY(-50%); font: 700 15px/1 var(--gm-font); letter-spacing: 1px; color: rgba(228, 247, 230, .55); white-space: nowrap; }
 .path-map .pm-round-lbl.s-here { color: #FFD666; }
 /* sağ üst: lanet göstergesi + işaret açıklaması (raund kartının üstündeki boşluk) */
 .gm-stage .path-side { position: absolute; left: 1144px; top: 22px; width: 370px; height: 266px; box-sizing: border-box; padding: 18px 20px;
-  background: var(--gm-dark); border: 3px solid var(--kz-neon, #8E5BD6); border-radius: 14px; display: flex; flex-direction: column; gap: 12px;
+  background: var(--gm-dark); border: 3px solid var(--kz-neon, #8E5BD6); border-radius: 14px; display: flex; flex-direction: column; justify-content: center; gap: 16px;
   font: 700 17px/1.1 var(--gm-font); color: var(--gm-light, #E4F7E6); }
 .path-side .ps-curse { display: grid; grid-template-columns: 1fr auto; row-gap: 8px; color: var(--kz-neon, #C9A6FF); font-size: 20px; cursor: help; margin-bottom: 4px; }
 .path-side .cm-pips { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; }
-.path-side .cm-pips i { height: 12px; border-radius: 3px; background: rgba(255, 255, 255, .12); }
-.path-side .cm-pips i.on { background: linear-gradient(#B46CFF, #6A2BB8); box-shadow: 0 0 6px rgba(180, 108, 255, .7); }
+.path-side .cm-pips i { height: 12px; border-radius: 3px; background: var(--gm-turn-off); opacity: .22; }
+.path-side .cm-pips i.on { background: var(--gm-turn-on); opacity: 1; }
 .path-side .ps-leg { display: flex; align-items: center; gap: 12px; text-transform: uppercase; font-size: 16px; letter-spacing: 1px; }
 .path-side .ps-leg > span { flex: none; width: 38px; height: 38px; border-radius: 7px; display: flex; align-items: center; justify-content: center; background: var(--gm-light, #E4F7E6); }
 .path-side .ps-leg:nth-child(3) > span { background: #3B1660; }
-.path-side .ps-leg.ev { gap: 6px; }
-.path-side .ps-leg.ev > span { width: 30px; height: 30px; background: #1E0F2E; border: 2px solid #FFD666; box-sizing: border-box; }
-.path-side .ps-leg.ev em { font-style: normal; margin-left: 6px; font-size: 14px; line-height: 1.25; opacity: .8; }
 /* tek raund kartı: odaktaki raund (ya da yol) sağda, eski üçüncü kartın yerinde */
 .gm-stage .lanetli-map .map-card { left: 1144px; }
 .gm-stage .lanetli-map .map-card:not(.pm-focus) { display: none; }
-.gm-stage .lanetli-map .map-skip-btn { display: none; }
-.gm-stage .map-card.pm-info .pi-art { display: flex; align-items: center; justify-content: center; background: none; top: 136px; height: 160px; }
-.gm-stage .map-card.pm-info .mc-cond { display: flex; flex-direction: column; gap: 12px; top: 316px; line-height: 1.5; }
+/* kullanıcı 2026-12-16: diğer run'ların kart düzeni — çizim / simge boss kartındaki yerde ve ölçüde (132×180, üstü 176),
+   açıklama onun altında (boss kartının açıklama yeri), skor kutusu en altta */
+.gm-stage .map-card.pm-info .mc-art { top: 176px; left: 119px; width: 132px; height: 180px; }
+.gm-stage .map-card.pm-info .mc-cond { display: flex; flex-direction: column; gap: 12px; top: 372px; line-height: 1.5; }
 .gm-stage .map-card.pm-info .mc-target { top: 546px; }
 /* raund atlama: haritada ödül rozeti (düğümün sol üstü), kartta ödül + ATLA */
-.path-map .pm-skip { position: absolute; left: -13px; top: -13px; width: 26px; height: 26px; border-radius: 8px; background: #12081D; border: 2px solid #9FE8FF;
-  display: flex; align-items: center; justify-content: center; }
-.gm-stage .map-card.has-skip:not(.boss) .mc-art { top: 176px; }
-/* ADAK SUNAĞI — store düğmesi + teklif penceresi (lanetli mor, zehir yeşili vurgu) */
-#storeOverlay .store-actions .st-btn.st-altar { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+/* LANETLİ RUN — store'da lanet satın alma düğmesi (lanetli mor, zehir yeşili vurgu) */
+#storeOverlay .store-actions .st-btn.st-curse { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
   background: #3B1660; border: 3px solid #5CFF9D; color: #E9D5FF; box-shadow: 0 0 14px rgba(92, 255, 157, .45), 0 5px 0 rgba(0, 0, 0, .45); }
-#storeOverlay .store-actions .st-btn.st-altar span { font: 700 22px/1 var(--gm-font); letter-spacing: 2px; white-space: nowrap; }
-#storeOverlay .store-actions .st-btn.st-altar small { font: 700 14px/1 var(--gm-font); color: #5CFF9D; }
-#storeOverlay .store-actions .st-btn.st-altar svg { display: none; }
-#storeOverlay .store-actions .st-btn.st-altar.spent { opacity: .55; box-shadow: none; }
+#storeOverlay .store-actions .st-btn.st-curse span { font: 700 17px/1 var(--gm-font); letter-spacing: 1px; white-space: nowrap;   /* düğmeye sığar (22px/2px düğmeden 60px taşıyordu) */ }
+#storeOverlay .store-actions .st-btn.st-curse small { font: 700 18px/1 var(--gm-font); color: #5CFF9D; }
+#storeOverlay .store-actions .st-btn.st-curse.spent { opacity: .55; box-shadow: none; }
 /* kullanıcı: "gereksiz boş alan kaplıyor" — pencere iki kart kadar geniş */
-.altar-ov .pk-box { width: auto; max-width: 640px; }
-.altar-ov .pk-sub-title { max-width: 560px; margin-left: auto; margin-right: auto; }
-.altar-ov .pk-body { padding-left: 16px; padding-right: 16px; }
-.altar-ov .altar-card { width: 260px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; padding: 14px 14px 16px; cursor: default; }
-.altar-ov .altar-card .ac-tag { font: 700 13px/1 var(--gm-font); letter-spacing: 2px; padding: 5px 10px; border-radius: 6px; background: #24102F; color: #5CFF9D; }
-.altar-ov .altar-card.ac-perm .ac-tag { color: #FF8BD0; }
-.altar-ov .altar-card .ac-cost { font: 700 15px/1.3 var(--gm-font); color: #24102F; background: #E9D5FF; border: 2px solid #5E2E85; border-radius: 8px; padding: 8px 10px; width: 100%; box-sizing: border-box; }
-.altar-ov .altar-card .ac-arrow { font: 700 16px/1 var(--gm-font); color: #5E2E85; }
-.altar-ov .altar-card .ac-ico { font-size: 48px; }
-.altar-ov .altar-card .ac-take { margin-top: auto; width: 100%; height: 46px; border-radius: 10px; border: 3px solid #24102F; background: #5CFF9D; color: #24102F;
+#lnScene .altar-card { width: 260px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; padding: 14px 14px 16px; cursor: default; }
+#lnScene .altar-card .ac-tag { font: 700 13px/1 var(--gm-font); letter-spacing: 2px; padding: 5px 10px; border-radius: 6px; background: #24102F; color: #5CFF9D; }
+#lnScene .altar-card.ac-perm .ac-tag { color: #FF8BD0; }
+#lnScene .altar-card .ac-cost { font: 700 15px/1.3 var(--gm-font); color: #24102F; background: #E9D5FF; border: 2px solid #5E2E85; border-radius: 8px; padding: 8px 10px; width: 100%; box-sizing: border-box; }
+#lnScene .altar-card .ac-arrow { font: 700 16px/1 var(--gm-font); color: #5E2E85; }
+#lnScene .altar-card .ac-take { margin-top: auto; width: 100%; height: 46px; border-radius: 10px; border: 3px solid #24102F; background: #5CFF9D; color: #24102F;
   font: 700 20px/1 var(--gm-font); letter-spacing: 2px; cursor: pointer; box-shadow: 0 4px 0 rgba(0, 0, 0, .35); }
-.altar-ov .altar-card .ac-take:disabled { background: #6B6070; color: #DDF5E0; cursor: default; box-shadow: none; }
-.altar-ov .altar-card.taken { opacity: .6; }
-/* TOTEMLER — değnek panelinin altında (harita/store) ya da değnek sekmesinin içinde (oyun) */
-.totem-row { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; padding: 6px 4px; }
-.totem-row.in-game { border-top: 2px dashed rgba(201, 166, 255, .35); margin-top: 6px; padding-top: 10px; }
-.totem-chip { width: 54px; height: 54px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font: 30px/1 "Segoe UI Emoji", sans-serif;
-  background: #3B1660; border: 3px solid #B46CFF; box-shadow: 0 0 10px rgba(180, 108, 255, .5), 0 4px 0 rgba(0, 0, 0, .4); cursor: help; }
-.totem-chip.r-legendary { border-color: #FFB84D; box-shadow: 0 0 12px rgba(255, 184, 77, .55), 0 4px 0 rgba(0, 0, 0, .4); }
-.pk-ico.totem-ico { font-size: 44px; }
-.gm-stage .tile.fossil-tile { outline: 3px solid #C9A46A; outline-offset: -1px; background-image: linear-gradient(160deg, #f3ead6 0%, #d9c8a4 100%); }
-.gm-stage .tile.kabus-tile { outline: 3px solid #B46CFF; outline-offset: -1px; box-shadow: 0 0 12px rgba(180, 108, 255, .8); }
+#lnScene .altar-card .ac-take:disabled { background: #6B6070; color: #DDF5E0; cursor: default; box-shadow: none; }
+#lnScene .altar-card.taken { opacity: .6; }
 .gm-stage .tile.anom-tile { outline: 3px dashed #5CFF9D; outline-offset: -1px; }
-.nobetci-row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; max-width: 600px; }
-.nobetci-row .tile { cursor: pointer; }
 .altar-ov button.pk-card.altar-card { cursor: pointer; justify-content: center; min-height: 140px; }
-/* MİNİ OYUNLAR — Karanlık Takas + Kemik Falı */
 .mg-ov .pk-box { max-width: 760px; }
-.tk-row { display: flex; gap: 18px; justify-content: center; }
-.tk-box { width: 190px; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 14px 12px; border-radius: 12px;
-  background: #3B1660; border: 3px solid #B46CFF; box-shadow: 0 0 14px rgba(180, 108, 255, .45), 0 5px 0 rgba(0, 0, 0, .4); }
-.tk-box .tk-lid { height: 130px; display: flex; align-items: center; justify-content: center; }
-.tk-box .tk-pick { width: 100%; height: 42px; border-radius: 10px; border: 3px solid #24102F; background: #5CFF9D; color: #24102F; font: 700 18px/1 var(--gm-font); cursor: pointer; box-shadow: 0 4px 0 #24102F; }
-.tk-box .tk-pick:hover { filter: brightness(1.1); }
-.tk-box .tk-peek { width: 100%; }
-.tk-box .tk-hint { max-width: 100%; overflow-wrap: anywhere; font: 700 13px/1.3 var(--gm-font); color: #E9D5FF; text-align: center; font-style: italic; min-height: 2.6em; }
-.tk-box .tk-peek { border: 2px dashed #FFD666; background: transparent; color: #FFD666; border-radius: 8px; padding: 6px 10px; font: 700 13px/1 var(--gm-font); cursor: pointer; }
-.tk-box .tk-in { display: flex; flex-direction: column; align-items: center; gap: 6px; color: #DDF5E0; font: 700 14px/1.2 var(--gm-font); text-align: center; }
-.tk-box .tk-in.pen { color: #FF8BD0; }
-.tk-box .tk-ico { font: 46px/1 "Segoe UI Emoji", sans-serif; }
-.tk-box .tk-art { width: 66px; height: 90px; }
-.tk-box.peeked { border-color: #FFD666; }
-.tk-box.chosen { border-color: #5CFF9D; box-shadow: 0 0 22px rgba(92, 255, 157, .7); }
-.tk-box.other { opacity: .5; }
-.fal-body { display: flex; gap: 12px; justify-content: center; padding: 18px; }
-.fal-cell { background: none; border: 0; padding: 4px; border-radius: 10px; cursor: pointer; }
-.fal-cell .tile { --tw: 66px; cursor: pointer; }
-.fal-cell { position: relative; }
-.fal-cell.hidden-face::after { content: ''; position: absolute; inset: 4px; border-radius: 6px; background: url('assets/game/deck-back.svg') no-repeat center / 100% 100%, #2A1240; }
-.fal-cell.picked { outline: 4px solid #5CFF9D; outline-offset: 2px; }
-.fal-timer { height: 8px; margin: 0 24px 6px; background: rgba(255, 255, 255, .12); border-radius: 4px; overflow: hidden; }
-.fal-timer i { display: block; height: 100%; width: 100%; background: #5CFF9D; }
+/* Lanetli stage sonu olayı (kullanıcı 2026-12-04): sonuç, kazanılan güçlendirmeler ve yol ödülü aynı pencerenin altında */
 .mg-ov .pk-foot { display: flex; gap: 14px; justify-content: center; align-items: center; flex-wrap: wrap; }
 /* slot şeridinde çizimler */
 .pk-sym .reel-art { width: calc(var(--sym-h, 96px) * .63); height: calc(var(--sym-h, 96px) * .86); background-size: 100% 100%; background-repeat: no-repeat; image-rendering: pixelated; flex: none; }
 .pk-sym .reel-art.cs-art { background-image: var(--cs-art); }
 .pk-sym .reel-art.sp-art-sm { width: calc(var(--sym-h, 96px) * .55); height: calc(var(--sym-h, 96px) * .78); }
-.pk-sym .reel-ico { font-size: 44px; }
 .pk-rcard .reel-art { width: 60px; height: 82px; margin: 0 auto 4px; background-size: 100% 100%; image-rendering: pixelated; }
 .pk-rcard .reel-art.cs-art { background-image: var(--cs-art); }
 .pk-foot.pk-foot-2 { display: flex; gap: 14px; justify-content: center; }
 .pk-foot .pk-pass { min-width: 120px; }
 /* Lanetli Boyut: store sol sütununda lanet göstergesi (okey kutusunun altı) → değnek paneli aşağı kayar */
-#storeStage:has(#storeSide .curse-meter) #storeLeftInv { top: 738px; }
 /* okey yerleşimi: sıranın taşları + uçlardaki boş yerler */
 #okeySlotPick .okey-seq { display: flex; flex-wrap: nowrap; gap: 6px; align-items: center; justify-content: center; }
 #okeySlotPick .tp-box { min-width: 520px; box-sizing: border-box; }
 #okeySlotPick .okey-seq { margin: 10px 0 14px; }
 #okeySlotPick .okey-seq .tile { --tw: 58px; cursor: default; }
-#okeySlotPick .okey-gap { width: 58px; height: calc(58px * 1.42); border-radius: 8px; border: 3px dashed #E6BE4E; background: rgba(230, 190, 78, .12);
+/* boş yer taşla aynı boyda (taş 58 × 78,75; eskiden 82,4 ile taşlardan uzundu) */
+#okeySlotPick .okey-gap { width: 58px; height: calc(58px * 1.358); border-radius: 8px; border: 3px dashed #E6BE4E; background: rgba(230, 190, 78, .12);
   color: #E6BE4E; font: 700 26px/1 var(--gm-font); cursor: pointer; display: flex; align-items: center; justify-content: center; }
 #okeySlotPick .okey-gap:hover { background: rgba(230, 190, 78, .3); transform: translateY(-3px); }
-/* çizimi gelmemiş lanetli değnek: mor çerçeveli kartta simge */
-.consum-card.cs-glyph .cs-emoji { display: flex; align-items: center; justify-content: center; font: 34px/1 "Segoe UI Emoji", sans-serif;
-  background: #3B1660 !important; border: 3px solid #B46CFF; border-radius: 10px; box-shadow: 0 0 10px rgba(180, 108, 255, .5); }
 /* ÇÜRÜK TAŞ — aşamaya göre koyu yeşil-siyah aura (box-shadow; filtre yok, P84) + köşede küf işareti */
-.tile.rot { position: relative; }
 /* yüzeye yayılan küf: aşama büyüdükçe leke büyür ve koyulaşır (sert kenarlı → piksel hissi) */
-.gm-stage .tile.rot { outline: 3px solid #185C3A; outline-offset: -1px; }
-.gm-stage .tile.rot-1 { background-image: radial-gradient(circle at 92% 96%, rgba(24, 92, 58, .4) 0 20%, transparent 21%), linear-gradient(160deg, #fff 0%, var(--tile-face) 55%, #e6ddc7 100%); }
-.gm-stage .tile.rot-2 { background-image: radial-gradient(circle at 95% 100%, rgba(24, 92, 58, .55) 0 30%, transparent 31%), radial-gradient(circle at 0% 92%, rgba(24, 92, 58, .4) 0 22%, transparent 23%), linear-gradient(160deg, #f4fff7 0%, #dfeedd 60%, #c9dcc6 100%);
-  box-shadow: 0 0 10px rgba(92, 255, 157, .55); }
-.gm-stage .tile.rot-3 { outline-color: #0F3A25; background-image: radial-gradient(circle at 100% 100%, rgba(15, 58, 37, .75) 0 38%, transparent 39%), radial-gradient(circle at 0% 100%, rgba(24, 92, 58, .65) 0 34%, transparent 35%), linear-gradient(160deg, #e2f3e4 0%, #bcd8bf 60%, #9fc3a5 100%);
-  box-shadow: 0 0 14px rgba(92, 255, 157, .85); }
-.gm-stage .tile.rot-4 { outline-color: #3A3340; background-image: linear-gradient(160deg, #8b8392 0%, #6d6574 100%); box-shadow: none; }
-.gm-stage .tile.rot-4 .num, .gm-stage .tile.rot-4 .dot { opacity: .35; }
 /* SESSİZ RAUND — harita kartında mor şerit, yol haritasında düğüm işareti */
-.gm-stage .map-card .mc-silent { position: absolute; left: 50%; top: -18px; transform: translateX(-50%); padding: 6px 14px; border-radius: 8px;
-  background: #3B1660; border: 3px solid #C9A6FF; color: #E9D5FF; font: 700 18px/1 var(--gm-font); letter-spacing: 2px; white-space: nowrap; cursor: help; z-index: 2; }
-.path-map .pm-silent { position: absolute; right: -13px; bottom: -13px; width: 24px; height: 24px; border-radius: 7px; background: #12081D; border: 2px solid #C9A6FF;
-  display: flex; align-items: center; justify-content: center; }
-.gm-stage .map-card .mc-skip { position: absolute; left: 18px; right: 18px; top: 376px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
-.map-card .mc-skip .mcs-rw { display: flex; align-items: center; gap: 12px; font: 700 16px/1.3 var(--gm-font); color: #9FE8FF; text-transform: uppercase; text-align: left; }
-.map-card .mc-skip .mcs-rw svg { flex: none; }
-.map-card .mc-skip .mcs-btn { width: 200px; height: 52px; border-radius: 10px; border: 3px solid #9FE8FF; background: #12081D; color: #9FE8FF; cursor: pointer;
-  font: 700 26px/1 var(--gm-font); letter-spacing: 3px; box-shadow: 0 5px 0 rgba(0, 0, 0, .45); }
-.map-card .mc-skip .mcs-btn:hover { transform: translateY(-2px); background: #1E2A3A; }
-.map-card .mc-skip .mcs-note { font: 700 13px/1.2 var(--gm-font); color: rgba(228, 247, 230, .6); text-transform: uppercase; }
-.gm-stage .map-card.pm-info .pi-ev { display: flex; align-items: center; justify-content: center; gap: 10px; color: #FFD666; }
-.path-ov .path-cursed { box-shadow: 0 0 0 3px #5CFF9D, 0 0 18px rgba(180, 108, 255, .65), 0 6px 0 rgba(0, 0, 0, .4); }
 
 /* ============================================================
    LANETLİ BOYUT — Aşama 6: Lanetli Çocuk (final) + Oyuncak Kutusu
@@ -12364,7 +12240,7 @@ body.cocuk-fog #rack .tile:not(.deck-joker)::after { content: '?'; position: abs
 .feda-ov .pk-box { max-width: 560px; }
 .feda-ov .fd-lost { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 14px auto 6px; padding: 14px 24px;
   border: 3px dashed #FF8BD0; border-radius: 12px; width: fit-content; animation: fdShake .5s steps(2) 2; }
-.feda-ov .fd-ico { font: 46px/1 "Segoe UI Emoji", sans-serif; filter: grayscale(.4); }
+.feda-ov .fd-ico.fd-art { filter: grayscale(.4); width: 46px; height: 63px; background: var(--cs-art, var(--jk-art)) no-repeat center / contain; image-rendering: pixelated; }
 .feda-ov .fd-name { font: 700 18px/1.2 var(--gm-font); color: #F3E8FF; text-decoration: line-through; text-decoration-color: #FF8BD0; text-decoration-thickness: 3px; }
 .feda-ov .fd-broke { font: 700 14px/1 var(--gm-font); color: #FF8BD0; letter-spacing: 2px; }
 .feda-ov .fd-target { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 12px; font: 700 20px/1 var(--gm-font); color: #E9D5FF; }
@@ -12511,27 +12387,6 @@ html[data-theme="amber"] .ep-btn.ep-blue { color: #4A2608; }
 }
 
 
-/* P121 — ADEM İLE HAVVA: Elma kendi görünüşüyle (okeyden ayırt edilsin). Elma okey kimliği taşıdığı için
-   .okey sınıfını da alır; eski 🍎 işareti `.tile.okey::after { display: none }` yüzünden hiç görünmüyordu
-   ve Elma sıradan okey gibi duruyordu. Geçici piksel elma — Figma çizimi gelince yalnız bu görsel değişir. */
-.tile.okey.apple-tile, .tile.apple-tile {
-  background:
-    url('assets/game/apple-tile.svg') no-repeat 50% 10% / 56% auto,
-    url('assets/game/tile-face.svg') no-repeat 50% 50% / 90.12% 92.73%,
-    url('assets/game/tile-border.svg') no-repeat 0 0 / 100% 100%;
-  image-rendering: pixelated;
-}
-.tile.apple-tile .num { visibility: hidden; }
-/* mühür kabı GİZLENMEZ (yüzdeki delikten ıstaka zemini görünür) — içi boş halka, okey gözü/elmas yok */
-.tile.okey.apple-tile .dot, .tile.apple-tile .dot {
-  background:
-    url('assets/game/gem-l1.svg') no-repeat 17.07% 19.05% / 65.85% 64.29%,
-    url('assets/game/gem-l5.svg') no-repeat 12.20% 14.29% / 75.61% 71.43%,
-    url('assets/game/gem-l4.svg') no-repeat  7.32%  9.52% / 85.37% 80.95%,
-    url('assets/game/gem-l3.svg') no-repeat  2.44%  4.76% / 95.12% 90.48%,
-    url('assets/game/gem-l2.svg') no-repeat     0     0   / 100%   100%;
-}
-.tile.apple-tile .dot::after { display: none; }
 
 
 /* P122 — oyun hissi: sahne içi beyaz parlama, yükselen sayı, kıvılcım patlaması (ui.js stageFlash/popText/sparkBurst) */
@@ -12740,16 +12595,29 @@ html[data-theme="boss"][data-boss-ui="corporates"] #gameScreen #corpScreen:not([
 .is-scrolling * { pointer-events: none !important; }
 
 /* ============================================================
-   P142 (kullanıcı 2026-11-27) — ÖZELLİKLİ TAŞ İŞARETİ
-   Görünümü değişmeyen ama özelliği olan taş (Anomali, Nöbetçi, Mıknatıs, Dokunaç
-   kilidi…) köşede tek bir küçük pırlanta taşır; ne yaptığı ipucunda yazar.
-   Emoji rozetleri kaldırıldı: asset alacak taşlar çizimleri gelene kadar yalnız
-   kendi kenar rengini taşır.
+   ÖZELLİKLİ TAŞ SEKMESİ (kullanıcı 2026-12-03, D2)
+   Görünümü değişmeyen ama özelliği olan taş, üst kenarına yarısı dışarıda asılı
+   koyu bir sekme taşır; sekmede her özellik için kümesinin renginde bir pırlanta.
+   Taşın içine girmez: sayının okunurluğu bozulmaz. Ölçüler taş genişliğine göre
+   (cqw): 70 px taşta pırlanta 10 px, iç boşluk 3 px, sekme 18,5 px, 10 px dışarıda.
    ============================================================ */
+.tile:has(> .tile-prop) { container-type: inline-size; }
 .tile .tile-prop {
-  position: absolute; top: 4%; right: 6%; width: 16%; aspect-ratio: 1; pointer-events: none; z-index: 3;
-  background: #E8B530; transform: rotate(45deg); border-radius: 2px;
-  box-shadow: 0 0 0 2px #3A2A10, 0 2px 0 rgba(0, 0, 0, .35);
+  position: absolute; left: 50%; top: -14.536cqw; height: 26.429cqw; box-sizing: border-box;
+  transform: translateX(-50%); display: flex; align-items: center; gap: 4.286cqw; padding: 0 5.714cqw;
+  background: #1E2130; border-radius: 7.143cqw 7.143cqw 4.286cqw 4.286cqw; box-shadow: 0 0 0 1.5px #0E1018;
+  pointer-events: none; z-index: 4;
+}
+.tile .tile-prop > i { flex: 0 0 auto; width: 14.286cqw; aspect-ratio: 1; border-radius: 1.5px; transform: rotate(45deg) scale(.86); }
+.tile .tile-prop > .tp-deger { background: #E8B530; }
+.tile .tile-prop > .tp-kural { background: #4FA3E8; }
+.tile .tile-prop > .tp-koken { background: #5CCB8F; }
+.tile .tile-prop > .tp-kisit { background: #E5484D; }
+/* kullanıcı 2026-12-03 — Dokunaç Kilidi sardığı taş o tur kullanılamaz: soluk görünür; sekme tam renkli kalır.
+   Taş ıstakanın düz renkli gözünde durur: üstüne o rengin %50'si serilir (opacity .5 ile birebir aynı sonuç). */
+.tile.cocuk-lock::after {
+  content: ''; display: block; position: absolute; inset: 0; z-index: 3; pointer-events: none;
+  background: color-mix(in srgb, var(--gm-light, #E8E4FF) 50%, transparent);
 }
 
 /* ============================================================
@@ -12827,3 +12695,348 @@ html[data-theme="boss"][data-boss-ui="corporates"] #gameScreen #corpScreen:not([
 /* P142 (kullanıcı 2026-11-28: "maskotu sola çek") — Stage/okey ilanında maskot 40px sola: Lady Luck kalbi balonun
    arkasında kalmasın */
 #okeyBanner .mh-wrap .ep-msc { margin-right: 40px; }
+
+/* 2026-11-28 — efekt seçicide (#useChooser) jokerin çizimi */
+#useChooser .uc-opt .pk-ico.uc-art[class*=" jk-"] {
+  width: 60px; height: 82px; margin: 0 auto 4px; background: var(--jk-art) no-repeat center / 100% 100%; image-rendering: pixelated;
+}
+.altar-ov .pk-foot { flex-wrap: wrap; gap: 14px; }
+
+/* ÇANTA (kullanıcı 2026-12-04, S1): değnek / totem / deste jokerleri sekmeli tek kutu */
+:is(#storeStage, #mapScreen) .bag { background: var(--gm-dark); border: 4px solid var(--gm-edge); border-radius: 8px; padding: 8px 10px 10px;
+  box-sizing: border-box; box-shadow: 0 5px 0 rgba(0, 0, 0, .35); gap: 8px; }
+.bag .bag-tabs { display: flex; gap: 6px; }
+.bag .bag-tab { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 6px; height: 34px; padding: 0 4px;
+  border-radius: 6px; border: 3px solid transparent; background: rgba(0, 0, 0, .28); color: var(--gm-light); cursor: pointer;
+  font: 700 13px/1 var(--gm-font); letter-spacing: 0; text-transform: uppercase; white-space: nowrap; }
+.bag .bag-tab b { color: var(--gm-turn-on); letter-spacing: 0; }
+.bag .bag-tab.on { background: var(--gm-light); color: var(--gm-dark); }
+.bag .bag-tab.on b { color: var(--gm-dark); }
+.bag .bag-tab:not(.on):hover { border-color: var(--gm-edge); }
+.bag > .bag-off { display: none !important; }
+:is(#storeStage, #mapScreen) .bag > .st-inv, :is(#storeStage, #mapScreen) .bag > #storeDeckRow, :is(#storeStage, #mapScreen) .bag > #mapDeckRow {
+  border: 0; box-shadow: none; padding: 0; background: none; }
+:is(#storeStage, #mapScreen) .bag > .st-inv > .st-sh-tab, .bag > #storeDeckRow .panel-title, .bag > #mapDeckRow .panel-title { display: none; }
+:is(#storeStage, #mapScreen) .bag > #storeDeckRow, :is(#storeStage, #mapScreen) .bag > #mapDeckRow { background: rgba(0, 0, 0, .28); border-radius: 6px; padding: 10px; }
+/* store sol sütunu: tabela ve raund puanı store'da anlamsız — kalkar */
+#storeStage #storeSign, #storeStage #storeScorePanel { display: none !important; }
+#storeStage #storeSide > #storeLeftInv { position: relative; left: auto; top: auto; width: 100%; }
+/* YOL HARİTASI H1 (kullanıcı 2026-12-04): stage başına tek düğüm; rota kalın; sıradaki seçenekler büyük, gerisi küçük ve silik */
+.path-map .pm-lines .walked { stroke-width: 10; }
+.path-map .pm-lines .open { stroke: rgba(228, 247, 230, .22); stroke-width: 3; stroke-dasharray: 6 10; }
+.path-map .pm-lines .dead { stroke: rgba(228, 247, 230, .06); stroke-width: 3; stroke-dasharray: 6 10; }
+.path-map .pm-node.s-open { width: 38px; height: 38px; margin: -19px 0 0 -19px; opacity: .45; }
+.path-map .pm-node.s-open .pm-ico svg { transform: scale(.75); }
+.path-map .pm-node.s-closed { width: 34px; height: 34px; margin: -17px 0 0 -17px; }
+.path-map .pm-node.s-closed .pm-ico svg { transform: scale(.66); }
+.path-map .pm-node.s-done { width: 38px; height: 38px; margin: -19px 0 0 -19px; outline: none; opacity: .8; }
+.path-map .pm-node.s-done .pm-ico svg { transform: scale(.75); }
+.path-map .pm-node.s-next { width: 64px; height: 64px; margin: -32px 0 0 -32px; }
+.path-map .pm-node.t-final.s-open, .path-map .pm-node.t-final.s-closed { width: 62px; height: 62px; margin: -31px 0 0 -31px; opacity: .7; }
+.path-map .pm-node.t-final .pm-final-art { width: 48px; height: 48px; }
+.path-map .pm-node.s-here { width: 56px; height: 56px; margin: -28px 0 0 -28px; overflow: visible; }
+.path-map .pm-round-lbl { font-size: 16px; }
+.path-map .pm-round-lbl.pm-round-under { transform: translate(-50%, -50%); padding: 3px 8px; border-radius: 6px; background: var(--gm-dark); }
+
+/* olay pencereleri sade (kullanıcı 2026-12-04): kart açıklamaları üstüne gelince; kartlar kısa */
+/* önemli bilgi vurgusu (emphEv): olay / eşya adı ve tutarlar bold, temanın vurgu renginde */
+.ev-em { font-weight: 700; color: var(--gm-turn-on); }
+
+/* Prototip koleksiyonu — taş hâlleri (ui.js colVariantCard): özel taş kartıyla aynı kutu (110 × 150) */
+.col-var .col-var-row { display: flex; gap: 10px; justify-content: center; --tw: 110px; }
+.col-var .tile { width: var(--tw); flex: none; transform: none; }
+.col-var-pair .col-var-row { --tw: 64px; gap: 8px; padding-top: 30px; flex-direction: row-reverse; }
+
+/* ==========================================================================
+   LANETLİ RUN — yeniden kurgu (2026-12-11): Lanet Taşı, eşik kuralları, stage haritası düğümleri, durak sayfaları
+   ========================================================================== */
+/* Lanet Taşı: sayısız taş — kullanıcı çizimi gelene kadar taş arkası + kafatası */
+/* Lanet Taşı: kullanıcının Figma çizimi (LUSORIA 680:48), sayısız taş — çizim taşın tamamı */
+.tile.curse-tile { background: url('assets/game/lanetli/lanet-tasi.svg') no-repeat center / 100% 100%; image-rendering: pixelated; border: 0; box-shadow: none; }
+.tile.curse-tile::before, .tile.curse-tile::after { content: none; }
+.tile.curse-tile.wild { outline: 3px solid var(--gm-turn-on); outline-offset: -3px; }
+/* eşik kuralları: lanet çubuğunda eşik pip'leri, açık kurallar rozet */
+.cm-pips i.th { box-shadow: 0 -4px 0 -1px var(--gm-light); }
+.curse-meter .cm-rules, .path-side .ps-rules { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+.ps-rule { padding: 3px 7px; border-radius: 5px; font: 700 13px/1.1 var(--gm-font); cursor: help; white-space: nowrap; }
+.ps-rule.r-cost { background: rgba(255, 79, 163, .18); color: #FF8BD0; border: 2px solid rgba(255, 79, 163, .55); }
+.ps-rule.r-gain { background: rgba(92, 255, 157, .14); color: var(--gm-turn-on); border: 2px solid var(--gm-turn-on); }
+.path-side .ps-none { font: 700 14px/1.3 var(--gm-font); color: var(--gm-light); opacity: .7; }
+/* harita düğüm türleri */
+.path-map .pm-node.t-elit { background: #3B1660; border-color: #B46CFF; box-shadow: 0 0 12px rgba(180, 108, 255, .6), 0 5px 0 rgba(0, 0, 0, .45); }
+.path-map .pm-node.t-store { background: #3A2A0C; border-color: #FFD666; }
+.path-map .pm-node.t-pinar { background: #0E2B47; border-color: #9FE8FF; }
+.path-map .pm-node.t-sunak { background: #24102F; border-color: #FF8BD0; }
+.path-map .pm-node.t-olay { background: #12081D; border-color: #5CFF9D; }
+.path-map .pm-node.t-boss { width: 78px; height: 78px; margin: -39px 0 0 -39px; background: #12081D; border-color: #FF4FA3; overflow: hidden; }
+.path-map .pm-node.t-boss .pm-boss-art { display: block; width: 70px; height: 70px; border-radius: 7px; }
+.path-map .pm-node.t-start { width: 40px; height: 40px; margin: -20px 0 0 -20px; cursor: default; }
+.gm-stage .map-card.pm-info .pm-final-art.big { width: 150px; height: 150px; }
+.gm-stage .path-side { height: auto; min-height: 140px; }
+
+/* ── LANETLİ DURAK PENCERESİ (Pınar, Adak Sunağı, olaylar, mini oyunlar) — kullanıcı 2026-12-16: "pop-up çıksalar daha
+   iyi". Harita arkada bulanık; store / paket pencereleriyle aynı çerçeve (koyu kutu, 4 px kenar, başlık plakası). Üstte
+   coin ve lanet, içerik koyu kuyuda, düğmeler altta. Kutu tasarım ölçüsünde (1920 sahne) yazılır, sahne ölçeğiyle küçülür. ── */
+#lnScene { z-index: 1300; }
+#lnScene .ln-box { position: relative; width: fit-content; min-width: 760px; max-width: 1560px; box-sizing: border-box; padding: 0 36px 28px !important;
+  display: flex; flex-direction: column; align-items: center; transform: scale(var(--gm-scale, 1)); transform-origin: 50% 50%; }
+#lnScene .ln-plate { font-size: 32px !important; padding: 12px 34px !important; top: -32px !important; margin-bottom: -14px !important; }
+#lnScene .ln-head { width: 0; min-width: 100%; display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: 'coin . curse' 'sub sub sub';
+  align-items: center; gap: 10px 18px; margin-bottom: 18px; }   /* başlık satırı genişlik belirlemez (kutu içeriğe göre daralır); alt yazı çiplerin altında tam genişlik */
+#lnScene .ln-coin { grid-area: coin; }
+#lnScene .ln-curse { grid-area: curse; }
+#lnScene .ln-sub { grid-area: sub; }
+#lnScene .ln-sub:empty { display: none; }
+#lnScene .ln-sub { margin: 0 !important; min-height: 22px; font: 700 18px/1.45 var(--gm-font) !important; text-align: center; }
+#lnScene .ln-chip { justify-self: start; display: flex; align-items: center; gap: 10px; padding: 8px 14px; background: rgba(0, 0, 0, .35);
+  border: 3px solid var(--gm-edge); border-radius: 8px; font: 700 16px/1 var(--gm-font); white-space: nowrap; }
+#lnScene .ln-curse { justify-self: end; padding: 0; }
+#lnScene .ln-chip-in { display: flex; align-items: center; gap: 10px; padding: 8px 14px; cursor: help; }
+#lnScene .ln-chip b { color: var(--gm-turn-on); }
+#lnScene .ln-chip .cm-pips { display: flex; gap: 3px; }
+#lnScene .ln-chip .cm-pips i { width: 8px; height: 14px; background: rgba(255, 255, 255, .18); border-radius: 2px; }
+#lnScene .ln-chip .cm-pips i.on { background: #FF4FA3; }
+#lnScene .ln-chip .cm-pips i.th { box-shadow: 0 -3px 0 #FFD666; }
+#lnScene .ln-body { width: 100%; min-height: 220px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 28px;
+  padding: 28px 32px; background: rgba(0, 0, 0, .3); border-radius: 8px; box-shadow: inset 0 3px 0 rgba(0, 0, 0, .35); }
+#lnScene .ln-foot { margin-top: 22px; display: flex; gap: 16px; }
+#lnScene .ln-back { min-width: 260px; font-size: 22px; }
+#lnScene .ln-h { font: 700 20px/1 var(--gm-font); letter-spacing: 1px; margin-bottom: 14px; text-align: center; color: var(--gm-turn-on); }
+#lnScene .ev-em { color: var(--gm-turn-on); }
+/* seçenek: açık renk kart (başlık + ayrıntı + gerekirse neden) */
+#lnScene .ln-opt { width: 260px; min-height: 160px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 10px; padding: 18px 16px; background: var(--gm-light); color: var(--gm-dark); border: 4px solid var(--gm-edge); border-top-width: 7px;
+  border-radius: 8px; box-shadow: 0 4px 0 rgba(0, 0, 0, .4); font: 700 17px/1.35 var(--gm-font); text-align: center; cursor: pointer;
+  transition: transform .08s ease, filter .08s ease; }
+#lnScene .ln-opt:hover:not(:disabled) { transform: translateY(-4px); filter: brightness(1.06); }
+#lnScene .ln-opt:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0, 0, 0, .4); }
+#lnScene .ln-opt:disabled { cursor: default; filter: grayscale(.7); opacity: .6; }
+#lnScene .ln-opt.on { border-color: var(--gm-turn-on); transform: translateY(-4px); }
+#lnScene .ln-opt .lo-h { font: 700 21px/1.2 var(--gm-font); letter-spacing: 0; }
+#lnScene .ln-opt .lo-d { display: block; }
+#lnScene .ln-opt .ev-em, #lnScene .ln-opt b { color: #A0157A; }
+#lnScene .ln-opt .lo-cost { padding: 6px 14px; border-radius: 6px; background: var(--gm-dark); color: var(--gm-turn-on); font: 700 20px/1 var(--gm-font); }
+#lnScene .ln-opt .lo-why { font: 700 14px/1 var(--gm-font); color: #A0157A; padding-top: 4px; border-top: 2px dashed rgba(0, 0, 0, .25); }
+#lnScene .ln-result { font: 700 26px/1.45 var(--gm-font); text-align: center; max-width: 900px; }
+#lnScene .ln-note { margin-top: 12px; font: 700 15px/1.3 var(--gm-font); color: #FF8BD0; text-align: center; max-width: 360px; }
+/* Pınar: lanet düşür | YA DA | güçlendirme seç */
+#lnScene .ln-pinar .pn-col { display: flex; flex-direction: column; align-items: center; }
+#lnScene .ln-pinar .pn-row { display: flex; gap: 16px; }
+#lnScene .ln-pinar .pn-cl { width: 190px; min-height: 186px; padding: 16px 10px; }
+#lnScene .ln-pinar .pn-or { font: 700 24px/1 var(--gm-font); opacity: .7; }
+#lnScene .ln-pinar .pn-ups { display: flex; gap: 16px; }
+#lnScene .ln-pinar .ln-up { width: 170px; min-height: 186px; box-sizing: border-box; cursor: pointer; padding: 16px 12px; background: var(--gm-light);
+  border: 4px solid var(--gm-edge); border-top-width: 7px; border-radius: 8px; box-shadow: 0 4px 0 rgba(0, 0, 0, .4); }
+#lnScene .ln-pinar .ln-up:hover:not(:disabled) { transform: translateY(-4px); filter: brightness(1.06); }
+#lnScene .ln-pinar .ln-up .up-icon { width: 132px; height: 132px; }
+#lnScene .ln-pinar.done .pn-col { opacity: .45; pointer-events: none; }
+/* Adak Sunağı */
+#lnScene .ln-sunak .altar-card { width: 270px; background: var(--gm-light); color: var(--gm-dark); border: 4px solid var(--gm-edge); border-radius: 8px; box-shadow: 0 4px 0 rgba(0, 0, 0, .4); }
+#lnScene .ln-sunak .altar-card .ac-tag { font-size: 15px; }
+#lnScene .ln-sunak .altar-card .ac-cost { font-size: 17px; }
+#lnScene .ln-sunak .altar-card .pk-name { font: 700 19px/1.1 var(--gm-font); color: var(--gm-dark); }
+#lnScene .ln-sunak .altar-card .pk-sub { font: 700 13px/1 var(--gm-font); opacity: .75; color: var(--gm-dark); }
+#lnScene .ln-sunak .altar-card .bp-art { width: 130px; height: 178px; }
+/* Lanet Merdiveni (2026-12-16 baştan): solda merdiven, sağda masa */
+#lnScene .md2 { display: flex; align-items: stretch; gap: 40px; }
+#lnScene .md-lad { position: relative; flex: none; width: 380px; list-style: none; margin: 0; padding: 18px 10px; box-sizing: border-box;
+  display: flex; flex-direction: column-reverse; justify-content: space-between; gap: 10px; }
+/* merdivenin iki direği */
+#lnScene .md-lad::before, #lnScene .md-lad::after { content: ''; position: absolute; top: 0; bottom: 0; width: 12px; z-index: 0;
+  background: #5E2E85; border: 3px solid #24102F; box-shadow: inset 3px 0 0 #8E5BD6; }
+#lnScene .md-lad::before { left: 26px; }
+#lnScene .md-lad::after { right: 26px; }
+/* basamak: direkler arasında tahta, ödül üstünde */
+#lnScene .md-rung { position: relative; z-index: 1; display: flex; align-items: center; gap: 12px; min-height: 50px; padding: 6px 12px;
+  background: #3A1F52; border: 3px solid #24102F; border-radius: 4px; box-shadow: 0 4px 0 rgba(0, 0, 0, .45), inset 0 3px 0 rgba(255, 255, 255, .08);
+  font: 700 16px/1.2 var(--gm-font); color: color-mix(in srgb, var(--gm-light) 70%, transparent); transition: background .2s, transform .2s; }
+#lnScene .md-rung span { flex: 1; text-align: left; }
+#lnScene .md-rung b { flex: none; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; border-radius: 4px;
+  background: #24102F; color: var(--gm-light); font-size: 16px; }
+#lnScene .md-rung .ev-em { color: inherit; }
+#lnScene .md-rung.pk-rare span { color: #8FC9FF; }
+#lnScene .md-rung.pk-legendary span { color: #FFD666; }
+#lnScene .md-rung.got { background: #1F6B47; color: #DFFFEA; }
+#lnScene .md-rung.got b { background: #5CFF9D; color: #12081D; }
+#lnScene .md-rung.next { background: #4A2A66; color: var(--gm-light); outline: 3px solid var(--gm-turn-on); outline-offset: 2px; animation: mdPulse 1.1s ease-in-out infinite; }
+#lnScene .md-rung.pop { animation: mdPop .35s ease; }
+#lnScene .md-rung.burn { background: #7A1238 !important; color: #FFD0E6 !important; outline: none; animation: lnShake .35s; }
+#lnScene .md-rung.burn b { background: #FF4FA3; color: #12081D; }
+@keyframes mdPulse { 50% { outline-color: transparent; } }
+@keyframes mdPop { 50% { transform: scale(1.06); } }
+/* masa */
+#lnScene .md-table { width: 600px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 22px; }
+#lnScene .md-row { display: flex; gap: 26px; align-items: flex-end; }
+#lnScene .md-slot { width: 200px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+#lnScene .md-cap { font: 700 15px/1 var(--gm-font); letter-spacing: 1px; opacity: .8; }
+#lnScene .md-face { width: 200px; height: 220px; box-sizing: border-box; display: flex; align-items: center; justify-content: center;
+  background: rgba(255, 255, 255, .06); border: 3px solid rgba(255, 255, 255, .14); border-radius: 8px; }
+#lnScene .md-face > .tile { transform: scale(2.1); transition: transform .2s; }
+#lnScene .md-face > .tile.curse-tile { width: 54px; height: 74px; }
+#lnScene .md-face.ok > .tile { transform: scale(2.3); }
+#lnScene .md-face.ok { border-color: var(--gm-turn-on); }
+#lnScene .md-face.bad { border-color: #FF4FA3; animation: lnShake .35s; }
+#lnScene .md-face.md-hidden::before { content: ''; width: 116px; height: 158px; background: url('assets/game/deck-back.svg') no-repeat center / 100% 100%; image-rendering: pixelated; }
+#lnScene .md-stack { position: relative; width: 200px; height: 182px; display: flex; align-items: center; justify-content: center; }
+#lnScene .md-stack i { position: absolute; width: 104px; height: 142px; background: url('assets/game/deck-back.svg') no-repeat center / 100% 100%; image-rendering: pixelated; }
+#lnScene .md-stack i:nth-child(1) { transform: translate(-8px, 8px); filter: brightness(.6); }
+#lnScene .md-stack i:nth-child(2) { transform: translate(-4px, 4px); filter: brightness(.8); }
+#lnScene .md-stack b { position: absolute; right: 22px; bottom: 6px; z-index: 2; min-width: 44px; padding: 6px 8px; box-sizing: border-box; text-align: center;
+  background: var(--gm-dark); border: 3px solid var(--gm-edge); border-radius: 6px; font: 700 20px/1 var(--gm-font); color: var(--gm-turn-on); }
+#lnScene .md-bagline { height: 26px; display: flex; align-items: center; gap: 6px; font: 700 17px/1 var(--gm-font); }
+#lnScene .md-bagline b { color: #FF8BD0; }
+#lnScene .md-ctile { width: 19px; height: 26px; overflow: hidden; }
+#lnScene .md-ctile .tile.curse-tile { transform: scale(.35); transform-origin: 0 0; width: 54px; height: 74px; }
+/* tahmin düğmeleri */
+#lnScene .md-guess { display: flex; gap: 16px; }
+#lnScene .md-guess .ln-opt { width: 268px; min-height: 0; padding: 12px 10px 14px; gap: 6px; }
+#lnScene .md-guess .lo-h { font-size: 18px; white-space: nowrap; letter-spacing: 0; }
+#lnScene .md-guess .lo-d { font-size: 15px; }
+#lnScene .md-arr { width: 0; height: 0; border-left: 14px solid transparent; border-right: 14px solid transparent; }
+#lnScene .md-arr.up { border-bottom: 16px solid #1F6B47; }
+#lnScene .md-arr.dn { border-top: 16px solid #A0157A; }
+#lnScene .md-stop { width: 552px; padding: 14px; border-radius: 8px; border: 4px solid var(--gm-edge); background: #FFD666; color: #24102F;
+  font: 700 20px/1.2 var(--gm-font); cursor: pointer; box-shadow: 0 4px 0 rgba(0, 0, 0, .4); }
+#lnScene .md-stop .ev-em { color: #A0157A; }
+#lnScene .md-stop:hover:not(:disabled) { filter: brightness(1.06); transform: translateY(-2px); }
+#lnScene .md-stop:disabled { background: rgba(255, 255, 255, .08); color: color-mix(in srgb, var(--gm-light) 55%, transparent); border-color: rgba(255, 255, 255, .18); box-shadow: none; cursor: default; }
+/* giriş: kısa kural + giriş kartları */
+#lnScene .md-rules { margin: 0; padding: 14px 18px 14px 36px; width: 100%; box-sizing: border-box; font: 700 16px/1.5 var(--gm-font);
+  background: rgba(255, 255, 255, .06); border-radius: 8px; text-align: left; }
+#lnScene .md-enter { display: flex; gap: 16px; }
+#lnScene .md-enter .ln-opt { width: 268px; min-height: 0; padding: 12px 10px; }
+@keyframes lnShake { 0%, 100% { translate: 0 0; } 25% { translate: -10px 0; } 75% { translate: 10px 0; } }
+/* ÇEVRİLEN TAŞ (Kemik Hafızası, Kayıp Okey): arkası deste arkası, flip 3B */
+#lnScene .fl { width: 100%; height: 100%; perspective: 600px; }
+#lnScene .fl-in { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform .32s ease; }
+#lnScene .fl-in.down { transform: rotateY(180deg); }
+#lnScene .fl-f, #lnScene .fl-b { position: absolute; inset: 0; backface-visibility: hidden; display: flex; align-items: center; justify-content: center; }
+#lnScene .fl-b { transform: rotateY(180deg); background: url('assets/game/deck-back.svg') no-repeat center / 100% 100%; image-rendering: pixelated; }
+#lnScene .fl-f > .tile { --tw: 92px; box-shadow: 0 4px 0 rgba(0, 0, 0, .4); }
+#lnScene .fl-f > .tile.curse-tile { width: 92px; height: 131px; }
+#lnScene .ky-t .fl-f > .tile, #lnScene .ky-p .fl-f > .tile { --tw: 116px; }
+/* Kemik Hafızası: solda eş ödülleri, sağda 6×2 taş */
+#lnScene .hf-side { flex: none; width: 330px; display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; box-sizing: border-box;
+  background: rgba(255, 255, 255, .06); border: 3px solid rgba(255, 255, 255, .12); border-radius: 8px; }
+#lnScene .hf-cap { font: 700 15px/1 var(--gm-font); letter-spacing: 1px; opacity: .8; margin-bottom: 4px; }
+#lnScene .hf-li { text-align: left; display: flex; align-items: center; gap: 14px; padding: 4px 8px; border-radius: 6px; border: 2px solid transparent; font: 700 17px/1.2 var(--gm-font); }
+#lnScene .hf-li .ev-em { color: var(--gm-turn-on); }
+#lnScene .hf-li .bad, #lnScene .hf-li .bad.ev-em { color: #FF4FA3; }
+#lnScene .hf-li.got { background: #1F6B47; border-color: #5CFF9D; }
+#lnScene .hf-chip { flex: none; width: 30px; height: 42px; overflow: hidden; }
+#lnScene .hf-chip > .tile { --tw: 30px; font-size: 13px; box-shadow: none; }
+#lnScene .hf-chip > .tile.curse-tile { width: 30px; height: 42px; }
+#lnScene .hf-grid { display: grid; grid-template-columns: repeat(6, 124px); gap: 18px; align-content: center; }
+#lnScene .hf-card { width: 124px; height: 174px; padding: 0; border: 0; background: none; cursor: pointer; transition: transform .1s ease, opacity .3s; }
+#lnScene .hf-card:hover:not(.gone) { transform: translateY(-5px); }
+#lnScene .hf-card.gone { opacity: 0; pointer-events: none; }
+#lnScene .hf-grid.busy .hf-card { pointer-events: none; }
+#lnScene .hf-mini { display: grid; grid-template-columns: repeat(6, 44px); gap: 8px; }
+#lnScene .hf-mini i { width: 44px; height: 62px; background: url('assets/game/deck-back.svg') no-repeat center / 100% 100%; image-rendering: pixelated; }
+#lnScene .hf-moves { display: inline-flex; align-items: center; gap: 10px; font: 700 18px/1 var(--gm-font); }
+#lnScene .hf-moves i { width: 16px; height: 16px; border-radius: 3px; background: rgba(255, 255, 255, .16); }
+#lnScene .hf-moves i.on { background: var(--gm-turn-on); }
+#lnScene .ln-ev-hafiza.ph-play .md2 { align-items: stretch; }
+#lnScene .ln-ev-hafiza.ph-play .hf-side { justify-content: space-between; }
+#lnScene .hf-card .fl-f > .tile { --tw: 118px; }
+#lnScene .hf-card .fl-f > .tile.curse-tile { width: 118px; height: 168px; }
+/* Kanlı Pazarlık: joker kartları, altında iki karşılık */
+#lnScene .pz-wrap { display: flex; flex-direction: column; align-items: center; }
+#lnScene .pz-row { display: flex; gap: 18px; flex-wrap: wrap; justify-content: center; max-width: 1300px; }
+#lnScene .pz-card { position: relative; width: 168px; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 10px 12px;
+  background: var(--gm-light); border: 4px solid var(--gm-edge); border-radius: 8px; box-shadow: 0 4px 0 rgba(0, 0, 0, .4); }
+#lnScene .pz-card.locked { filter: grayscale(.7); opacity: .6; }
+#lnScene .pz-art { width: 110px; height: 154px; cursor: help; }
+#lnScene .pz-art .col-jk-art { width: 110px; height: 154px; }
+#lnScene .pz-art .ln-jname { height: 154px; display: flex; align-items: center; text-align: center; color: var(--gm-dark); font: 700 15px/1.2 var(--gm-font); }
+#lnScene .pz-tag { position: absolute; top: -12px; left: 50%; transform: translateX(-50%); padding: 3px 8px; border-radius: 4px;
+  background: var(--gm-dark); color: var(--gm-light); font: 700 11px/1 var(--gm-font); letter-spacing: 1px; }
+#lnScene .pz-btn { width: 100%; padding: 8px 4px; border-radius: 6px; border: 3px solid var(--gm-dark); cursor: pointer; font: 700 16px/1 var(--gm-font); white-space: nowrap;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, .35); }
+#lnScene .pz-btn:hover { filter: brightness(1.08); transform: translateY(-2px); }
+#lnScene .pz-coin { background: #FFD666; color: #24102F; }
+#lnScene .pz-curse { background: #5E2E85; color: #F3E3FF; }
+#lnScene .pz-why { padding: 8px 0; color: #A0157A; font: 700 14px/1 var(--gm-font); }
+#lnScene .pz-empty { font: 700 22px/1.4 var(--gm-font); opacity: .85; }
+/* Kayıp Okey: masa ortada, altında yatay ödül şeridi; taşlar arkası dönük, hareketleri el yapar */
+#lnScene .ky-col { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+#lnScene .ky-track { display: flex; gap: 8px; }
+#lnScene .ky-st { width: 176px; min-height: 62px; box-sizing: border-box; display: flex; align-items: center; gap: 8px; padding: 6px 8px; text-align: left;
+  background: #3A1F52; border: 3px solid #24102F; border-radius: 6px; box-shadow: 0 4px 0 rgba(0, 0, 0, .4);
+  font: 700 13px/1.2 var(--gm-font); color: color-mix(in srgb, var(--gm-light) 75%, transparent); }
+#lnScene .ky-st b { flex: none; width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; border-radius: 4px; background: #24102F; color: var(--gm-light); }
+#lnScene .ky-st .ev-em { color: inherit; }
+#lnScene .ky-st.pk-rare span { color: #8FC9FF; }
+#lnScene .ky-st.pk-legendary span { color: #FFD666; }
+#lnScene .ky-st.got { background: #1F6B47; color: #DFFFEA; }
+#lnScene .ky-st.got b { background: #5CFF9D; color: #12081D; }
+#lnScene .ky-st.next { color: var(--gm-light); outline: 3px solid var(--gm-turn-on); outline-offset: 2px; animation: mdPulse 1.1s ease-in-out infinite; }
+#lnScene .ky-entry { display: flex; gap: 22px; align-items: center; }
+#lnScene .ky-entry .md-rules { width: 560px; }
+#lnScene .ky-entry .md-enter { flex-direction: column; gap: 12px; }
+#lnScene .ky-table { position: relative; height: 440px; --ky-ms: 520ms; }
+#lnScene .ky-t { position: absolute; top: 190px; width: 120px; height: 168px; padding: 0; border: 0; background: none; z-index: 2;
+  transition: left calc(var(--ky-ms) * .75) ease-in-out, transform calc(var(--ky-ms) * .35) ease-out; }
+#lnScene .ky-t.up { transform: translateY(-80px); z-index: 4; }
+#lnScene .ky-t.dip { transform: translateY(72px); z-index: 1; }
+#lnScene .ky-table.pick .ky-t { cursor: pointer; }
+#lnScene .ky-table.pick .ky-t:hover { transform: translateY(-10px); }
+#lnScene .ky-t.right .fl-f { outline: 4px solid var(--gm-turn-on); outline-offset: 4px; border-radius: 8px; }
+#lnScene .ky-t.wrong .fl-f { outline: 4px solid #FF4FA3; outline-offset: 4px; border-radius: 8px; }
+#lnScene .ky-hand { position: absolute; top: 45px; width: 129px; height: 192px; image-rendering: pixelated; z-index: 6; pointer-events: none;
+  opacity: 0; transform: translate(-50%, -140px); filter: drop-shadow(0 0 10px rgba(180, 108, 255, .55));
+  transition: left calc(var(--ky-ms) * .45) ease-in-out, transform calc(var(--ky-ms) * .35) ease-out, opacity .25s; }
+#lnScene .ky-hand.in { opacity: 1; transform: translate(-50%, 0); }
+#lnScene .ky-hand.in.idle { transform: translate(-50%, -36px); opacity: .85; }   /* seçimde el taşların üstünde bekler */
+#lnScene .ky-hand.in.grab { transform: translate(-50%, -80px); transition: left calc(var(--ky-ms) * .75) ease-in-out, transform calc(var(--ky-ms) * .35) ease-out; }
+#lnScene .ky-msg { min-height: 26px; font: 700 24px/1 var(--gm-font); }
+#lnScene .ky-stop { width: 420px; }
+#lnScene .ky-prev { display: flex; gap: 30px; padding: 6px 0 4px; }
+#lnScene .ky-p { width: 120px; height: 168px; }
+#lnScene .ky-p.ok .fl-f { outline: 3px dashed var(--gm-turn-on); outline-offset: 5px; border-radius: 8px; }
+
+/* GÜÇLENDİRME ÇİZİMLERİ (Figma 693:525 Stage_End_Upgrades, 2026-12-16) — 62×62 kesim, sekizgen ortada 54×54 (taşan
+   çizim için 4 px pay). 14/14 çizimli. */
+.up-art.up-carpan       { --up-art: url('assets/game/upgrade/kalici-carpan.svg'); }
+.up-art.up-cekis        { --up-art: url('assets/game/upgrade/bol-cekis.svg'); }
+.up-art.up-zanaat       { --up-art: url('assets/game/upgrade/zanaatkar.svg'); }
+.up-art.up-kasa         { --up-art: url('assets/game/upgrade/coin-kasasi.svg'); }
+.up-art.up-bileme       { --up-art: url('assets/game/upgrade/cift-hancer.svg'); }
+.up-art.up-sigorta      { --up-art: url('assets/game/upgrade/sigorta.svg'); }
+.up-art.up-ikinciSans   { --up-art: url('assets/game/upgrade/ikinci-sans.svg'); }
+.up-art.up-kayipSandik  { --up-art: url('assets/game/upgrade/kayip-sandik.svg'); }
+.up-art.up-ustaninMuhru { --up-art: url('assets/game/upgrade/ebedi-muhur.svg'); }
+.up-art.up-usta         { --up-art: url('assets/game/upgrade/usta-eli.svg'); }
+.up-art.up-raf          { --up-art: url('assets/game/upgrade/vitrin.svg'); }
+.up-art.up-uzunSoluk    { --up-art: url('assets/game/upgrade/cep-saati.svg'); }
+.up-art.up-tilsimU      { --up-art: url('assets/game/upgrade/kirmizi-ip.svg'); }
+.up-art.up-altinDamar   { --up-art: url('assets/game/upgrade/mihenk-tasi.svg'); }
+.up-icon.up-art, .col-up-art.up-art {
+  background: var(--up-art) no-repeat center / 100% 100% !important;
+  border-radius: 0; box-shadow: none; font-size: 0; image-rendering: pixelated;
+}
+.up-card.ln-up { display: flex; align-items: center; justify-content: center; }
+.up-card.ln-up .up-icon { width: 124px; height: 124px; font-size: 56px; }
+.col-up-card { position: relative; cursor: default; animation: fadeIn .25s ease; display: flex; justify-content: center; }
+.col-up-art { width: 124px; height: 124px; font-size: 56px; isolation: isolate; }
+/* çarkta güçlendirme çizimi kartın odağı: 108 px (sekizgen 94 px) */
+#upOptions.up-duo .up-sym .up-icon.up-art { width: 108px; height: 108px; font-size: 48px; }
+.up-sym .up-icon.up-art { width: 80px; height: 80px; }
+#lnScene .ln-pinar .pn-cl .lo-h { white-space: nowrap; font-size: 19px; }
+#lnScene .ln-result { padding: 26px 40px; background: rgba(255, 255, 255, .06); border: 3px solid rgba(255, 255, 255, .12); border-radius: 8px; }
+/* Lanetli harita: raund durağı diğer run'lardaki gibi kart çizimi (deste arkası); düğüm boyuna göre ölçeklenir */
+.path-map .pm-node .pm-card { display: block; width: 26px; height: 36px; background: var(--dk-art) no-repeat center / 100% 100%; image-rendering: pixelated; }
+/* Lanetli durak kartları (2026-12-16, kullanıcı: simgeler tasarım diline uysun): deste arkası çerçevesi, ortada amblem */
+.c-raund { --dk-art: url('assets/game/deck-back.svg'); }
+.c-elit  { --dk-art: url('assets/game/lanetli/durak/elit.svg'); }
+.c-store { --dk-art: url('assets/game/lanetli/durak/store.svg'); }
+.c-pinar { --dk-art: url('assets/game/lanetli/durak/pinar.svg'); }
+.c-sunak { --dk-art: url('assets/game/lanetli/durak/sunak.svg'); }
+.c-olay  { --dk-art: url('assets/game/lanetli/durak/olay.svg'); }
+.gm-stage .map-card.pm-info .pi-art { display: flex; align-items: center; justify-content: center; background: none; }   /* final boss çizimi */
+.gm-stage .map-card.pm-info .mc-art.pi-card { background: var(--dk-art) no-repeat center / 100% 100%; image-rendering: pixelated; }
+.path-map .pm-node.s-next .pm-card, .path-map .pm-node.s-here .pm-card { width: 36px; height: 50px; }
+.path-map .pm-node.s-open .pm-card, .path-map .pm-node.s-done .pm-card, .path-map .pm-node.t-start .pm-card { width: 22px; height: 30px; }
+.path-map .pm-node.s-closed .pm-card { width: 18px; height: 25px; }
+.path-map .pm-node.t-raund, .path-map .pm-node.t-start { background: #24102F; border-color: #9FD9B0; }
+.path-map .pm-node .pm-ico { align-items: center; justify-content: center; width: 100%; height: 100%; }
