@@ -434,6 +434,7 @@ function curveStage(s, stage) {
    Trainer'ın başlangıç coini ise hiç kazanılmamıştır.
    ========================================================================== */
 function gainCoins(s, n) {
+  if (s.vipRound && s.vipRound.escrow != null) return;   // VIP Grup — Baron raundu: kasa donuk, raund içinde coin kazanılmaz
   if (n > 0) s.statCoinIn = (s.statCoinIn || 0) + n;
   s.coins += n;
 }
@@ -1025,11 +1026,49 @@ const FINAL_BOSSES = {
          aynaKral    her açılımın puanı bir sonrakinden düşülür
          ritim       her açılım bir refleks testine bağlı
    ========================================================================== */
+/* ==========================================================================
+   VIP GRUP (kullanıcı kararları 2026-12-17 — docs/VIP_GRUP_INCELEME.md)
+   Dört gizli VIP boss'u. Normal stage boss'unun yerine çok nadir çıkar
+   (uygun boss başına VIP_CHANCE, run başına en çok 1); final boss'un yerine
+   geçmez. Oyunun en zor boss'larıdır; kaybetmek run'ı bitirir. Kazanınca
+   boss'un adını taşıyan ödül jokeri verilir (süresiz, satılamaz).
+   Çekiliş ayrı bir zar akışından gelir (seed + '|vip'): normal run'ların
+   zarları ve altın kayıtlar hiç kaymaz.
+   ========================================================================== */
+const VIP_BOSSES = [
+  { key: 'baron', name: 'Baron', vip: true,
+    desc: 'Hiperenflasyon: hedef yüksek ve 2. turdan itibaren her tur büyür. Her tur bir kriz gelir. Bu raund coin harcanamaz ve kazanılamaz.' },
+  { key: 'gameMaster', name: 'Game Master', vip: true,
+    desc: 'Şartname: hedef yüksek, kalıcı çarpanın yarısı kapalı. Her tur bir kısıt: bir renk, tek grup, iki tür yasak ya da sistem arızası.' },
+  { key: 'lionChef', name: 'Lion Chef', vip: true,
+    desc: 'Cehennem Mutfağı: her tur taşlarının bir kısmı pişer (yarı puan, jokerler zayıf). Bir tur sonra yanar, bir tur daha kalırsa silinir.' },
+  { key: 'masterArtist', name: 'Master Artist', vip: true,
+    desc: 'Yarım Kalan Başyapıt: taşların boş tuvale döner (ilk tur 6, sonra her tur 3) ve her tur jokerlerinin yarısı susar. Her tur bir tuvali geri getirebilirsin.' },
+];
+const VIP_CHANCE = 0.0025;   // uygun (final olmayan) her stage boss'u için
+/* boss tanımı: normal, VIP ya da final */
+function bossDef(key) {
+  return BOSSES.find(b => b.key === key) || VIP_BOSSES.find(b => b.key === key) || FINAL_BOSSES[key] || null;
+}
+function isVipKey(key) { return VIP_BOSSES.some(b => b.key === key); }
+/* ayrı zar akışı (mulberry32) — ana üreteci ilerletmez */
+function vipRng(seed) {
+  let st = seedHash(String(seed || '') + '|vip');
+  return () => {
+    st = (st + 0x6D2B79F5) >>> 0;
+    let t = st;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
 const BOSS_TIER = {
   ahtapot: 1, kirby: 1, avukat: 1, karaKedi: 1, kelebek: 1, cellat: 1, terziIgne: 1,
   misunderstood: 2, godzilla: 2, zombie: 2, ucKagitci: 2, fatality: 2,
   dervish: 2, kahin: 2, tuccar: 2,
   corporates: 3, freedom: 3, uzayli: 3, aynaKral: 3, ritim: 3,
+  baron: 3, gameMaster: 3, lionChef: 3, masterArtist: 3,   // VIP Grup (yalnız trainer boss testi kademesi; normal kuraya girmez)
 };
 
 /* Stage → kademe ağırlıkları. Sıfır olmayan her kademe o stage'de
@@ -3081,7 +3120,7 @@ const UPGRADE_DEFS = {
    Denetimin ASIL yakaladığı bozulmalar (çift referans + kayıp taş) bu
    işaretlerden bağımsızdır ve etkilenmez. */
 function IS_BASE_TILE(t) {
-  return !t.jokerTile && !t.fakeOkey && !t.copied && !t.modded
+  return !t.jokerTile && !t.fakeOkey && !t.copied && !t.modded && !t.vipBlank && !t.vipSketch
     && !t.revived && !t.alien && !t.special && !t.monster && !t.stitched
     && !t.retuned
     /* P54 · Madde 5: Pinky taşı okeyin yüzünü taşır ama asıl destenin
@@ -3530,6 +3569,7 @@ function sortSirali(hand) {
 
 const round2 = (x) => Math.round(x * 100) / 100;
 
+let _carpanBoost = 1;
 function getCarpan(mode, comboCount, permMult) {
   const idx = Math.min(Math.max(comboCount, 1), 7) - 1;
   /* PLAYTEST 17 — SAVUNMA: bilinmeyen/boş mod tüm ekranı çökertmesin.
@@ -3540,7 +3580,7 @@ function getCarpan(mode, comboCount, permMult) {
      artık "per" tablosuna düşer (çift dışı varsayılan), oyun akmaya devam
      eder. */
   const table = CARPAN_TABLE[mode] || CARPAN_TABLE.per;
-  return round2(table[idx] + (permMult || 0));
+  return round2(table[idx] * _carpanBoost + (permMult || 0));   // _carpanBoost: Game Master'ın Açık Mimari Projesi (normalde 1)
 }
 
 function ceilMul(raw, carpan) {
@@ -3678,6 +3718,7 @@ const Game = {
     };
     this.state.okey = this._rollOkey();
     this.state.bossOrder = this._rollBossOrder();
+    this._rollVip();   // VIP Grup — ayrı zar akışı
     /* MADDE D4 — açılış çarkı: modun `openJokers` kadar joker verir.
        Sonuçlar BURADA belirlenir (kayıt/geri yükleme güvenli); UI onları
        `s.openingJokers` üzerinden çark animasyonuyla gösterir. */
@@ -3836,6 +3877,25 @@ const Game = {
     return order;
   },
 
+  /* VIP Grup — run başında, ayrı zar akışıyla: final olmayan her stage boss'u için VIP_CHANCE;
+     ilk başarı o stage'in boss'unu dört VIP'den birine çevirir (eşit ihtimal). Trainer'da kapalı
+     (trainer'da VIP elle seçilir). */
+  _rollVip() {
+    const s = this.state;   // alan yalnız VIP çıkınca yazılır (altın kayıtlarda durum aynı kalsın)
+    if (this.trainerMode || !Array.isArray(s.bossOrder)) return;
+    const r = vipRng(s.seed);
+    for (let i = 0; i < s.bossOrder.length; i++) {
+      const b = s.bossOrder[i];
+      if (!b || b.final) continue;
+      if (r() < VIP_CHANCE) {
+        const v = VIP_BOSSES[Math.floor(r() * VIP_BOSSES.length)];
+        s.bossOrder[i] = v;
+        s.vip = { stage: i + 1, key: v.key };
+        break;
+      }
+    }
+  },
+
   _rollOkey() {
     /* GDD 2.9 — her stage başında rastgele sayı+renk ilan edilir.
        Grup K (Playtest 6): Trainer modunda okey elle sabitlenebilir
@@ -3958,6 +4018,9 @@ const Game = {
       if (s.orionBeltId != null) ids.add(s.orionBeltId);
       for (const j of s.jokers) if (j.key === 'orion') ids.add(j.id);
     }
+    /* VIP Grup — Şartname (Sistem Arızası) ve Yarım Kalan Başyapıt: bu tur susan jokerler */
+    if (s && s.vipRound && (s.vipRound.mute || []).length && this.bossOn() && s.status === 'playing')
+      for (const id of s.vipRound.mute) ids.add(id);
     /* P90 — eş/Orion katkı hesabı: yalnız tek joker (ya da hiç) */
     if (this._calcOnlyId != null && s)
       for (const j of s.jokers) if (j.id !== this._calcOnlyId) ids.add(j.id);
@@ -4830,7 +4893,8 @@ const Game = {
      tavana (SLOT_BONUS_MAX) kadar büyütür. Kapasiteyi soran TÜM kod bunu
      kullanır — MAX_SLOTS'a doğrudan bakan yer kalmamalı. */
   slotCap() {
-    return MAX_SLOTS + Math.min(SLOT_BONUS_MAX, this.state?.slotBonus || 0) - (this.state?.permSlotCut || 0);   // Adak Sunağı bedeli
+    return MAX_SLOTS + Math.min(SLOT_BONUS_MAX, this.state?.slotBonus || 0) - (this.state?.permSlotCut || 0)   // Adak Sunağı bedeli
+      + this._vipExtraSlots();   // VIP Grup — VIP jokerinin kendi yeri + Master Artist'in çizim slotları
   },
 
   /* GRUP E (P22) — "elimde zaten Game Over'ı önleyen bir kart var mı?"
@@ -5694,7 +5758,7 @@ const Game = {
   /* Trainer: boss'u elle seç — boss raundundaysa raund yeni boss'la kurulur */
   setBoss(key) {
     const s = this.state;
-    const b = BOSSES.find(x => x.key === key);
+    const b = BOSSES.find(x => x.key === key) || VIP_BOSSES.find(x => x.key === key);
     if (!b) return { ok: false, error: 'Boss bulunamadı.' };
     s.bossOrder[(s.stage - 1) % s.bossOrder.length] = b;
     s.boss = b;
@@ -5766,7 +5830,7 @@ const Game = {
          (Kumarhane S5, FINAL_TARGET).
      Raund bitince UI sonuç penceresini açar (state.bossTest). Normal run'da kapalı. */
   bossTestInfo(key, mode, stage) {
-    const def = FINAL_BOSSES[key] || BOSSES.find(b => b.key === key);
+    const def = bossDef(key);
     if (!def) return null;
     if (def.final) mode = Object.keys(RUN_MODES).find(k => RUN_MODES[k].finalBoss === def.key) || mode;
     const m = RUN_MODES[mode] || RUN_MODES.base;
@@ -5781,7 +5845,7 @@ const Game = {
   startBossTest(cfg = {}) {
     const info = this.bossTestInfo(cfg.boss, cfg.mode || 'base', cfg.stage);
     if (!info) return { ok: false, error: 'Boss bulunamadı.' };
-    const def = FINAL_BOSSES[info.key] || BOSSES.find(b => b.key === info.key);
+    const def = bossDef(info.key);
     this.newTrainerRun({ ...cfg, mode: info.mode, stages: info.stages + (info.final ? 1 : 0) });
     const s = this.state;
     s.bossTest = info.key;
@@ -6305,7 +6369,7 @@ const Game = {
     const failedPairs = new Set();
     for (const m of (s.tileMods || [])) {
       if (m.op === 'remove') {
-        const i = s.deck.findIndex(t => !t.fakeOkey && t.color === m.color && t.number === m.number);
+        const i = s.deck.findIndex(t => !t.fakeOkey && t.color === m.color && t.number === m.number && (m.src !== 'chef' || !t.special));
         if (i !== -1) s.deck.splice(i, 1);
         else if (m.pair != null) failedPairs.add(m.pair);
       } else if (m.op === 'add' && m.pair != null && failedPairs.has(m.pair)) {
@@ -6444,6 +6508,7 @@ const Game = {
     s.ritimFailed = false;
     s.playerFinished = false;   // P90 — yarışta eli bitirdi mi
 
+    this._vipRoundClear();   // VIP Grup — önceki VIP raundunun taş / joker izleri
     // Boss raundu (GDD 13) — kısıtlama stage başında bilinir, 3. raundda
     // uygulanır. Boss, run başında karılan tekrarsız sıradan gelir (madde 21).
     if (!s.boss || s.roundInStage === 1 || this.isFinalStage()) {
@@ -6461,7 +6526,7 @@ const Game = {
        sayısını, misunderstood hedefi, karaKedi de doğrudan eldeki taşları
        değiştiriyor — kurulduktan sonra geri almak kısmî ve hatalı olurdu.
        Bayrak burada harcanır, yani ferman sıradaki boss raundunu tutar. */
-    if (this.isBossRound() && s.fermanPending) {
+    if (this.isBossRound() && s.fermanPending && !(s.boss && s.boss.vip)) {   // VIP raundu Ferman'la susmaz
       s.bossVoided = true;
       s.fermanPending = false;
       s.roundStartNotes.push('🪶 FERMAN: boss koşulu iptal edildi — raund sıradan bir raund gibi oynanır (hedef aynı, ödül aynı).');
@@ -6483,6 +6548,7 @@ const Game = {
         s.target = niceTarget(s.target * 0.9); // Grup J telafisi: 3 tur = %25 az fırsat
       }
       if (s.boss.key === 'misunderstood') s.target = niceUp(s.target, s.target * 1.25);
+      if (s.boss.vip) this._vipRoundSetup();   // VIP Grup — dört VIP boss'unun raund kurulumu
       // Kara Kedi: başlangıç eli de dönüşümden geçer (çekilişle aynı kural)
       if (s.boss.key === 'karaKedi') this._karaKediBite(s.hand, s.roundStartNotes);
       /* Freedom Fighters BOSS Koşulu (Grup F): boss, oyuncunun jokeri
@@ -6801,6 +6867,7 @@ const Game = {
     if (corpJ) this._assignCorp(corpJ, s.roundStartNotes);
     // Dedikodu Masası (Grup F) — 3 açık taşlık yan masa kurulur
     this._setupGossipTable(s.roundStartNotes);
+    this._vipRoundRewards();   // VIP Grup — Proje seçenekleri, tarif / biftek sıfırlama
     this._onTurnStart(s.roundStartNotes);
     this._rollKumarbaz();
     this._rollHileliZar();
@@ -6871,6 +6938,7 @@ const Game = {
 
   _bossTurnStart(events) {
     const s = this.state;
+    if (s.boss && s.boss.vip) return this._vipTurnStart(events);   // VIP Grup
     const key = s.boss.key;
     const plain = () => s.hand.filter(t => !t.jokerTile && !t.fakeOkey && !this.isOkeyTile(t));
     const pick = (arr) => arr.splice(Math.floor(this.rng() * arr.length), 1)[0];
@@ -7086,6 +7154,7 @@ const Game = {
     this._cursedTurnStart(events);
     this._cocukTurnStart(events);   // LANETLİ ÇOCUK — sis / kilit çözülmesi
     s.ladyStarId = null;   // P71 — yıldız _bossTurnStart'tan SONRA seçilir (aşağıda)
+    this._vipTurnRewards(events);   // VIP Grup — ödül jokerlerinin tur başı güçleri
     /* ÜÇ KAĞITÇI (BOSS) — ters gelen taş BİR tur ters kalır: bu turda çekilenler
        (`faceDownFresh`) bekler, bir önceki turun ters taşları şimdi açılır. */
     for (const t of s.hand) {
@@ -7609,7 +7678,7 @@ const Game = {
     const casinoOk = !!(this.state && this.kumarhaneOn());
     const cursedOk = !!(this.state && this.lanetliOn());   // Lanetli Boyut eşyaları yalnız kendi modunda
     return Object.values(JOKER_DEFS)
-      .filter(d => !d.trainerOnly && d.rarity !== 'final' && (casinoOk || !d.casino) && (cursedOk || !d.cursed)
+      .filter(d => !d.trainerOnly && d.rarity !== 'final' && d.rarity !== 'vip' && !d.vipsCard && (casinoOk || !d.casino) && (cursedOk || !d.cursed)
         && (!d.cursed || d.rarity === 'common' || (opts && opts.cursedAll)) && (!filterFn || filterFn(d)));
   },
 
@@ -7793,6 +7862,7 @@ const Game = {
         continue;
       }
       let k = this._rankK(j);
+      if (j.vipInvest) k *= VIP_INVEST[j.vipInvest - 1].k;   // VIP Grup — Baron'un Yatırım'ı
       if (j.id === star) k *= LADY_STAR_MULT;
       if (s.puppet && s.puppet.round === s.roundSerial && s.puppet.id === j.id && this.hasActive('kuklaUstasi')) k *= CURSED2.kuklaK;   // Kukla Ustası
       if (s.mirror && s.mirror.round === s.roundSerial && s.mirror.id === j.id) k *= CURSED2.aynaK;   // Ruh Aynası
@@ -7814,7 +7884,23 @@ const Game = {
       text: `${tag}: +${Math.round(add)} puan` }];
     return res;
   },
+  /* VIP Grup — açılım puanı: önce oyunun kendi hesabı, sonra VIP boss / ödül değiştiricileri */
   _calcOpening() {
+    const s = this.state;
+    const vb = !!(this._vipKey() && s.vipRound);
+    if (!vb) {
+      if (!this._vipRewardScoreOn()) return this._calcOpeningCore();
+      this._carpanBoostSet();
+      try { return this._vipScore(this._calcOpeningCore(), null); } finally { _carpanBoost = 1; }
+    }
+    this._carpanBoostSet();
+    const jd = s.jokersDisabled;
+    const [full, wo] = this._calcMany([() => this._calcOpeningCore(),
+      () => { s.jokersDisabled = true; try { return this._calcOpeningCore(); } finally { s.jokersDisabled = jd; } }]);
+    _carpanBoost = 1;
+    return this._vipScore(full, wo);
+  },
+  _calcOpeningCore() {
     const s = this.state;
     const charm = !s.jokersDisabled && s.bossCharmId != null && this._ladyCurseOn()
       && s.jokers.find(j => j.id === s.bossCharmId);
@@ -8514,6 +8600,7 @@ const Game = {
     if (tiles.some(t => t.curseTile) && !this.curseWild())
       return { ok: false, error: 'Lanet Taşı hiçbir gruba giremez; atabilirsin.' };
     { const g = this._cocukGate(tiles); if (g) return g; }
+    { const g = this._vipStageGate(tiles); if (g) return g; }   // VIP Grup — boss kısıtları
 
     /* P55 · Grup A (bug) — TERS TAŞ DENEMEDE AÇILIYORDU. Eskiden yüz burada,
        grup DENETLENMEDEN önce açılıyordu: geçersiz bir deneme
@@ -8532,11 +8619,13 @@ const Game = {
       res = resolveCombo(tiles, (t) => this.isOkeyTile(t), freeColors, this._posOpts());
       if (!res) swap();   // tutmadı: geri al (tuttuysa taş o sayıda kalır, diğeri alternatif olur)
     }
+    if (!res) res = this._gmAltCombo(tiles);   // VIP Grup — Game Master'ın Projeleri (Evrensel / Modüler / Sınırsız)
     if (!res) return { ok: false, error: 'Geçersiz grup — Per, Sıralı veya Çift kurallarına uymuyor.' };
     const type = res.type;
+    { const g = this._vipTypeGate(type); if (g) return g; }   // VIP Grup — Şartname: yasak tür
 
     const mode = type === 'cift' ? 'cift' : 'per';
-    if (s.turnMode && s.turnMode !== mode && !this.hasActive('ucuncuTeker'))
+    if (s.turnMode && s.turnMode !== mode && !this.hasActive('ucuncuTeker') && !this._gmProj('open'))
       return {
         ok: false,
         error: s.turnMode === 'cift'
@@ -10006,6 +10095,7 @@ const Game = {
       if (lay) { c.tiles = lay.tiles; if (lay.values) c.values = lay.values; }   // P103: işlenen taş doğru yerine
     }
     s.islemeler = [];
+    this._vipAfterMeld(s.staged, result);   // VIP Grup — Lion Chef dönüşümü, Ejder Bifteği, Döngüsel Tasarım
     s.opened = s.staged;
     s.staged = [];
     s.lastResult = result;
@@ -11009,6 +11099,7 @@ const Game = {
 
   _finishWin() {
     const s = this.state;
+    this._vipRoundEnd();   // VIP Grup — donuk kasa / kalıcı çarpan geri gelir
     // P48: raundu açılımla kazanan tur da kayayı bir basamak yükseltir
     if (s.openedThisTurn) this._sisyphusTurnEnd();
     // Boss şartı ihlal edildiyse hedefe ulaşmak yetmez (GDD 13.4)
@@ -11154,7 +11245,7 @@ const Game = {
     }
     /* MADDE E1 — faiz raund gelirinden SONRA, store üretilmeden ÖNCE
        ödenir: "store açılışında cebinde ne varsa" onun üzerinden. */
-    s.coinReport.interest = interestFor(s.coins);
+    s.coinReport.interest = this._vipInterest();
     gainCoins(s, s.coinReport.interest);
     if (kumar) s.coinReport.bet = kumar;
     this._lanetRoundEnd(extraNotes);   // LANETLİ RUN — Lanetli Raund ödülü, Sessiz Çan / Lanet Kalbi bedeli
@@ -11183,6 +11274,7 @@ const Game = {
   _grantBossEpic() {
     const s = this.state;
     if (s.boss && s.boss.final) return;   // P71 — final ödülü run SONUNDA kalıcı açılır, run içinde verilmez
+    if (s.boss && s.boss.vip) return this._vipGrant(s.boss.key);   // VIP Grup — boss'un adını taşıyan ödül jokeri
     const def = JOKER_DEFS[s.boss.key];
     if (!def) return;
     const j = this._initJoker({ id: ++_jokerId, key: def.key, name: def.name, desc: def.desc,
@@ -11257,6 +11349,7 @@ const Game = {
 
   _finishWinSurvived() {
     const s = this.state;
+    this._vipRoundEnd();   // VIP Grup
     // Grup F: boss şartı ihlaliyse sıyrılma da geçerli değil (GDD 13.4)
     const fail = this.bossFailReason();
     if (fail) { s.status = 'lost'; s.bossFail = fail; return; }
@@ -11273,7 +11366,7 @@ const Game = {
     gainCoins(s, 1 + jokerCoins + permCoin);
     /* MADDE E1 — faiz sıyrılarak geçilen raundda da ödenir: taban geliri
        cezalandırılan bir raund, birikimi de cezalandırmamalı. */
-    s.coinReport.interest = interestFor(s.coins);
+    s.coinReport.interest = this._vipInterest();
     gainCoins(s, s.coinReport.interest);
     this._lanetRoundEnd(extraNotes);
     if ((runModeOf(s).stageStore || this.lanetliOn()) && !this.isBossRound()) s.store = null;   // P58 · Lanetli Run da
@@ -11554,7 +11647,10 @@ const Game = {
       if (!candidates.length) { rarity = 'common'; candidates = pool.filter(d => d.rarity === 'common' && !takenKeys.has(d.key)); }
       if (!candidates.length) candidates = pool.filter(d => d.rarity === 'common');
       if (!candidates.length) candidates = pool; // trainer filtresi daraltmışsa emniyet
-      const def = candidates[Math.floor(this.rng() * candidates.length)];
+      let def = candidates[Math.floor(this.rng() * candidates.length)];
+      /* VIP Grup — The VIPs: dört VIP yenilince (Game.vipsUnlocked, profilden) store Mythic çıkardığında %1 */
+      if (rarity === 'mythic' && this.vipsUnlocked && !this.trainerMode && !ownedKeys.has('theVips') && !takenKeys.has('theVips')
+        && this.rng() < VIPS_STORE_P) def = JOKER_DEFS.theVips;
       takenKeys.add(def.key);
       const rInfo = RARITY[rarity];
       const listPrice = this.modePrice(jokerPrice(def.key, rarity));   // MADDE D4
@@ -12463,14 +12559,14 @@ const Game = {
          "sıradan"a çevirmek yarım bir söz olurdu. Store raundlar arasında
          açıldığı için kartın kullanılacağı yer her zaman vardır. */
       case 'ferman':
-        if ((s.fermanUsed || 0) >= FERMAN_MAX)
+        if ((s.fermanUsed || 0) >= FERMAN_MAX && !(s.fermanFree > 0))   // VIP Grup — Atölye'de çizilen Ferman sınıra sayılmaz
           return { ok: false, error: `Bu run'da ferman hakkın doldu (${FERMAN_MAX}/${FERMAN_MAX}).` };
         if (s.fermanPending)
           return { ok: false, error: 'Zaten yazılı bir ferman var — sıradaki boss raundunda işleyecek.' };
         if (s.status === 'playing' && this.isBossRound())
           return { ok: false, error: 'Ferman boss raundundan ÖNCE yazılır; bu raund çoktan başladı.' };
         s.fermanPending = true;
-        s.fermanUsed = (s.fermanUsed || 0) + 1;
+        if (s.fermanFree > 0) s.fermanFree--; else s.fermanUsed = (s.fermanUsed || 0) + 1;
         consume();
         return { ok: true, note: `🪶 Ferman yazıldı: sıradaki boss raundunun koşulu işlemeyecek (${s.fermanUsed}/${FERMAN_MAX})` };
       case 'altinCanak': {
@@ -13656,7 +13752,8 @@ const Game = {
   },
   /* denetim JB-02/JB-03 — satış kilidi Füzyon alt kaydında da olabilir (Kaptan eritildiyse) */
   _noSellCard(j) {
-    return !!j && this._recsOf(j).some(r => r && r.noSell);
+    /* VIP Grup — VIP jokeri satılamaz, takasla verilemez, yedeğe inmez (kendi yerini getirir) */
+    return !!j && (j.rarity === 'vip' || this._recsOf(j).some(r => r && r.noSell));
   },
 
   moveToMain(jokerId) {
@@ -13737,6 +13834,7 @@ const Game = {
     const j = [...s.jokers, ...s.backup, ...s.deckJokers].find(x => x.id === jokerId);
     if (!j) return { ok: false };
     if (j.key === 'fisilti') return { ok: false, error: 'Fısıltı satılamaz.' };
+    if (j.rarity === 'vip') return { ok: false, error: 'VIP jokeri satılamaz.' };
     /* denetim JB-03 — Füzyon içindeki Kaptan kurtarınca kilit alt kayıtta duruyordu; kart satılabiliyordu */
     if (this._noSellCard(j))
       return { ok: false, error: `${j.name} satılamaz — Game Over'dan kurtardıktan sonra kilitlendi.` };
@@ -14173,6 +14271,853 @@ const Game = {
   },
 };
 
+/* ==========================================================================
+   VIP GRUP — BOSS RAUNDLARI (docs/VIP_GRUP_INCELEME.md: E1c, D1, C1, A1)
+   Dört VIP oyunun en zor boss'udur. Raund kuralları burada toplanır; oyunun
+   kendi akışına yalnız birkaç kancayla bağlanır (_startRound kurulumu,
+   _bossTurnStart, stageCombo kapıları, _recSkipIds susturma, _calcOpening
+   puan değiştiricisi, _finishWin dönüşü). VIP raundu Ferman / Rüşvet /
+   Kural Dışı / Ziyafet ile susturulamaz.
+   ========================================================================== */
+const VIP_CFG = {
+  /* Baron — Hiperenflasyon */
+  baron: { hedef: { base: 1.25, diger: 1.15 }, enflasyon: { base: 1.20, diger: 1.10 }, likidite: 5 },
+  /* Game Master — Şartname */
+  gameMaster: { hedef: { base: 1.30, diger: 1.05 }, kalici: 0.5 },
+  /* Lion Chef — Cehennem Mutfağı: hedef ×(a + b × (stage − 1)) */
+  lionChef: { hedef: { diger: [1.05, 0.06], lanetli: [1.00, 0.02] }, pisOran: 0.15, pisKes: 0.5, joker: { diger: 0.75, lanetli: 0.5 } },
+  /* Master Artist — Yarım Kalan Başyapıt */
+  /* susan joker: gerçek motorda ölçülünce yarısı Kozmik'i %5'e düşürdü → üçte bir (%9, stage'lere dengeli) */
+  masterArtist: { hedef: { diger: [1.05, 0.05], lanetli: [1.00, 0] }, ilk: 6, tur: 3, mute: { diger: 1 / 3, lanetli: 1 / 3 } },
+};
+const VIP_KRIZ = {
+  durgunluk: { tr: 'Durgunluk', en: 'Recession', desc: 'bu tur açılımların puanı ×0.5' },
+  likidite: { tr: 'Likidite Krizi', en: 'Liquidity Crisis', desc: '5 taşın bu tur kilitli: açılamaz, atılamaz' },
+  cokus: { tr: 'Piyasa Çöküşü', en: 'Market Crash', desc: 'biriken raund skorunun yarısı silindi' },
+  vergi: { tr: 'Vergi Baskını', en: 'Tax Raid', desc: 'bu tur jokerlerin açılıma kattığı puanın yarısı kesilir' },
+};
+const VIP_KISIT = {
+  renk: { tr: 'Malzeme Kısıtı', en: 'Material Restriction' },
+  minimal: { tr: 'Minimalizm', en: 'Minimalism', desc: 'bu tur en çok 1 grup açabilirsin' },
+  tur2: { tr: 'İşlev Kısıtı', en: 'Limited Functionality' },
+  ariza: { tr: 'Sistem Arızası', en: 'System Failure' },
+};
+const VIP_TYPE_TR = { per: 'Per', sirali: 'Sıralı', cift: 'Çift' };
+const VIP_RANK = { common: 1, rare: 2, epic: 2.5, legendary: 3, mythic: 4, final: 4, vip: 5 };
+
+Object.assign(Game, {
+  /* bu raund oynanan VIP boss'unun anahtarı (koşul açıksa) */
+  _vipKey() {
+    const s = this.state;
+    return s && s.boss && s.boss.vip && this.bossOn() ? s.boss.key : null;
+  },
+  _vipMode() {
+    const s = this.state;
+    return this.lanetliOn() ? 'lanetli' : (runModeOf(s).key === 'base' ? 'base' : 'diger');
+  },
+  _vipShuffle(list) {
+    const a = list.slice();
+    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(this.rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+    return a;
+  },
+  /* normal taş: kural ve dönüşüm etkilerine açık olan sıradan taş */
+  _vipPlain(t) {
+    return !!t && !t.jokerTile && !t.fakeOkey && !t.special && !this.isOkeyTile(t) && t.number > 0
+      && !t.vipBlank && !t.curseTile && !t.ghost;
+  },
+
+  _vipRoundClear() {
+    const s = this.state;
+    if (!s.vipRound) return;   // alan yalnız VIP raundunda yazılır (altın kayıtlar değişmesin)
+    for (const t of [...(s.hand || []), ...(s.deck || [])]) this._vipTileReset(t);
+    delete s.vipRound;
+  },
+  _vipTileReset(t) {
+    if (!t) return;
+    if (t.vipBlank) { t.number = t.vipBlank.number; t.color = t.vipBlank.color; delete t.vipBlank; }
+    if (t.vipLock) { delete t.vipLock; delete t.bossSewn; }
+    delete t.vipCook; delete t.vipBurnt;
+  },
+
+  _vipRoundSetup() {
+    const s = this.state;
+    const key = s.boss.key, cfg = VIP_CFG[key], mode = this._vipMode();
+    const v = s.vipRound = { key, serial: s.roundSerial, mute: [], list: [], cur: null };
+    let k = 1;
+    if (key === 'baron' || key === 'gameMaster') k = mode === 'base' ? cfg.hedef.base : cfg.hedef.diger;
+    else { const [a, b] = cfg.hedef[mode === 'lanetli' ? 'lanetli' : 'diger']; k = a + b * (s.stage - 1); }
+    if (k !== 1) s.target = niceUp(s.target, s.target * k);
+    const n = s.roundStartNotes;
+    if (key === 'baron') {
+      v.list = this._vipShuffle(Object.keys(VIP_KRIZ));
+      v.escrow = s.coins; s.coins = 0;
+      n.push(`BARON — Hiperenflasyon: hedef ×${k.toFixed(2)} ve 2. turdan itibaren her tur ×${(mode === 'base' ? cfg.enflasyon.base : cfg.enflasyon.diger).toFixed(2)} büyür. Kasan (${v.escrow} coin) raund boyunca donduruldu: coin harcanamaz ve kazanılamaz.`);
+    } else if (key === 'gameMaster') {
+      v.list = this._vipShuffle(Object.keys(VIP_KISIT));
+      v.perm0 = s.permMult || 0;
+      s.permMult = round2(v.perm0 * (1 - cfg.kalici));
+      n.push(`GAME MASTER — Şartname: hedef ×${k.toFixed(2)}, kalıcı çarpanının yarısı raund boyunca kapalı. Her tur yeni bir kısıt gelir.`);
+    } else if (key === 'lionChef') {
+      n.push(`LION CHEF — Cehennem Mutfağı: hedef ×${k.toFixed(2)}. Her tur taşlarının bir kısmı pişmeye başlar; bir tur sonra yanar, bir tur daha elde kalırsa silinir.`);
+    } else if (key === 'masterArtist') {
+      n.push(`MASTER ARTIST — Yarım Kalan Başyapıt: hedef ×${k.toFixed(2)}. Taşların boş tuvale döner ve her tur jokerlerinin bir kısmı susar. Her tur bir boş tuvali geri getirebilirsin (taşa tıkla).`);
+    }
+  },
+
+  _vipTurnStart(events) {
+    const s = this.state, v = s.vipRound;
+    if (!v || v.serial !== s.roundSerial) return;
+    const key = v.key, cfg = VIP_CFG[key], mode = this._vipMode();
+    const plain = () => s.hand.filter((t) => this._vipPlain(t));
+    const pick = (arr) => arr.splice(Math.floor(this.rng() * arr.length), 1)[0];
+    v.mute = [];
+    v.cur = null; v.color = null; v.bans = [];
+    for (const t of s.hand) if (t.vipLock) { delete t.vipLock; delete t.bossSewn; }
+
+    if (key === 'baron') {
+      if (s.turn > 1) {
+        const inf = mode === 'base' ? cfg.enflasyon.base : cfg.enflasyon.diger;
+        s.target = niceUp(s.target, s.target * inf);
+        events.push(`Hiperenflasyon: hedef ×${inf.toFixed(2)} → ${s.target}`);
+      }
+      const i = (s.turn - 1) % v.list.length;
+      if (i === 0 && s.turn > 1) v.list = this._vipShuffle(v.list);   // 4'ten fazla tur: krizler yeniden karılır
+      if (s.turn === 1 && v.list[0] === 'cokus') { const j = 1 + Math.floor(this.rng() * (v.list.length - 1)); [v.list[0], v.list[j]] = [v.list[j], v.list[0]]; }
+      const kr = v.cur = v.list[i];
+      if (kr === 'cokus') s.score = Math.floor(s.score * 0.5);
+      if (kr === 'likidite') {
+        const c = plain();
+        for (let k = 0; k < cfg.likidite && c.length; k++) { const t = pick(c); t.bossSewn = true; t.vipLock = true; }
+      }
+      events.push(`KRİZ — ${VIP_KRIZ[kr].tr}: ${VIP_KRIZ[kr].desc}`);
+    }
+
+    if (key === 'gameMaster') {
+      const i = (s.turn - 1) % v.list.length;
+      if (i === 0 && s.turn > 1) v.list = this._vipShuffle(v.list);
+      const k = v.cur = v.list[i];
+      if (k === 'renk') {
+        v.color = COLORS[Math.floor(this.rng() * 4)];
+        events.push(`KISIT — Malzeme Kısıtı: bu tur ${COLOR_TR[v.color]} taşlar açılamaz (atılabilir; okey muaf)`);
+      } else if (k === 'tur2') {
+        const t = ['per', 'sirali', 'cift'];
+        t.splice(Math.floor(this.rng() * 3), 1);
+        v.bans = t;
+        events.push(`KISIT — İşlev Kısıtı: bu tur ${t.map((x) => VIP_TYPE_TR[x]).join(' ve ')} açılamaz`);
+      } else if (k === 'minimal') {
+        events.push('KISIT — Minimalizm: bu tur en çok 1 grup açabilirsin');
+      } else if (k === 'ariza') {
+        let best = null;
+        for (const j of s.jokers) if (!best || (VIP_RANK[j.rarity] || 1) > (VIP_RANK[best.rarity] || 1)) best = j;
+        if (best) v.mute = [best.id];
+        events.push(`KISIT — Sistem Arızası: ${best ? best.name + ' bu tur susuyor ve ' : ''}bu tur açılımların puanı ×0.5`);
+      }
+    }
+
+    if (key === 'lionChef') {
+      const gone = s.hand.filter((t) => t.vipBurnt != null && t.vipBurnt < s.turn);
+      if (gone.length) {
+        for (const t of gone) this._takeTile(t, 'Cehennem Mutfağı');   // denetim: sahipli çıkış
+        events.push(`Yanık taş çöpe gitti: ${gone.map((t) => COLOR_TR[t.color] + ' ' + t.number).join(', ')}`);
+      }
+      const burnt = [];
+      for (const t of s.hand) if (t.vipCook != null && t.vipBurnt == null && t.vipCook < s.turn) { t.vipBurnt = s.turn; burnt.push(t); }
+      if (burnt.length) events.push(`Yandı (açılamaz, bir tur daha elde kalırsa silinir): ${burnt.map((t) => COLOR_TR[t.color] + ' ' + t.number).join(', ')}`);
+      const raw = plain().filter((t) => t.vipCook == null);
+      const n = Math.round(raw.length * cfg.pisOran);
+      const cooked = [];
+      for (let k = 0; k < n && raw.length; k++) { const t = pick(raw); t.vipCook = s.turn; cooked.push(t); }
+      if (cooked.length) events.push(`Pişiyor (yarı puan, bu taşla açılımda jokerler zayıf): ${cooked.map((t) => COLOR_TR[t.color] + ' ' + t.number).join(', ')}`);
+    }
+
+    if (key === 'masterArtist') {
+      const n = s.turn === 1 ? cfg.ilk : cfg.tur;
+      const c = plain();
+      const blanks = [];
+      for (let k = 0; k < n && c.length; k++) {
+        const t = pick(c);
+        t.vipBlank = { number: t.number, color: t.color };
+        t.number = 0;
+        blanks.push(t);
+      }
+      if (blanks.length) events.push(`${blanks.length} taşın boş tuvale döndü — sayısı ve rengi silindi, açılamaz`);
+      const js = s.jokers.slice();
+      const m = Math.min(js.length, Math.ceil(js.length * cfg.mute[mode === 'lanetli' ? 'lanetli' : 'diger']));
+      for (let k = 0; k < m; k++) v.mute.push(pick(js).id);
+      if (v.mute.length) events.push(`Çizimi silinen jokerler bu tur susuyor: ${s.jokers.filter((j) => v.mute.includes(j.id)).map((j) => j.name).join(', ')}`);
+    }
+  },
+
+  /* stageCombo kapısı — taşlar denetlenmeden önce */
+  _vipStageGate(tiles) {
+    const key = this._vipKey();
+    if (!key) return null;
+    const s = this.state, v = s.vipRound;
+    if (!v) return null;
+    if (tiles.some((t) => t.vipBlank)) return { ok: false, error: 'Boş tuval açılamaz — önce geri getir (taşa tıkla, tur başına 1).' };
+    if (tiles.some((t) => t.vipBurnt != null)) return { ok: false, error: 'Yanık taş açılamaz — at ya da bir tur sonra silinir.' };
+    if (key === 'gameMaster') {
+      if (v.cur === 'renk' && tiles.some((t) => t.color === v.color && !this.isOkeyTile(t) && !t.jokerTile))
+        return { ok: false, error: `Malzeme Kısıtı: bu tur ${COLOR_TR[v.color]} taş açılamaz.` };
+      if (v.cur === 'minimal' && (s.staged.length >= 1 || s.openedThisTurn))
+        return { ok: false, error: 'Minimalizm: bu tur en çok 1 grup açabilirsin.' };
+    }
+    return null;
+  },
+  _vipTypeGate(type) {
+    if (this._vipKey() !== 'gameMaster') return null;
+    const v = this.state.vipRound;
+    if (v && v.cur === 'tur2' && (v.bans || []).includes(type))
+      return { ok: false, error: `İşlev Kısıtı: bu tur ${VIP_TYPE_TR[type]} açılamaz.` };
+    return null;
+  },
+
+  /* Master Artist: tur başına 1 boş tuval geri getirilir */
+  vipRestoreBlank(tileId) {
+    const s = this.state, v = s.vipRound;
+    if (this._vipKey() !== 'masterArtist' || !v) return { ok: false, error: 'Geri getirilecek boş tuval yok.' };
+    if (s.status !== 'playing') return { ok: false, error: 'Raund oynanmıyor.' };
+    if (v.restored === s.turn) return { ok: false, error: 'Bu tur zaten bir tuvali geri getirdin.' };
+    const t = s.hand.find((x) => x.id === tileId && x.vipBlank);
+    if (!t) return { ok: false, error: 'Bu taş boş tuval değil.' };
+    t.number = t.vipBlank.number; t.color = t.vipBlank.color; delete t.vipBlank;
+    v.restored = s.turn;
+    return { ok: true, tile: t };
+  },
+  vipCanRestore() {
+    const s = this.state, v = s && s.vipRound;
+    return !!(v && this._vipKey() === 'masterArtist' && s.status === 'playing' && v.restored !== s.turn && s.hand.some((t) => t.vipBlank));
+  },
+
+  /* üst şerit: bu turun krizi / kısıtı */
+  vipStatus() {
+    const s = this.state, v = s && s.vipRound;
+    const key = this._vipKey();
+    if (!v || !key) return null;
+    if (key === 'baron' && v.cur) return { name: VIP_KRIZ[v.cur].tr, text: VIP_KRIZ[v.cur].desc, frozen: v.escrow };
+    if (key === 'gameMaster' && v.cur) {
+      const text = v.cur === 'renk' ? `bu tur ${COLOR_TR[v.color]} taşlar açılamaz`
+        : v.cur === 'tur2' ? `bu tur ${(v.bans || []).map((x) => VIP_TYPE_TR[x]).join(' ve ')} açılamaz`
+        : v.cur === 'minimal' ? VIP_KISIT.minimal.desc
+        : 'en nadir jokerin susuyor, açılımların puanı ×0.5';
+      return { name: VIP_KISIT[v.cur].tr, text };
+    }
+    if (key === 'lionChef') return { name: 'Cehennem Mutfağı', text: `pişen ${s.hand.filter((t) => t.vipCook != null && t.vipBurnt == null).length} · yanık ${s.hand.filter((t) => t.vipBurnt != null).length}` };
+    if (key === 'masterArtist') return { name: 'Yarım Kalan Başyapıt', text: `boş tuval ${s.hand.filter((t) => t.vipBlank).length} · susan joker ${(v.mute || []).length}` };
+    return null;
+  },
+
+  /* puan değiştiricisi gerekiyor mu (gerekmiyorsa ikinci hesap hiç yapılmaz) */
+  _vipScore(full, wo) {
+    const s = this.state;
+    let out = full;
+    if (!out) return out;
+    const key = this._vipKey(), v = s.vipRound;
+    const katki = Math.max(0, (full.final || 0) - ((wo && wo.final) || 0));
+    const set = (fin, line) => {
+      const res = Object.assign({}, out, { final: Math.max(0, Math.round(fin)) });
+      if (line) res.triggered = [...(out.triggered || []), { id: 'vip', name: line.name, text: line.text }];
+      out = res;
+    };
+    if (key && v) {
+      if (key === 'baron' && v.cur === 'vergi' && katki > 0) set(out.final - katki * 0.5, { name: 'Vergi Baskını', text: `jokerlerin katkısının yarısı kesildi: −${Math.round(katki * 0.5)} puan` });
+      if (key === 'baron' && v.cur === 'durgunluk') set(out.final * 0.5, { name: 'Durgunluk', text: 'açılım puanı ×0.5' });
+      if (key === 'gameMaster' && v.cur === 'ariza') set(out.final * 0.5, { name: 'Sistem Arızası', text: 'açılım puanı ×0.5' });
+      if (key === 'lionChef') {
+        const tiles = (s.staged || []).flatMap((g) => g.tiles || []);
+        const tot = tiles.reduce((a, t) => a + (t.number || 0), 0);
+        const pis = tiles.filter((t) => t.vipCook != null).reduce((a, t) => a + (t.number || 0), 0);
+        if (tot && pis) {
+          const cut = VIP_CFG.lionChef.joker[this._vipMode() === 'lanetli' ? 'lanetli' : 'diger'];
+          if (katki > 0) set(out.final - katki * cut, { name: 'Cehennem Mutfağı', text: `pişen taşlı açılım: jokerlerin katkısı −%${Math.round(cut * 100)}` });
+          set(out.final * (1 - VIP_CFG.lionChef.pisKes * pis / tot), { name: 'Cehennem Mutfağı', text: 'pişen taşlar yarı puan' });
+        }
+      }
+    }
+    return this._vipRewardScore(out, full, wo);
+  },
+
+  /* raund kazanıldı: donuk kasa ve kalıcı çarpan geri gelir, taş izleri silinir */
+  _vipRoundEnd() {
+    const s = this.state, v = s.vipRound;
+    if (!v) return;
+    if (v.escrow != null) { s.coins += v.escrow; v.escrow = null; }
+    if (v.perm0 != null) {
+      /* raund içinde kalıcı çarpana eklenen (ör. Tüccar teklifi) korunur */
+      s.permMult = round2(s.permMult + v.perm0 * VIP_CFG.gameMaster.kalici);
+      v.perm0 = null;
+    }
+    for (const t of s.hand || []) this._vipTileReset(t);
+    v.mute = [];
+  },
+});
+
+/* ==========================================================================
+   VIP GRUP — ÖDÜL JOKERLERİ (docs/VIP_GRUP_INCELEME.md: E2d, D2, C2, A2, EŞİTLEME)
+   VIP boss'u yenilince boss'un adını taşıyan joker gelir: süresiz, satılamaz,
+   kendi yerini getirir (slot işgal etmez). Otomatik güçler + karta tıklanan
+   elle güçler. The VIPs kartının formları aynı güçleri güçlendirilmiş
+   olarak açar (_vipPow 'form').
+   ========================================================================== */
+RARITY.vip = { tr: 'VIP', price: 0, sell: 0, discount: 0, discPrice: 0, uses: 99 };
+Object.assign(JOKER_DEFS, {
+  baron: { key: 'baron', name: 'Baron', rarity: 'vip', uses: 99, runLong: true, vip: true,
+    desc: 'Alınca +25 coin. Faiz: raund sonunda kasanın %50\'si (tavansız). Her açılıma coin başına +0.25x; son puan ×(1 + coin/25). Store\'da her şey %75 indirimli. Karta tıkla: Yatırım (raundda 1) ve Rüşvet.' },
+  gameMaster: { key: 'gameMaster', name: 'Game Master', rarity: 'vip', uses: 99, runLong: true, vip: true,
+    desc: 'Bütün açılımların son puanı ×8. Her raund başında 3 Proje\'den birini seçersin (normal boss raundunda Kural Dışı hep seçenek). Karta tıkla: Eskiz (turda 2 taşı değiştir) ve Yeni Proje.' },
+  lionChef: { key: 'lionChef', name: 'Lion Chef', rarity: 'vip', uses: 99, runLong: true, vip: true,
+    desc: 'Açılımda kullanılan her normal taş %50 ihtimalle kalıcı özel taşa dönüşür. Açılımdaki her özel taş son puanı ×4 yapar (çarpımsal). Karta tıkla: Gizli Tarifler (turda 1).' },
+  masterArtist: { key: 'masterArtist', name: 'Master Artist', rarity: 'vip', uses: 99, runLong: true, vip: true,
+    desc: 'Alınca 8 tuval, her tur +3. 4 ek çizim slotu. Sergi: açılımın son puanı × sahip olduğun joker sayısı. Karta tıkla: Atölye (tuvalle taş, özel taş, joker, değnek çiz).' },
+});
+const VIP_INVEST = [
+  { c: 10, k: 1.5 }, { c: 25, k: 2 }, { c: 50, k: 3 }, { c: 100, k: 5 }, { c: 250, k: 10 }, { c: 500, k: 20 },
+];
+const VIP_PROJ = {
+  universal: { tr: 'Evrensel Tasarım', desc: 'Taş renkleri grup kurarken önemsiz.' },
+  modular: { tr: 'Modüler Yapı', desc: 'Per ve Sıralı 2 taşla açılabilir.' },
+  open: { tr: 'Açık Mimari', desc: 'Per, Sıralı ve Çift aynı turda açılabilir; temel grup çarpanları ×3.' },
+  rapid: { tr: 'Hızlı Prototip', desc: 'Eskiz hakkı turda 6 taş.' },
+  circular: { tr: 'Döngüsel Tasarım', desc: 'Açılan normal taşlar sonraki tur ele geri döner.' },
+  limitless: { tr: 'Sınırsız Tasarım', desc: 'En az 2 taştan oluşan her grup geçerli.' },
+  mass: { tr: 'Seri Üretim', desc: 'Her açılım 3 kez puanlanır (puan ×3).' },
+  kuralDisi: { tr: 'Kural Dışı', desc: 'Bu raund boss\'un koşulu geçersiz (hedef artışı dahil).' },
+};
+const VIP_RECIPE = {
+  altin: { tr: 'Altın Çorba', need: 'herhangi 3 normal taş', desc: '+30 coin' },
+  iksir: { tr: 'Hayat İksiri', need: '1 geçerli Per', desc: 'süreli jokerlerin ömrü +2 raund' },
+  biftek: { tr: 'Ejder Bifteği', need: '1 geçerli Sıralı', desc: 'bu raunddaki sonraki açılım ×5' },
+  tatli: { tr: 'İlahi Tatlı', need: '3 geçerli Çift', desc: 'ele 3 geçici okey' },
+  filozof: { tr: 'Filozof Yemeği', need: '3 farklı özel taş (kalıcı tüketilir)', desc: '1 kalıcı Gurme Taş (üç taşın etkisi sayılır)' },
+  ziyafet: { tr: 'Ziyafet', need: '1 geçerli Per + 1 geçerli Sıralı', desc: 'bu raund boss\'un koşulu susar' },
+};
+const VIP_ART_COST = {
+  tile: 1, okey: 3,
+  special: { common: 2, rare: 3, legendary: 4, epic: 5 },
+  joker: { common: 3, rare: 4, legendary: 5, epic: 7, mythic: 8, final: 10 },
+  wand: { common: 2, rare: 3, legendary: 5, mythic: 8 },
+};
+const VIP_CONV_W = [['common', 0.25], ['rare', 0.35], ['legendary', 0.25], ['epic', 0.15]];
+const VIP_KEYS = ['baron', 'gameMaster', 'lionChef', 'masterArtist'];
+
+Object.assign(Game, {
+  /* 'full' = VIP jokeri elde · 'form' = The VIPs'in bu raundki formu · null */
+  _vipPow(key) {
+    const s = this.state;
+    if (!s || !Array.isArray(s.jokers)) return null;
+    if (s.jokers.some((j) => j.key === key) && this.hasActive(key)) return 'full';
+    if (s.vips && s.vips.form === key && s.jokers.some((j) => j.key === 'theVips') && this.hasActive('theVips')) return 'form';
+    return null;
+  },
+  _vipAny() {
+    const s = this.state;
+    return !!(s && Array.isArray(s.jokers) && s.jokers.some((j) => j.rarity === 'vip' || j.key === 'theVips'));
+  },
+  _vipExtraSlots() {
+    const s = this.state;
+    if (!s || !Array.isArray(s.jokers)) return 0;
+    let n = s.jokers.filter((j) => j.rarity === 'vip').length;
+    if (n && this._vipPow('masterArtist')) n += Math.min(4, s.jokers.filter((j) => j.painted).length);
+    return n;
+  },
+  /* normal stage boss'u mu (final değil, VIP değil) — susturucuların kapısı */
+  _vipVoidable() {
+    const s = this.state;
+    return !!(this.isBossRound() && s.boss && !s.boss.final && !s.boss.vip);
+  },
+  /* raund başladıktan sonra boss koşulunu kapatır (Rüşvet, Kural Dışı, Ziyafet) */
+  _vipVoidBossNow(by) {
+    const s = this.state;
+    if (!this._vipVoidable()) return false;
+    if (s.bossVoided) return true;
+    const key = s.boss.key;
+    s.bossVoided = true;
+    if (key === 'godzilla') { s.maxTurns += 1; s.target = niceTarget(s.target / 0.9); }
+    if (key === 'misunderstood') s.target = niceTarget(s.target / 1.25);
+    s.bossFreedomMarks = [];
+    for (const t of s.hand) { delete t.ffMarkedTile; delete t.bossSewn; delete t.hiddenAlien; }
+    s.bossMutedJoker = null; s.bossFail = null; s.bossOracle = null; s.bossBan = null;
+    if (s.corpTask) s.corpTask = null;
+    (s.roundStartNotes = s.roundStartNotes || []).push(`${by}: boss'un koşulu bu raund işlemiyor (hedef ve ödül aynı).`);
+    return true;
+  },
+
+  _vipGrant(key) {
+    const s = this.state;
+    const def = JOKER_DEFS[key];
+    const j = this._initJoker({ id: ++_jokerId, key, name: def.name, desc: def.desc, rarity: 'vip', usesLeft: 99, runLong: true, fresh: true });
+    s.jokers.push(j);
+    if (s.coinReport) s.coinReport.epicReward = { name: def.name, placed: 'slot', vip: true };
+    s.vipBeaten = key;   // arayüz: koleksiyona yazılır (The VIPs kilidi)
+    if (key === 'baron') gainCoins(s, 25);
+    if (key === 'masterArtist') s.canvas = (s.canvas || 0) + 8;
+  },
+
+  _vipInterest() {
+    const s = this.state;
+    const p = this._vipAny() ? this._vipPow('baron') : null;
+    if (!p) return interestFor(s.coins);
+    return Math.floor(Math.max(0, s.coins) * (p === 'form' ? 1 : 0.5));
+  },
+  _vipPrice(n) {
+    if (!(n > 0) || !this._vipAny() || !this._vipPow('baron')) return n;
+    return Math.max(1, Math.round(n * 0.25));
+  },
+  _vipDiscountStore(st) {
+    if (!st || !this._vipAny() || !this._vipPow('baron')) return st;
+    const cut = (it) => { if (it && it.price > 0 && !it.vipCut) { it.price = this._vipPrice(it.price); it.vipCut = true; } };
+    for (const it of [...(st.items || []), ...(st.packs || [])]) cut(it);
+    for (const k of ['consumable', 'specialTile']) { const v = st[k]; for (const it of (Array.isArray(v) ? v : [v])) cut(it); }
+    return st;
+  },
+
+  /* raund başı (el dağıtıldıktan sonra, 1. turdan önce) */
+  _vipRoundRewards() {
+    const s = this.state;
+    if (s.steakArmed) delete s.steakArmed;
+    if (s.vipUsed) delete s.vipUsed;
+    if (s.gm) delete s.gm;
+    this._vipsRound();   // The VIPs: bu raundun formu
+    if (!this._vipAny()) return;
+    s.vipUsed = { serial: s.roundSerial, invest: 0, bribe: false };
+    const gmP = this._vipPow('gameMaster');
+    if (gmP) {
+      const form = gmP === 'form';
+      s.gm = { serial: s.roundSerial, offers: this._gmOffers(form), pick: [], need: form ? 2 : 1, newUsed: false, opened: false, circ: null };
+    }
+    /* Gurme Taş her raund başlangıç elinde garanti */
+    for (const rec of (s.specialTiles || []).filter((r) => r.hybrid)) {
+      if (s.hand.some((t) => t.sid === rec.sid) || s.hand.length >= MAX_HAND) continue;
+      const i = s.deck.findIndex((t) => t.sid === rec.sid);
+      if (i >= 0) s.hand.push(s.deck.splice(i, 1)[0]);
+    }
+  },
+  _gmOffers(form) {
+    const pool = Object.keys(VIP_PROJ).filter((k) => k !== 'kuralDisi');
+    const out = [];
+    const n = form ? 6 : 3;
+    for (let i = 0; i < n && pool.length; i++) out.push(pool.splice(Math.floor(this.rng() * pool.length), 1)[0]);
+    if (this._vipVoidable()) out.push('kuralDisi');   // normal boss raundunda hep seçenek (eşitleme)
+    return out;
+  },
+  _gmProj(k) {
+    const s = this.state;
+    return !!(s && s.gm && s.gm.serial === s.roundSerial && s.gm.pick.includes(k));
+  },
+  gmNeedsPick() {
+    const s = this.state;
+    return !!(s && s.gm && s.gm.serial === s.roundSerial && s.status === 'playing' && s.gm.pick.length < s.gm.need);
+  },
+  gmPick(key) {
+    const s = this.state, g = s.gm;
+    if (!g || g.serial !== s.roundSerial) return { ok: false, error: 'Bu raund Proje seçimi yok.' };
+    if (!g.offers.includes(key) || g.pick.includes(key)) return { ok: false, error: 'Bu Proje seçilemez.' };
+    if (g.pick.length >= g.need) return { ok: false, error: 'Proje zaten seçildi.' };
+    g.pick.push(key);
+    if (key === 'kuralDisi') this._vipVoidBossNow('Kural Dışı');
+    return { ok: true, pick: g.pick.slice() };
+  },
+  gmNewProject() {
+    const s = this.state, g = s.gm;
+    if (!g || g.serial !== s.roundSerial) return { ok: false, error: 'Game Master yok.' };
+    if (g.newUsed) return { ok: false, error: 'Yeni Proje bu raund kullanıldı.' };
+    if (g.opened) return { ok: false, error: 'Yeni Proje yalnız ilk açılımdan önce.' };
+    if (g.pick.includes('kuralDisi')) return { ok: false, error: 'Kural Dışı seçildi; boss koşulu çoktan kapandı.' };
+    g.offers = this._gmOffers(g.need === 2); g.pick = []; g.newUsed = true;
+    return { ok: true };
+  },
+  /* Evrensel / Modüler / Sınırsız Tasarım: normal kuralların tutmadığı grubu kabul eder */
+  _gmAltCombo(tiles) {
+    const s = this.state;
+    if (!s.gm || s.gm.serial !== s.roundSerial || !tiles.length) return null;
+    const ok = (t) => !t.vipBlank && t.vipBurnt == null && !t.jokerTile && !t.curseTile;
+    if (!tiles.every(ok)) return null;
+    const val = (type) => ({ type, values: new Map(tiles.map((t) => [t.id, t.number])), usedOkey: false, vipAlt: true });
+    const nums = tiles.map((t) => t.number);
+    const sameNum = nums.every((n) => n === nums[0]);
+    const sorted = [...nums].sort((a, b) => a - b);
+    const consec = sorted.every((n, i) => i === 0 || n === sorted[i - 1] + 1);
+    const sameColor = tiles.every((t) => t.color === tiles[0].color);
+    if (this._gmProj('universal') && tiles.length >= 3) {
+      if (sameNum && tiles.length <= 4) return val('per');
+      if (consec) return val('sirali');
+    }
+    if (this._gmProj('modular') && tiles.length === 2) {
+      if (sameNum && !sameColor) return val('per');
+      if (sameColor && consec) return val('sirali');
+    }
+    if (this._gmProj('limitless') && tiles.length >= 2) return val(sameColor ? 'sirali' : 'per');
+    return null;
+  },
+  _carpanBoostSet() { _carpanBoost = this._vipAny() && this._gmProj('open') ? 3 : 1; },
+
+  /* tur başı ödül güçleri: tuval geliri, Döngüsel Tasarım */
+  _vipTurnRewards(events) {
+    const s = this.state;
+    if (!this._vipAny()) return;
+    const ar = this._vipPow('masterArtist');
+    if (ar) s.canvas = (s.canvas || 0) + (ar === 'form' ? 5 : 3);
+    const g = s.gm;
+    if (g && g.serial === s.roundSerial && g.circ && g.circ.length && this._gmProj('circular')) {
+      const back = [];
+      for (const f of g.circ) {
+        if (s.hand.length >= MAX_HAND) break;
+        const t = { id: nextTileId(s), color: f.color, number: f.number, copied: true, origin: 'dongusel' };
+        s.hand.push(t); back.push(t);
+      }
+      g.circ = null;
+      if (back.length) events.push(`Döngüsel Tasarım: ${back.length} taş ele geri döndü`);
+    }
+  },
+
+  _vipRewardScoreOn() {
+    const s = this.state;
+    return this._vipAny() || !!(s && s.steakArmed);
+  },
+  _vipRewardScore(out) {
+    const s = this.state;
+    if (!out || !out.final || (!this._vipAny() && !s.steakArmed)) return out;
+    let o = out;
+    const mul = (k, name, extra) => {
+      if (!(k > 0) || k === 1) return;
+      o = Object.assign({}, o, extra || {}, { final: Math.max(0, Math.round(o.final * k)) });
+      o.triggered = [...(o.triggered || []), { id: 'vip', name, text: `${name} ×${k >= 100 ? Math.round(k) : round2(k)}` }];
+    };
+    const bp = this._vipPow('baron');
+    if (bp) {
+      const C = Math.max(0, s.coins);
+      const ek = bp === 'form' ? 0.5 : 0.25, nihai = bp === 'form' ? 10 : 25;
+      const c0 = o.carpan || 1, c1 = round2(c0 + ek * C);
+      mul((c1 / c0) * (1 + Math.floor(C / nihai)), 'Baron', { carpan: c1, carpanText: `${c1.toFixed(1)}x` });
+    }
+    const gp = this._vipPow('gameMaster');
+    if (gp) mul((gp === 'form' ? 10 : 8) * (this._gmProj('mass') ? 3 : 1), 'Game Master');
+    const cp = this._vipPow('lionChef');
+    if (cp) {
+      let n = 0;
+      for (const t of (s.staged || []).flatMap((g) => g.tiles || [])) {
+        if (!t.special) continue;
+        const rec = (s.specialTiles || []).find((r) => r.sid === t.sid);
+        n += rec && rec.hybrid ? rec.hybrid.length : 1;
+      }
+      if (n) mul(Math.pow(cp === 'form' ? 5 : 4, n), 'Lion Chef');
+    }
+    if (s.steakArmed) mul(s.steakArmed, 'Ejder Bifteği');
+    const ap = this._vipPow('masterArtist');
+    if (ap) mul(Math.max(1, s.jokers.length) * (ap === 'form' ? 2 : 1), 'Master Artist');
+    return o;
+  },
+
+  /* açılım onaylandı (puan yazıldıktan sonra) */
+  _vipAfterMeld(groups, result) {
+    const s = this.state;
+    if (!this._vipAny() && !s.steakArmed) return;
+    if (s.steakArmed) delete s.steakArmed;
+    const tiles = (groups || []).flatMap((g) => g.tiles || []);
+    if (s.gm && s.gm.serial === s.roundSerial) {
+      s.gm.opened = true;
+      if (this._gmProj('circular')) s.gm.circ = tiles.filter((t) => this._vipPlain(t)).map((t) => ({ color: t.color, number: t.number }));
+    }
+    const cp = this._vipPow('lionChef');
+    if (cp) {
+      const p = cp === 'form' ? 1 : 0.5;
+      const byR = {};
+      for (const d of Object.values(SPECIAL_TILES)) if (!d.noStore && d.key !== 'ayTasi') (byR[d.rarity] = byR[d.rarity] || []).push(d);
+      let n = 0;
+      for (const t of tiles) {
+        if (!this._vipPlain(t) || !IS_BASE_TILE(t) || t.vipCook != null) continue;
+        if (this.rng() >= p) continue;
+        let x = this.rng(), rar = 'common';
+        for (const [k, w] of VIP_CONV_W) { if (x < w) { rar = k; break; } x -= w; }
+        const list = (byR[rar] || []).filter((d) => !d.maxCopies || s.specialTiles.filter((r) => r.kind === d.key).length < d.maxCopies);
+        if (!list.length) continue;
+        const d = list[Math.floor(this.rng() * list.length)];
+        const rec = this._addSpecialTile(d.key, t.color, t.number);
+        rec.chef = true;
+        s.tileMods.push({ op: 'remove', color: t.color, number: t.number, src: 'chef' });
+        n++;
+      }
+      if (n && result && Array.isArray(result.bonuses)) result.bonuses.push(`Lion Chef: ${n} taş kalıcı özel taşa dönüştü`);
+    }
+  },
+
+  /* ---------------- ELLE GÜÇLER ---------------- */
+  _vipUsedNow() {
+    const s = this.state;
+    if (!s.vipUsed || s.vipUsed.serial !== s.roundSerial) s.vipUsed = { serial: s.roundSerial, invest: 0, bribe: false };
+    return s.vipUsed;
+  },
+  /* BARON — Yatırım: bir jokere yatırım ya da bir seviye yükseltme (aradaki farkı ödersin) */
+  vipInvestInfo() {
+    const s = this.state, p = this._vipPow('baron');
+    if (!p) return null;
+    const cap = p === 'form' ? 2 : 1;
+    const used = s.vipUsed && s.vipUsed.serial === s.roundSerial ? s.vipUsed.invest : 0;
+    const list = s.jokers.filter((j) => j.rarity !== 'vip' && j.key !== 'theVips').map((j) => {
+      const lv = j.vipInvest || 0;
+      const next = VIP_INVEST[lv] || null;
+      return { id: j.id, name: j.name, key: j.key, level: lv, k: lv ? VIP_INVEST[lv - 1].k : 1,
+        next: next ? { k: next.k, cost: next.c - (lv ? VIP_INVEST[lv - 1].c : 0) } : null };
+    });
+    return { coins: s.coins, left: Math.max(0, cap - used), cap, list, levels: VIP_INVEST };
+  },
+  baronInvest(jokerId) {
+    const s = this.state, p = this._vipPow('baron');
+    if (!p) return { ok: false, error: 'Baron yok.' };
+    const cap = p === 'form' ? 2 : 1;
+    const u = this._vipUsedNow();
+    if (u.invest >= cap) return { ok: false, error: 'Bu raundun yatırım hakkını kullandın.' };
+    const j = s.jokers.find((x) => x.id === jokerId);
+    if (!j || j.rarity === 'vip' || j.key === 'theVips') return { ok: false, error: 'Bu jokere yatırım yapılamaz.' };
+    const lv = j.vipInvest || 0;
+    if (lv >= VIP_INVEST.length) return { ok: false, error: 'En üst seviyede.' };
+    const cost = VIP_INVEST[lv].c - (lv ? VIP_INVEST[lv - 1].c : 0);
+    if (s.coins < cost) return { ok: false, error: `Yetersiz coin (${cost} gerekir).` };
+    spendCoins(s, cost);
+    j.vipInvest = lv + 1;
+    u.invest++;
+    return { ok: true, level: j.vipInvest, k: VIP_INVEST[lv].k, cost };
+  },
+  /* BARON — Rüşvet: normal stage boss raundunun başında, ilk hamleden önce; kasanın yarısı (form: bedava) */
+  baronBribeInfo() {
+    const s = this.state, p = this._vipPow('baron');
+    if (!p) return null;
+    const fresh = s.status === 'playing' && s.turn === 1 && !s.openedThisTurn && !(s.staged || []).length
+      && !(s.opened || []).length && s.phase === 'meld';
+    const cost = p === 'form' ? 0 : Math.floor(Math.max(0, s.coins) / 2);
+    let why = null;
+    if (!this.isBossRound() || s.status !== 'playing') why = 'Yalnız boss raundunun başında.';
+    else if (!this._vipVoidable()) why = 'Run\'ın son boss\'u ve VIP raundları rüşvetle susmaz.';
+    else if (s.bossVoided) why = 'Boss koşulu zaten kapalı.';
+    else if (!fresh || (s.vipUsed && s.vipUsed.serial === s.roundSerial && s.vipUsed.bribe)) why = 'Rüşvet ilk hamleden önce verilir.';
+    return { cost, ok: !why, why };
+  },
+  baronBribe() {
+    const s = this.state, info = this.baronBribeInfo();
+    if (!info) return { ok: false, error: 'Baron yok.' };
+    if (!info.ok) return { ok: false, error: info.why };
+    spendCoins(s, info.cost);
+    this._vipUsedNow().bribe = true;
+    this._vipVoidBossNow('Rüşvet');
+    return { ok: true, cost: info.cost };
+  },
+
+  /* GAME MASTER — Eskiz: turda en çok 2 (Hızlı Prototip 6, form 4) normal taşın sayısını / rengini değiştir */
+  gmSketchLeft() {
+    const s = this.state, p = this._vipPow('gameMaster');
+    if (!p || s.status !== 'playing') return 0;
+    const cap = this._gmProj('rapid') ? 6 : p === 'form' ? 4 : 2;
+    const used = s.gmSketch && s.gmSketch.serial === s.roundSerial && s.gmSketch.turn === s.turn ? s.gmSketch.n : 0;
+    return Math.max(0, cap - used);
+  },
+  gmSketch(tileId, number, color) {
+    const s = this.state;
+    if (this.gmSketchLeft() <= 0) return { ok: false, error: 'Bu tur Eskiz hakkın bitti.' };
+    const t = s.hand.find((x) => x.id === tileId);
+    if (!t || !this._vipPlain(t) || t.vipBurnt != null) return { ok: false, error: 'Yalnız normal taş değiştirilebilir (okey, sahte okey, özel taş olmaz).' };
+    const n = Math.floor(Number(number));
+    if (!(n >= 1 && n <= 13) || !COLORS.includes(color)) return { ok: false, error: 'Geçersiz sayı / renk.' };
+    if (n === t.number && color === t.color) return { ok: false, error: 'Taş zaten böyle.' };
+    t.number = n; t.color = color; t.vipSketch = true; t.origin = 'eskiz';
+    if (!s.gmSketch || s.gmSketch.serial !== s.roundSerial || s.gmSketch.turn !== s.turn) s.gmSketch = { serial: s.roundSerial, turn: s.turn, n: 0 };
+    s.gmSketch.n++;
+    return { ok: true, tile: t };
+  },
+
+  /* LION CHEF — Gizli Tarifler: seçili taşlarla turda 1 tarif (form 2) */
+  chefRecipesLeft() {
+    const s = this.state, p = this._vipPow('lionChef');
+    if (!p || s.status !== 'playing') return 0;
+    const used = s.chefTurn && s.chefTurn.serial === s.roundSerial && s.chefTurn.turn === s.turn ? s.chefTurn.n : 0;
+    return Math.max(0, (p === 'form' ? 2 : 1) - used);
+  },
+  chefCook(recipe, ids) {
+    const s = this.state, p = this._vipPow('lionChef');
+    if (!p) return { ok: false, error: 'Lion Chef yok.' };
+    if (!VIP_RECIPE[recipe]) return { ok: false, error: 'Tarif yok.' };
+    if (this.chefRecipesLeft() <= 0) return { ok: false, error: 'Bu tur tarif hakkın bitti.' };
+    const sel = this._tilesByIds(ids || []);
+    const tiles = sel.tiles || [];
+    if (!tiles.length || tiles.length !== (ids || []).length) return { ok: false, error: 'Önce ıstakadan malzeme taşlarını seç.' };
+    if (tiles.some((t) => t.jokerTile || t.vipBlank || t.vipBurnt != null || t.bossSewn))
+      return { ok: false, error: 'Bu taşlar malzeme olamaz.' };
+    const x2 = p === 'form' ? 2 : 1;
+    const okFn = (t) => this.isOkeyTile(t);
+    const free = this._freePerColors();
+    const typeOf = (g) => { const r = resolveCombo(g, okFn, free, this._posOpts()); return r ? r.type : null; };
+    const groups = () => this._partitionCombos(tiles, true) || [];
+    let note = '';
+    if (recipe === 'altin') {
+      if (tiles.length !== 3 || !tiles.every((t) => this._vipPlain(t))) return { ok: false, error: 'Altın Çorba: tam 3 normal taş seç.' };
+      if (s.vipRound && s.vipRound.escrow != null) return { ok: false, error: 'Kasa donukken coin kazanılmaz.' };
+    } else if (recipe === 'iksir') {
+      if (typeOf(tiles) !== 'per') return { ok: false, error: 'Hayat İksiri: 1 geçerli Per seç.' };
+    } else if (recipe === 'biftek') {
+      if (typeOf(tiles) !== 'sirali') return { ok: false, error: 'Ejder Bifteği: 1 geçerli Sıralı seç.' };
+    } else if (recipe === 'tatli') {
+      const gs = groups();
+      if (tiles.length !== 6 || gs.length !== 3 || !gs.every((g) => typeOf(g) === 'cift')) return { ok: false, error: 'İlahi Tatlı: 3 geçerli Çift (6 taş) seç.' };
+    } else if (recipe === 'ziyafet') {
+      const gs = groups();
+      const ts = gs.map(typeOf);
+      if (gs.length !== 2 || !ts.includes('per') || !ts.includes('sirali')) return { ok: false, error: 'Ziyafet: 1 geçerli Per + 1 geçerli Sıralı seç.' };
+      if (!this._vipVoidable() || s.status !== 'playing') return { ok: false, error: 'Ziyafet yalnız normal stage boss raundunda (son boss ve VIP raundları hariç).' };
+      if (s.bossVoided) return { ok: false, error: 'Boss koşulu zaten kapalı.' };
+    } else if (recipe === 'filozof') {
+      const kinds = new Set(tiles.map((t) => t.special).filter(Boolean));
+      if (tiles.length !== 3 || kinds.size !== 3) return { ok: false, error: 'Filozof Yemeği: 3 farklı özel taş seç.' };
+    }
+    /* malzemeler ıstakadan çıkar (bu raund); Filozof'ta kalıcı */
+    for (const t of tiles) this._takeTile(t, 'Gizli Tarif');
+    if (recipe === 'altin') { gainCoins(s, 30 * x2); note = `+${30 * x2} coin`; }
+    if (recipe === 'iksir') {
+      let n = 0;
+      for (const j of [...s.jokers, ...s.backup]) if (!this.isRunLong(j)) { j.usesLeft = (j.usesLeft || 0) + 2 * x2; n++; }
+      note = `${n} jokerin ömrü +${2 * x2} raund`;
+    }
+    if (recipe === 'biftek') { s.steakArmed = 5 * x2; note = `sonraki açılım ×${5 * x2}`; }
+    if (recipe === 'tatli') {
+      let n = 0;
+      for (let i = 0; i < 3 * x2 && s.hand.length < MAX_HAND; i++) {
+        s.hand.push({ id: nextTileId(s), color: s.okey.color, number: s.okey.number, isOkeyReal: true, copied: true, origin: 'ilahiTatli', vipTemp: true });
+        n++;
+      }
+      note = `ele ${n} geçici okey`;
+    }
+    if (recipe === 'ziyafet') { this._vipVoidBossNow('Ziyafet'); note = 'boss koşulu bu raund sustu'; }
+    if (recipe === 'filozof') {
+      const kinds = [];
+      for (const t of tiles) {
+        const i = s.specialTiles.findIndex((r) => r.sid === t.sid);
+        if (i >= 0) { const r = s.specialTiles.splice(i, 1)[0]; kinds.push(...(r.hybrid || [r.kind])); }
+        else kinds.push(t.special);
+      }
+      const base = tiles[0];
+      const rec = this._addSpecialTile(base.special, base.color, base.number);
+      rec.hybrid = kinds; rec.chef = true;
+      note = `Gurme Taş (${kinds.length} etki) — her raund elinde`;
+    }
+    if (!s.chefTurn || s.chefTurn.serial !== s.roundSerial || s.chefTurn.turn !== s.turn) s.chefTurn = { serial: s.roundSerial, turn: s.turn, n: 0 };
+    s.chefTurn.n++;
+    return { ok: true, recipe, note };
+  },
+
+  /* MASTER ARTIST — Atölye: tuval harcayıp çiz */
+  artCost(spec) {
+    const p = this._vipPow('masterArtist');
+    if (!p || !spec) return null;
+    let c = null;
+    if (spec.type === 'tile') c = VIP_ART_COST.tile;
+    else if (spec.type === 'okey') c = VIP_ART_COST.okey;
+    else if (spec.type === 'special') { const d = SPECIAL_TILES[spec.kind]; c = d ? VIP_ART_COST.special[d.rarity] : null; }
+    else if (spec.type === 'joker') { const d = JOKER_DEFS[spec.key]; c = d ? VIP_ART_COST.joker[d.rarity] : null; }
+    else if (spec.type === 'wand') { const d = CONSUMABLES[spec.key]; c = d ? VIP_ART_COST.wand[d.rarity] : null; }
+    if (c == null) return null;
+    return p === 'form' ? Math.max(1, Math.ceil(c / 2)) : c;
+  },
+  /* çizilebilir içerik (arayüz ayrıca koleksiyonda keşfedilmemişleri eler) */
+  artCatalog() {
+    if (!this._vipPow('masterArtist')) return null;
+    const jokers = Object.values(JOKER_DEFS)
+      .filter((d) => !d.trainerOnly && !d.mech && !d.vip && !d.vipsCard && d.rarity !== 'vip'
+        && (!d.casino || this.kumarhaneOn()) && (!d.cursed || this.lanetliOn()))
+      .map((d) => ({ key: d.key, name: d.name, rarity: d.rarity, cost: this.artCost({ type: 'joker', key: d.key }) }))
+      .filter((x) => x.cost != null);
+    const specials = Object.values(SPECIAL_TILES).filter((d) => !d.noStore && d.key !== 'ayTasi')
+      .map((d) => ({ key: d.key, name: d.name, rarity: d.rarity, cost: this.artCost({ type: 'special', kind: d.key }) })).filter((x) => x.cost != null);
+    const wands = Object.values(CONSUMABLES).filter((d) => !d.trainerOnly && (!d.cursed || this.lanetliOn()) && (!d.casino || this.kumarhaneOn()))
+      .map((d) => ({ key: d.key, name: d.name, rarity: d.rarity, cost: this.artCost({ type: 'wand', key: d.key }) })).filter((x) => x.cost != null);
+    return { canvas: this.state.canvas || 0, tile: this.artCost({ type: 'tile' }), okey: this.artCost({ type: 'okey' }), jokers, specials, wands };
+  },
+  artDraw(spec) {
+    const s = this.state;
+    const cost = this.artCost(spec);
+    if (cost == null) return { ok: false, error: 'Bu çizilemez.' };
+    if ((s.canvas || 0) < cost) return { ok: false, error: `Yetersiz tuval (${cost} gerekir).` };
+    const inRound = s.status === 'playing';
+    if (spec.type === 'tile' || spec.type === 'okey') {
+      if (!inRound) return { ok: false, error: 'Taş yalnız raund içinde çizilir (bu raund için geçici).' };
+      if (s.hand.length >= MAX_HAND) return { ok: false, error: 'Elin dolu.' };
+      let t;
+      if (spec.type === 'okey') t = { id: nextTileId(s), color: s.okey.color, number: s.okey.number, isOkeyReal: true, copied: true, origin: 'atolye', vipTemp: true };
+      else {
+        const n = Math.floor(Number(spec.number));
+        if (!(n >= 1 && n <= 13) || !COLORS.includes(spec.color)) return { ok: false, error: 'Sayı ve renk seç.' };
+        t = { id: nextTileId(s), color: spec.color, number: n, copied: true, origin: 'atolye', vipTemp: true };
+      }
+      s.hand.push(t);
+    } else if (spec.type === 'special') {
+      const d = SPECIAL_TILES[spec.kind];
+      const n = Math.floor(Number(spec.number));
+      if (!(n >= 1 && n <= 13) || !COLORS.includes(spec.color)) return { ok: false, error: 'Sayı ve renk seç.' };
+      if (d.maxCopies && s.specialTiles.filter((r) => r.kind === d.key).length >= d.maxCopies) return { ok: false, error: 'Bu özel taştan en fazla kopyaya ulaştın.' };
+      const rec = this._addSpecialTile(d.key, spec.color, n);
+      if (inRound && s.hand.length < MAX_HAND)
+        s.hand.push({ id: nextTileId(s), color: spec.color, number: n, special: d.key, sid: rec.sid, origin: 'atolye' });
+    } else if (spec.type === 'joker') {
+      const d = JOKER_DEFS[spec.key];
+      if (!d || d.vip || d.vipsCard || d.mech || d.rarity === 'vip') return { ok: false, error: 'Bu joker çizilemez.' };
+      if (d.casino && !this.kumarhaneOn()) return { ok: false, error: 'Bu joker yalnız Kumarhane\'de.' };
+      if (d.cursed && !this.lanetliOn()) return { ok: false, error: 'Bu joker yalnız Lanetli Boyut\'ta.' };
+      if (s.jokers.filter((j) => j.painted).length >= 4) return { ok: false, error: 'Çizim slotların dolu (4).' };
+      const rar = d.rarity;
+      const j = this._initJoker({ id: ++_jokerId, key: d.key, name: d.name, desc: d.desc, rarity: rar, usesLeft: this._usesFor(d, rar), fresh: true });
+      j.painted = true;
+      s.jokers.push(j);
+    } else if (spec.type === 'wand') {
+      if (!CONSUMABLES[spec.key]) return { ok: false, error: 'Bu çizilemez.' };
+      if (s.consumables.length >= this.consumCap()) return { ok: false, error: 'Değnek çantan dolu.' };
+      s.consumables.push(spec.key);
+      if (spec.key === 'ferman') s.fermanFree = (s.fermanFree || 0) + 1;   // çizilen Ferman run sınırına sayılmaz
+    } else return { ok: false, error: 'Bu çizilemez.' };
+    s.canvas -= cost;
+    return { ok: true, cost, canvas: s.canvas };
+  },
+});
+{
+  /* Baron: store fiyatları ve yenileme %75 indirimli */
+  const gen0 = Game._generateStore;
+  Game._generateStore = function (...a) { return this._vipDiscountStore(gen0.apply(this, a)); };
+  const rr0 = Game.rerollCost;
+  Game.rerollCost = function (...a) { return this._vipPrice(rr0.apply(this, a)); };
+}
+
+/* ==========================================================================
+   VIP GRUP — THE VIPs (Secret Mythic; docs/VIP_GRUP_INCELEME.md V1–V4)
+   Dört farklı VIP boss'u yenilince store havuzuna açılır (profil; arayüz
+   Game.vipsUnlocked yazar); store Mythic çıkardığında %1. Ömür 6 raund;
+   her raund dört VIP jokerinden birinin güçlendirilmiş formu: ilk 4 raund
+   dördünün karışık sırası, 5-6. raund yeni bir sıranın ilk ikisi, arka
+   arkaya aynı form gelmez.
+   ========================================================================== */
+const VIPS_STORE_P = 0.01;
+JOKER_DEFS.theVips = { key: 'theVips', name: 'The VIPs', rarity: 'mythic', uses: 6, vipsCard: true,
+  desc: 'Her raund dört VIP\'den birinin güçlendirilmiş formu çalışır (Baron, Game Master, Lion Chef, Master Artist); karta tıklayınca o formun elle gücü. 6 raund.' };
+Game.vipsUnlocked = false;
+Object.assign(Game, {
+  _vipsRound() {
+    const s = this.state;
+    const has = s.jokers.some((j) => j.key === 'theVips');
+    if (!has) { if (s.vips) delete s.vips; return; }
+    const v = s.vips || (s.vips = { order: [], n: 0, form: null });
+    const prev = v.form;
+    if (v.serial === s.roundSerial) return;
+    v.serial = s.roundSerial;
+    if (v.n >= v.order.length) {
+      let p;
+      do { p = this._vipShuffle(VIP_KEYS); } while (prev && p[0] === prev);
+      v.order.push(...p);
+    }
+    v.form = v.order[v.n++];
+    /* önceki form Master Artist idiyse çizim slotları kapanır, içindeki jokerler gider (Master Artist jokeri yoksa) */
+    if (prev === 'masterArtist' && v.form !== 'masterArtist' && !s.jokers.some((j) => j.key === 'masterArtist'))
+      s.jokers = s.jokers.filter((j) => !j.painted);
+    if (v.form === 'baron') gainCoins(s, s.coins * 2);            // form başında coin ×3
+    if (v.form === 'masterArtist') s.canvas = (s.canvas || 0) + 20;
+    (s.roundStartNotes = s.roundStartNotes || []).push(`The VIPs — bu raundun formu: ${JOKER_DEFS[v.form].name}`);
+  },
+  vipsForm() { const s = this.state; return s && s.vips ? s.vips.form : null; },
+});
 /* Tarayıcı: i18n katmanı tanım tablolarını global.* üzerinden okur.
    Top-level const'lar window'a otomatik YAZILMAZ (script-scope binding) —
    bu yüzden JOKER_DEFS vb. burada açıkça window'a verilir. Bu eksikti ve
@@ -14180,7 +15125,7 @@ const Game = {
    bug'ının kök nedeniydi (Grup J, 2026-08). */
 if (typeof window !== 'undefined') {
   Object.assign(window, {
-    Game, SAVE_VERSION, JOKER_DEFS, CONSUMABLES, SPECIAL_TILES, BOSSES, RARITY,
+    Game, SAVE_VERSION, JOKER_DEFS, CONSUMABLES, SPECIAL_TILES, BOSSES, VIP_BOSSES, bossDef, isVipKey, VIP_PROJ, VIP_RECIPE, RARITY,
     UPGRADE_DEFS, MAX_CONSUMABLES, TOTAL_STAGES, PACK_DEFS,
     PACK_CHOICES, CONSUM_SLOT_MAX, TUCCAR_MAX_REFUSE, SPECIAL_RARITY_W, FERMAN_MAX,
     MAGNET_MAX,
@@ -14337,7 +15282,7 @@ if (typeof module !== 'undefined') {
   module.exports = {
     Game, SAVE_VERSION, detectCombo, isCift, isPer, isSirali, getCarpan, computeScore,
     sortPer, sortCift, sortSirali, createDeck, resolveCombo,
-    COLORS, COLOR_TR, JOKER_DEFS, RARITY, BOSSES, FINAL_BOSSES, FINAL_TARGET, ORION_FLOOR, ORION_TURN_MULT, BELT_K, BOSS_TIER,
+    COLORS, COLOR_TR, JOKER_DEFS, RARITY, BOSSES, VIP_BOSSES, bossDef, isVipKey, VIP_CFG, FINAL_BOSSES, FINAL_TARGET, ORION_FLOOR, ORION_TURN_MULT, BELT_K, BOSS_TIER,
     LADY_REFILL_TO, LADY_STAR_MULT, LADY_USES, STAR_SCORE_KEYS, overshootBonus, stageCoinScale,
     COIN_BASE_NORMAL, COIN_BASE_BOSS, NOMELD_PEN_NORMAL, NOMELD_PEN_BOSS,
     CIFT_EXTRA_STEP, BETS, BET_KEYS, KATLA, RUN_MODES,

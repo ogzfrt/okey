@@ -15,6 +15,19 @@
   /* her madde: [etiket, TR başlık, TR açıklama, EN başlık, EN açıklama, ('proto' → betada gizli)] */
   const TUM_NOTLAR = [
     {
+      id: '2026-12-17b', date: { tr: '17 Aralık', en: 'December 17' },
+      items: [
+        ['yeni', 'VIP Grup', 'Dört gizli boss geldi: Baron, Game Master, Lion Chef ve Master Artist. Stage boss\'unun yerine çok nadir çıkarlar ve oyunun en zor raundlarıdır. Yenersen boss\'un adını taşıyan güçlü bir VIP jokeri senin olur. Çizimleri yolda; şimdilik yer tutucu görünümdeler.',
+          'VIP Group', 'Four secret bosses arrived: Baron, Game Master, Lion Chef and Master Artist. They very rarely replace the stage boss and are the hardest rounds in the game. Beat one and a powerful VIP joker named after it is yours. Their art is on the way; for now they use placeholder visuals.'],
+        ['yeni', 'VIP jokerleri', 'VIP jokerine tıkla: Baron\'la yatırım ve rüşvet, Game Master\'la Eskiz ve Proje, Lion Chef\'le gizli tarifler, Master Artist\'le Atölye\'de joker, taş ve değnek çiz. VIP jokeri satılmaz, yedeğe inmez ve kendi yerini getirir.',
+          'VIP jokers', 'Click a VIP joker: invest and bribe with Baron, Sketch and Projects with Game Master, secret recipes with Lion Chef, and draw jokers, tiles and wands in Master Artist\'s Atelier. A VIP joker cannot be sold or benched and brings its own slot.'],
+        ['yeni', 'The VIPs', 'Dört VIP\'i de yenince store\'da çok nadir bir Mythic çıkabilir.',
+          'The VIPs', 'Beat all four VIPs and a very rare Mythic may show up in the store.'],
+        ['yeni', 'Trainer\'da VIP', 'Trainer\'ın boss testinde VIP Grup katmanı ve joker seçicide VIP jokerleri var: dördünü de deneyebilirsin.',
+          'VIP in Trainer', 'Trainer\'s boss test has a VIP Group tier and the joker picker lists the VIP jokers, so you can try all four.'],
+      ],
+    },
+    {
       id: '2026-12-17', date: { tr: '17 Aralık', en: 'December 17' },
       items: [
         ['yeni', 'Yeni sesler', 'Oyunun bütün sesleri yenilendi: taş çekmeden coin\'e, boss\'tan mini oyunlara her olayın kendi retro sesi var. Kozmik, Kumarhane ve Lanetli Boyut\'un her birinin kendi ses teması var.',

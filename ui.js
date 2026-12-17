@@ -1969,6 +1969,26 @@
       }
       return d;
     }
+    /* VIP Grup — Master Artist: boş tuval (sayı ve renk silinmiş; çizimi gelene kadar boş taş yüzü) */
+    if (tile.vipBlank) {
+      d.className = 'tile vip-blank';
+      d.dataset.id = tile.id;
+      d.innerHTML = '';
+      attachTip(d, { name: t('vipBlankName'), rarityText: t('bossMarkTag'), desc: t('vipBlankDesc') }, {});
+      if (interactive) {
+        if (selection.has(tile.id)) d.classList.add('selected');
+        if (Game.vipCanRestore && Game.vipCanRestore()) d.classList.add('vip-restorable');
+        d.addEventListener('click', () => {
+          if (Game.vipCanRestore && Game.vipCanRestore()) {
+            const r = Game.vipRestoreBlank(tile.id);
+            if (r.ok) { SFX.tick(); render(); return; }
+          }
+          onTileClick(tile.id);
+        });
+        enableDrag(d, tile);
+      }
+      return d;
+    }
     d.className = `tile ${tile.color}`;
     if (Game.isOkeyTile(tile)) d.classList.add('okey');
     if (tile.pinkyOkey) d.classList.add('pinky-okey');    // P31 · Grup C — Pinky Warrior
@@ -2021,7 +2041,10 @@
        taşın dikili olduğunu göremediği için joker tamamen işlevsiz
        görünüyordu (Zombie'nin Playtest 10'daki hikâyesinin aynısı). */
     /* kullanıcı 2026-12-03 — joker ve boss varyantı aynı görünür (sınıf ortak), ipucu ayrı */
-    const bossMark = tile.bossSewn ? { c: 'sewn', k: 'bossSewn' }
+    const bossMark = tile.vipLock ? { c: 'sewn', k: 'vipLock' }   // VIP Grup — Baron: Likidite Krizi
+      : tile.vipBurnt != null ? { c: 'vburnt', k: 'vipBurnt' }   // Lion Chef: yanık
+      : tile.vipCook != null ? { c: 'vcook', k: 'vipCook' }   // Lion Chef: pişiyor
+      : tile.bossSewn ? { c: 'sewn', k: 'bossSewn' }
       : tile.sewn ? { c: 'sewn', k: 'sewnTile' }   // JOKER dikişi (ödül)
       : tile.bossInfected ? { c: 'inf', k: 'bossInfected' }
       : tile.infected ? { c: 'inf', k: 'zombieTile' }   // JOKER enfeksiyonu (ödül)
@@ -2395,7 +2418,7 @@
   }
   function lnNodeDesc(type, m) {
     if (type === 'boss') {
-      const b = m && m.boss ? BOSSES.find((x) => x.key === m.boss) : null;
+      const b = m && m.boss ? bossDef(m.boss) : null;
       return m && m.final ? t('pmFinalDesc') : (b ? T.bossDesc(b.key, b.desc) : '');
     }
     if (type === 'elit') return t('ln_elitDesc', Math.round((CURSE.eliteMult - 1) * 100));
@@ -2485,7 +2508,7 @@
           : `<div class="mc-art ${JOKER_ART.has(m.boss) ? 'art-joker jk-' + m.boss : 'blank'}"></div>`)
         : `<div class="mc-art pi-card c-${type}"></div>`;   // durak kartı: raund deste arkası, öbürleri aynı çerçevede amblemli
       c.innerHTML = `<button class="mc-select mc-play">${t('mcSelect')}</button>`
-        + `<div class="mc-pill">${type === 'boss' && !m.final && m.boss ? T.bossName(m.boss, (BOSSES.find((x) => x.key === m.boss) || {}).name || '') : lnNodeName(type, m)}</div>`
+        + `<div class="mc-pill">${type === 'boss' && !m.final && m.boss ? T.bossName(m.boss, (bossDef(m.boss) || {}).name || '') : lnNodeName(type, m)}</div>`
         + art + `<div class="mc-cond"><span>${lnHtml(lnNodeDesc(type, m))}</span></div>`   // tek parça: flex sütunu <b>'leri ayrı satıra bölmesin
         + (isRound ? `<div class="mc-target"><div class="mc-t-lbl">${t('mcScoreAtLeast')}</div><div class="mc-t-val">${tgt} <span class="mc-unit">${t('mcPts')}</span></div></div>` : '');
       c.querySelector('.mc-select').addEventListener('click', () => pickNode(f));
@@ -2626,7 +2649,7 @@
     bar.appendChild(line('tmb-head', tag, fb));
 
     // boss seçici
-    const bsel = mkSel('trBossSel', BOSSES.map(b => [b.key, T.bossName(b.key, b.name)]), s.boss?.key);
+    const bsel = mkSel('trBossSel', BOSSES.concat(VIP_BOSSES).map(b => [b.key, T.bossName(b.key, b.name)]), s.boss?.key);   // VIP Grup: trainer'da VIP'yi zorla
     bsel.addEventListener('change', () => { Game.setBoss(bsel.value); renderMap(); });
     const bossLine = lanetli ? line('tmb-wide tmb-split', mkLbl(t('trBarBoss'), bsel)) : line('tmb-wide', mkLbl(t('trBarBoss'), bsel, go));
     bar.appendChild(bossLine);
@@ -3331,6 +3354,7 @@
     if (j.key === 'orion' && !opts.backup && Game.beltOptions && Game._orionJokerOn() && Game.beltOptions().length)
       left = { lbl: t('abBelt'), fn: () => showBeltPicker() };
     else if (has('fuzyon')) left = { lbl: t('abUse'), fn: () => pickFuzyon(j.id) };
+    else if (!opts.backup && vipKeyOf(j)) left = { lbl: t('abUse'), fn: () => { SFX.jokerUse(); showVipMenu(j); } };   // VIP Grup — elle güçler
     else if (opts.backup) left = { lbl: t('abToMain'), fn: () => moveBackupToMain(j) };
     else if (!opts.backup && s && s.status === 'playing' && !storeOpen() && curScreen() === 'game') {
       /* P58 (kullanıcı raporu 2026-10-02) — FÜZYONLU KARTTA ELLE KULLANILAN
@@ -6023,6 +6047,245 @@
 
   /* Zaman Kumu: sahip olunan jokerlerden biri seçilir */
   /* LANETLİ BOYUT — Kukla Ustası: bu raund hangi joker ×3 (o joker 2 raund yaşlanır) */
+  /* ==========================================================================
+     VIP GRUP — elle güçlerin pencereleri (Baron, Game Master, Lion Chef,
+     Master Artist) ve raund başı Proje seçimi. Pencere kalıbı Kan Sözleşmesi
+     ile aynı (pk-ov / pk-card); çizimler gelene kadar seçenekler yazılı kart.
+     ========================================================================== */
+  const VIP_JOKER_KEYS = ['baron', 'gameMaster', 'lionChef', 'masterArtist'];
+  /* The VIPs kartı bu raund hangi formdaysa onun penceresi açılır */
+  function vipKeyOf(j) {
+    if (!j) return null;
+    if (VIP_JOKER_KEYS.includes(j.key)) return j.key;
+    if (j.key === 'theVips' && Game.state.vips && Game.state.vips.form) return Game.state.vips.form;
+    return null;
+  }
+  function vipDone(res, okMsg) {
+    if (!res || !res.ok) { if (res && res.error) toast(T.ev ? T.ev(res.error) : res.error, false); return false; }
+    SFX.jokerUse();
+    if (okMsg) toast(okMsg, true);
+    render();
+    return true;
+  }
+  /* genel seçim penceresi: cards = [{ tag, cost, off, why, fn, cls }] */
+  function vipDialog(title, sub, cards, opts = {}) {
+    document.getElementById('vipOv')?.remove();
+    const ov = document.createElement('div');
+    ov.id = 'vipOv';
+    ov.className = 'pk-ov tone-violet altar-ov vip-ov';
+    ov.innerHTML = `<div class="pk-box"><div class="pk-title">${title}</div>`
+      + (sub ? `<div class="pk-sub-title">${sub}</div>` : '')
+      + `<div class="pk-body pk-choice vip-cards"></div>`
+      + (opts.noClose ? '' : `<div class="pk-foot"><button class="ep-btn ep-blue altar-close">${t('cancel')}</button></div>`)
+      + `</div>`;
+    const body = ov.querySelector('.vip-cards');
+    for (const c of cards) {
+      const b = document.createElement('button');
+      b.className = 'pk-card altar-card vip-card' + (c.cls ? ' ' + c.cls : '') + (c.off ? ' off' : '');
+      b.innerHTML = `<div class="ac-tag">${c.tag}</div>` + (c.cost ? `<div class="ac-cost">${c.cost}</div>` : '')
+        + (c.off && c.why ? `<div class="ac-cost vip-why">${c.why}</div>` : '');
+      if (!c.off) b.addEventListener('click', () => { if (!c.keep) ov.remove(); c.fn(); });
+      body.appendChild(b);
+    }
+    ov.querySelector('.altar-close')?.addEventListener('click', () => ov.remove());
+    document.body.appendChild(ov);
+    return ov;
+  }
+  function vipSelectedIds() {
+    const s = Game.state;
+    return [...selection].filter((id) => s.hand.some((x) => x.id === id));
+  }
+
+  function showVipMenu(j) {
+    const key = vipKeyOf(j);
+    const s = Game.state;
+    if (!Game._vipPow(key)) { toast(t('vipMuted'), false); return; }   // boss bu raund jokeri susturdu: güç kullanılamaz
+    const name = T.name(j);
+    if (key === 'baron') {
+      const inv = Game.vipInvestInfo();
+      const br = Game.baronBribeInfo();
+      vipDialog(name, t('vipBaronSub', s.coins), [
+        { tag: t('vipInvest'), cost: t('vipInvestCost', inv ? inv.left : 0), off: !inv || !inv.left || !inv.list.length,
+          why: !inv || !inv.list.length ? t('vipInvestNone') : t('vipInvestUsed'), fn: () => showBaronInvest() },
+        { tag: t('vipBribe'), cost: t('vipBribeCost', br ? br.cost : 0), off: !br || !br.ok, why: br && br.why ? T.ev(br.why) : '',
+          fn: () => vipDone(Game.baronBribe(), t('vipBribeDone')) },
+      ]);
+    } else if (key === 'gameMaster') {
+      const left = Game.gmSketchLeft();
+      const ids = vipSelectedIds();
+      const g = s.gm && s.gm.serial === s.roundSerial ? s.gm : null;
+      vipDialog(name, t('vipGmSub', left), [
+        { tag: t('vipSketch'), cost: t('vipSketchCost', left), off: !left || ids.length !== 1,
+          why: !left ? t('vipSketchNone') : t('vipSketchSel'), fn: () => showGmSketch(ids[0]) },
+        { tag: t('vipNewProject'), cost: t('vipNewProjectCost'), off: !g || g.newUsed || g.opened || g.pick.includes('kuralDisi'),
+          why: t('vipNewProjectNo'), fn: () => { if (vipDone(Game.gmNewProject())) showGmProjects(); } },
+      ]);
+    } else if (key === 'lionChef') {
+      const left = Game.chefRecipesLeft();
+      const ids = vipSelectedIds();
+      const R = window.VIP_RECIPE || {};
+      vipDialog(name, t('vipChefSub', left, ids.length), Object.keys(R).map((rk) => ({
+        tag: T.ev(R[rk].tr), cost: `${T.ev(R[rk].need)} → ${T.ev(R[rk].desc)}`, off: !left || !ids.length,
+        why: !left ? t('vipChefNone') : t('vipChefSel'),
+        fn: () => { const r = Game.chefCook(rk, ids); if (vipDone(r, r && r.note ? T.ev(r.note) : '')) selection.clear(); },
+      })));
+    } else if (key === 'masterArtist') {
+      showAtelier('jokers');
+    }
+  }
+
+  /* BARON — Yatırım: jokeri çizimiyle seç, seviye ve maliyet ipucunda */
+  function showBaronInvest() {
+    const inv = Game.vipInvestInfo();
+    if (!inv) return;
+    const ov = jokerPickShell(t('vipInvest'), t('vipInvestSub', inv.coins));
+    const row = ov.querySelector('.fz-row');
+    for (const x of inv.list) {
+      const j = Game.state.jokers.find((y) => y.id === x.id);
+      const b = jokerPickOpt(j, () => {
+        ov.remove();
+        const r = Game.baronInvest(x.id);
+        vipDone(r, r && r.ok ? t('vipInvestDone', T.name(j), r.k) : '');
+      });
+      const lab = document.createElement('div');
+      lab.className = 'vip-inv-lv';
+      lab.textContent = x.next ? `×${x.k} → ×${x.next.k} · ${x.next.cost}` : `×${x.k}`;
+      b.appendChild(lab);
+      if (!x.next || x.next.cost > inv.coins) b.classList.add('off');
+      row.appendChild(b);
+    }
+    document.body.appendChild(ov);
+  }
+
+  /* GAME MASTER — Eskiz: seçili taşın yeni sayısı ve rengi */
+  function showGmSketch(id) {
+    const s = Game.state;
+    const tile = s.hand.find((x) => x.id === id);
+    if (!tile) return;
+    document.getElementById('vipOv')?.remove();
+    const ov = document.createElement('div');
+    ov.id = 'vipOv';
+    ov.className = 'pk-ov tone-violet altar-ov vip-ov';
+    let color = tile.color, num = tile.number;
+    ov.innerHTML = `<div class="pk-box"><div class="pk-title">${t('vipSketch')}</div><div class="pk-sub-title">${t('vipSketchHow')}</div>`
+      + `<div class="vip-sk-colors"></div><div class="vip-sk-nums"></div><div class="vip-sk-prev"></div>`
+      + `<div class="pk-foot"><button class="ep-btn ep-green vip-ok">${t('vipApply')}</button><button class="ep-btn ep-blue altar-close">${t('cancel')}</button></div></div>`;
+    const cBox = ov.querySelector('.vip-sk-colors'), nBox = ov.querySelector('.vip-sk-nums'), prev = ov.querySelector('.vip-sk-prev');
+    const draw = () => {
+      cBox.innerHTML = ''; nBox.innerHTML = ''; prev.innerHTML = '';
+      for (const c of ['red', 'blue', 'yellow', 'black']) {
+        const b = document.createElement('button');
+        b.className = `vip-sk-c ${c}` + (c === color ? ' on' : '');
+        b.textContent = T.color(c);
+        b.addEventListener('click', () => { color = c; draw(); });
+        cBox.appendChild(b);
+      }
+      for (let n = 1; n <= 13; n++) {
+        const b = document.createElement('button');
+        b.className = 'vip-sk-n' + (n === num ? ' on' : '');
+        b.textContent = n;
+        b.addEventListener('click', () => { num = n; draw(); });
+        nBox.appendChild(b);
+      }
+      prev.appendChild(tileEl(tile, false));
+      prev.insertAdjacentHTML('beforeend', '<span class="vip-arrow">→</span>');
+      prev.appendChild(tileEl({ id: -2, color, number: num }, false));
+    };
+    draw();
+    ov.querySelector('.vip-ok').addEventListener('click', () => { ov.remove(); vipDone(Game.gmSketch(id, num, color)); });
+    ov.querySelector('.altar-close').addEventListener('click', () => ov.remove());
+    document.body.appendChild(ov);
+  }
+
+  /* GAME MASTER — raund başında Proje seçimi (kapatılamaz; seçmeden oynanmaz) */
+  function showGmProjects() {
+    const s = Game.state, g = s.gm;
+    if (!g || document.getElementById('vipOv')) return;
+    const P = window.VIP_PROJ || {};
+    const need = g.need - g.pick.length;
+    vipDialog(t('vipProjTitle'), t('vipProjSub', need), g.offers.filter((k) => !g.pick.includes(k)).map((k) => ({
+      tag: T.ev(P[k].tr), cost: T.ev(P[k].desc), cls: k === 'kuralDisi' ? 'vip-kd' : '',
+      fn: () => { vipDone(Game.gmPick(k)); if (Game.gmNeedsPick()) showGmProjects(); },
+    })), { noClose: true });
+  }
+  function checkGmProjects() {
+    if (Game.gmNeedsPick && Game.gmNeedsPick() && curScreen() === 'game' && !document.getElementById('vipOv')) showGmProjects();
+  }
+
+  /* MASTER ARTIST — Atölye: sekmeler Jokerler / Taşlar / Değnekler; yalnız koleksiyonda keşfedilmiş içerik */
+  /* yalnız koleksiyonda keşfedilmiş joker çizilir (Trainer'da hepsi — deneme için) */
+  function artSeen(kind, key) {
+    if (kind !== 'joker' || Game.trainerMode) return true;
+    return Disc.known('joker', JOKER_DEFS[key] || { key });   // koleksiyonun keşif kaydı (Ayarlar › koleksiyon görünümü dahil)
+  }
+  function showAtelier(tab) {
+    const cat = Game.artCatalog();
+    if (!cat) return;
+    const s = Game.state;
+    document.getElementById('vipOv')?.remove();
+    const ov = document.createElement('div');
+    ov.id = 'vipOv';
+    ov.className = 'pk-ov tone-violet altar-ov vip-ov vip-atelier';
+    ov.innerHTML = `<div class="pk-box"><div class="pk-title">${t('vipAtelier')}</div>`
+      + `<div class="pk-sub-title">${t('vipCanvas', cat.canvas)}</div>`
+      + `<div class="vip-tabs"><button data-t="jokers">${t('vipTabJokers')}</button><button data-t="tiles">${t('vipTabTiles')}</button><button data-t="wands">${t('vipTabWands')}</button></div>`
+      + `<div class="vip-at-body"></div>`
+      + `<div class="pk-foot"><button class="ep-btn ep-blue altar-close">${t('close')}</button></div></div>`;
+    ov.querySelectorAll('.vip-tabs button').forEach((b) => {
+      if (b.dataset.t === tab) b.classList.add('on');
+      b.addEventListener('click', () => { ov.remove(); showAtelier(b.dataset.t); });
+    });
+    const body = ov.querySelector('.vip-at-body');
+    const draw = (spec, okMsg) => { const r = Game.artDraw(spec); if (vipDone(r, okMsg)) { ov.remove(); showAtelier(tab); } };
+    const item = (label, cost, onClick, art) => {
+      const b = document.createElement('button');
+      b.className = 'vip-at-item' + (cost > cat.canvas ? ' off' : '');
+      b.innerHTML = (art || `<span class="vip-at-name">${label}</span>`) + `<span class="vip-at-cost">${cost}</span>`;
+      if (art) attachTip(b, { name: label, desc: t('vipCanvasCost', cost) }, {});
+      if (cost <= cat.canvas) b.addEventListener('click', onClick);
+      body.appendChild(b);
+    };
+    if (tab === 'jokers') {
+      const painted = s.jokers.filter((j) => j.painted).length;
+      body.insertAdjacentHTML('beforeend', `<div class="vip-at-note">${t('vipPaintSlots', painted)}</div>`);
+      for (const x of cat.jokers.filter((x) => artSeen('joker', x.key)).sort((a, b) => a.cost - b.cost)) {
+        const art = JOKER_ART.has(x.key) ? `<span class="vip-at-art jk-${x.key}"></span>` : null;
+        item(T.name({ key: x.key, name: x.name }), x.cost, () => draw({ type: 'joker', key: x.key }, t('vipDrawn', T.name({ key: x.key, name: x.name }))), art);
+      }
+    } else if (tab === 'tiles') {
+      const inRound = s.status === 'playing';
+      body.insertAdjacentHTML('beforeend', `<div class="vip-at-note">${t(inRound ? 'vipTileNote' : 'vipTileNoteOut')}</div>`);
+      let color = 'red', num = 13;
+      const pickRow = document.createElement('div');
+      pickRow.className = 'vip-at-pick';
+      const redraw = () => {
+        pickRow.innerHTML = '';
+        for (const c of ['red', 'blue', 'yellow', 'black']) {
+          const b = document.createElement('button');
+          b.className = `vip-sk-c ${c}` + (c === color ? ' on' : ''); b.textContent = T.color(c);
+          b.addEventListener('click', () => { color = c; redraw(); }); pickRow.appendChild(b);
+        }
+        const sel = document.createElement('select');
+        for (let n = 1; n <= 13; n++) sel.insertAdjacentHTML('beforeend', `<option ${n === num ? 'selected' : ''}>${n}</option>`);
+        sel.addEventListener('change', () => { num = +sel.value; });
+        pickRow.appendChild(sel);
+      };
+      redraw();
+      body.appendChild(pickRow);
+      if (inRound) {
+        item(t('vipDrawTile'), cat.tile, () => draw({ type: 'tile', color, number: num }));
+        item(t('vipDrawOkey'), cat.okey, () => draw({ type: 'okey' }));
+      }
+      for (const x of cat.specials.filter((x) => artSeen('special', x.key)).sort((a, b) => a.cost - b.cost))
+        item(x.name, x.cost, () => draw({ type: 'special', kind: x.key, color, number: num }));
+    } else {
+      for (const x of cat.wands.filter((x) => artSeen('wand', x.key)).sort((a, b) => a.cost - b.cost))
+        item(T.consumName(x.key, x.name), x.cost, () => draw({ type: 'wand', key: x.key }));
+    }
+    ov.querySelector('.altar-close').addEventListener('click', () => ov.remove());
+    document.body.appendChild(ov);
+  }
+
   function showKuklaPick() {
     const s = Game.state;
     const all = s.jokers.filter((j) => j.key !== 'kuklaUstasi');
@@ -6263,7 +6526,8 @@
       b.type = 'button';
       b.className = `kb kb-${k}` + (it.mark === '✓' ? ' ok' : it.mark === '✗' ? ' fail' : '') + (it.cheat ? ' kb-act' : '') + (KB_ICO_TOP.has(art) ? ' kb-icotop' : '');
       b.dataset.k = k;
-      b.innerHTML = `<span class="kb-frame"></span><span class="kb-ico kb-art" style="--kb-art:url('assets/game/badges/${art}.svg')"></span><span class="kb-ring"></span>`
+      /* çizimi henüz gelmemiş rozet (VIP Grup) simgesiz durur — uydurma simge yok */
+      b.innerHTML = `<span class="kb-frame"></span>` + (art ? `<span class="kb-ico kb-art" style="--kb-art:url('assets/game/badges/${art}.svg')"></span>` : '') + `<span class="kb-ring"></span>`
         + (it.mark !== undefined && it.mark !== '' ? `<span class="kb-mark">${it.mark}</span>` : '')
         + `<span class="kb-txt">${it.txt}</span>`;
       if (kbSeen.get(k) !== sig) { b.classList.add('kb-pulse'); kbSeen.set(k, sig); }
@@ -6288,6 +6552,7 @@
     const n = [];
     const k = s.boss.key;
     if (k === 'kelebek' && s.bossBan) n.push({ k: 'kelebek', txt: t('bossBanExtra', T.typeName(s.bossBan)) });
+    if (s.boss.vip && Game.vipStatus) { const v = Game.vipStatus(); if (v) n.push({ k: 'vip', txt: `${T.ev(v.name)}: ${T.ev(v.text)}` }); }   // VIP Grup — bu turun krizi / kısıtı
     if (k === 'aynaKral' && (s.bossMirrorDebt || 0) > 0) n.push({ k: 'ayna', txt: t('bossMirrorExtra', s.bossMirrorDebt), mark: s.bossMirrorDebt });
     if (k === 'corporates' && s.corpTask)
       /* P81 — canlı ilerleme: "en iyi tur 1/3 · toplam 2/6" */
@@ -6419,6 +6684,7 @@
   }
 
   function render() {
+    setTimeout(checkGmProjects, 0);   // VIP Grup — Game Master: raund başı Proje seçimi
     setTimeout(lbRot, 30);
     renderBags();
     renderCurse();
@@ -8979,6 +9245,8 @@
 
   function startNewRun(mode, seed) { withSplash(() => startNewRunNow(mode, seed)); }   // P118 — giriş splash'i
   function startNewRunNow(mode, seed) {
+    /* VIP Grup — The VIPs: dört farklı VIP boss'u yenildiyse store havuzuna açılır */
+    try { const bk = LStats.read().bossKeys || {}; Game.vipsUnlocked = VIP_BOSSES.every((b) => bk[b.key]); } catch (e) { Game.vipsUnlocked = false; }
     if (BETA && loadSave()) betaHook('runAbandoned', { mode: mode || 'base' });
     clearSave();
     Game.newRun(mode, { finalPool: finalJokers(), seed });   // P114 — seed boşsa motor yenisini üretir
@@ -13306,7 +13574,7 @@
      DMC "Void" tarzı sandbox. Girişte joker/tüketilebilir/coin/el seçimi;
      haritada boss seçici + opsiyonel store filtresi. Kayıt alınmaz. */
 
-  const RARITY_ORDER = ['common', 'rare', 'epic', 'legendary', 'mythic', 'final'];
+  const RARITY_ORDER = ['common', 'rare', 'epic', 'legendary', 'mythic', 'final', 'vip'];   // VIP Grup: trainer'da VIP jokerleri de seçilebilir
 
   // Rarity gruplu, tıkla-seç joker ızgarası (kurulum + store filtresi ortak)
   /* P54 (kullanıcı isteği 2026-09-29: "trainer'da jokerleri koleksiyondaki
@@ -13370,7 +13638,7 @@
      .tr-acts .btn.primary (başlat) / .btn.ghost (vazgeç). */
   const trPrefs = { tab: 'run', boss: null, jokers: new Set(), consums: new Set(), specials: new Set(), opts: null };
   let lastBossTest = null;
-  const TR_TIER_LBL = { 1: 'trTier1', 2: 'trTier2', 3: 'trTier3', 4: 'trTierF' };
+  const TR_TIER_LBL = { 1: 'trTier1', 2: 'trTier2', 3: 'trTier3', 4: 'trTierF', 5: 'trTierVip' };
 
   function showTrainerSetup(o = {}) {
     document.getElementById('trainerSetup')?.remove();
@@ -13405,11 +13673,11 @@
     bossSec.className = 'tr-sec tr-boss-only';
     const bh = document.createElement('h3');
     bossSec.appendChild(bh);
-    const allBosses = BOSSES.concat(Object.values(typeof FINAL_BOSSES !== 'undefined' ? FINAL_BOSSES : {}));
+    const allBosses = BOSSES.concat(VIP_BOSSES, Object.values(typeof FINAL_BOSSES !== 'undefined' ? FINAL_BOSSES : {}));
     if (!trPrefs.boss || !allBosses.some(b => b.key === trPrefs.boss)) trPrefs.boss = allBosses[0].key;
-    const tierOf = (b) => (b.final ? 4 : (BOSS_TIER[b.key] || 2));
+    const tierOf = (b) => (b.final ? 4 : b.vip ? 5 : (BOSS_TIER[b.key] || 2));
     const bossBtns = [];
-    for (const tier of [1, 2, 3, 4]) {
+    for (const tier of [1, 2, 3, 4, 5]) {
       const list = allBosses.filter(b => tierOf(b) === tier);
       if (!list.length) continue;
       const lab = document.createElement('div');

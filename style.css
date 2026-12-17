@@ -13040,3 +13040,39 @@ html[data-theme="boss"][data-boss-ui="corporates"] #gameScreen #corpScreen:not([
 .path-map .pm-node.s-closed .pm-card { width: 18px; height: 25px; }
 .path-map .pm-node.t-raund, .path-map .pm-node.t-start { background: #24102F; border-color: #9FD9B0; }
 .path-map .pm-node .pm-ico { align-items: center; justify-content: center; width: 100%; height: 100%; }
+
+/* ==========================================================================
+   VIP GRUP — taş durumları ve elle güç pencereleri. Çizimler (boş tuval,
+   pişen / yanık taş, VIP kartları) gelene kadar yer tutucu görünüm; çizim
+   gelince bu kurallar silinir (kural: eskiyi sil).
+   ========================================================================== */
+.tile.vip-blank { background: #F4EFE3; border: 2px dashed #B8AE98; box-shadow: none; }
+.tile.vip-blank.vip-restorable { border-color: #73458D; box-shadow: 0 0 0 2px rgba(115,69,141,.35); cursor: pointer; }
+.tile.bm-vcook { box-shadow: 0 0 0 2.5px #E67E22, 0 0 12px rgba(230,126,34,.55); }
+.tile.bm-vburnt { box-shadow: 0 0 0 2.5px #3B2A22; filter: sepia(.6) brightness(.72); }
+.vip-ov .pk-box { max-width: 860px; }
+.vip-cards { flex-wrap: wrap; gap: 14px; }
+.vip-ov button.pk-card.vip-card { width: 230px; min-height: 120px; font-family: inherit; }
+.vip-card .ac-tag { font-weight: bold; font-size: 16px; }
+.vip-card .ac-cost { font-size: 13px; line-height: 1.35; text-align: center; }
+.vip-card.off { opacity: .45; cursor: not-allowed; }
+.vip-card.off:hover { transform: none; box-shadow: none; }
+.vip-card.vip-kd { border-top-color: #C0392B; }
+.vip-why { color: #8E2B2B; }
+.vip-sk-colors, .vip-sk-nums, .vip-at-pick { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 8px 0; }
+.vip-sk-c, .vip-sk-n, .vip-tabs button, .vip-at-pick select { font-family: inherit; font-size: 14px; padding: 6px 10px; border-radius: 6px;
+  border: 2px solid #C9BFA8; background: #FFF8E8; cursor: pointer; }
+.vip-sk-c.on, .vip-sk-n.on, .vip-tabs button.on { border-color: #73458D; background: #EADCF2; }
+.vip-sk-c.red { color: #C0392B; } .vip-sk-c.blue { color: #2471A3; } .vip-sk-c.yellow { color: #B7950B; } .vip-sk-c.black { color: #222; }
+.vip-sk-prev { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 10px 0; }
+.vip-arrow { font-size: 22px; }
+.vip-tabs { display: flex; gap: 8px; justify-content: center; margin: 6px 0 10px; }
+.vip-at-body { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; max-height: 52vh; overflow-y: auto; padding: 4px; }
+.vip-at-note { width: 100%; text-align: center; font-size: 13px; opacity: .8; }
+.vip-at-item { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 96px; padding: 6px;
+  font-family: inherit; border: 2px solid #C9BFA8; border-radius: 8px; background: #FFF8E8; cursor: pointer; }
+.vip-at-item.off { opacity: .4; cursor: not-allowed; }
+.vip-at-cost { font-size: 13px; font-weight: bold; color: #73458D; }
+.vip-at-art { width: 61px; height: 83px; display: block; background: var(--jk-art) no-repeat center / 100% 100%; }
+.vip-inv-lv { font-size: 12px; text-align: center; margin-top: 4px; font-weight: bold; }
+.fz-opt.off { opacity: .45; }
