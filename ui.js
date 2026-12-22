@@ -6231,22 +6231,24 @@
       const inRound = s.status === 'playing';
       body.insertAdjacentHTML('beforeend', `<div class="vip-at-note">${t(inRound ? 'vipTileNote' : 'vipTileNoteOut')}</div>`);
       let color = 'red', num = 13;
-      const pickRow = document.createElement('div');
-      pickRow.className = 'vip-at-pick';
+      /* renk ve sayı Eskiz penceresindeki düğmelerle seçilir */
+      const cRow = document.createElement('div'), nRow = document.createElement('div');
+      cRow.className = 'vip-sk-colors'; nRow.className = 'vip-sk-nums';
       const redraw = () => {
-        pickRow.innerHTML = '';
+        cRow.innerHTML = ''; nRow.innerHTML = '';
         for (const c of ['red', 'blue', 'yellow', 'black']) {
           const b = document.createElement('button');
           b.className = `vip-sk-c ${c}` + (c === color ? ' on' : ''); b.textContent = T.color(c);
-          b.addEventListener('click', () => { color = c; redraw(); }); pickRow.appendChild(b);
+          b.addEventListener('click', () => { color = c; redraw(); }); cRow.appendChild(b);
         }
-        const sel = document.createElement('select');
-        for (let n = 1; n <= 13; n++) sel.insertAdjacentHTML('beforeend', `<option ${n === num ? 'selected' : ''}>${n}</option>`);
-        sel.addEventListener('change', () => { num = +sel.value; });
-        pickRow.appendChild(sel);
+        for (let n = 1; n <= 13; n++) {
+          const b = document.createElement('button');
+          b.className = 'vip-sk-n' + (n === num ? ' on' : ''); b.textContent = n;
+          b.addEventListener('click', () => { num = n; redraw(); }); nRow.appendChild(b);
+        }
       };
       redraw();
-      body.appendChild(pickRow);
+      body.append(cRow, nRow);
       if (inRound) {
         item(t('vipDrawTile'), cat.tile, () => draw({ type: 'tile', color, number: num }));
         item(t('vipDrawOkey'), cat.okey, () => draw({ type: 'okey' }));
@@ -6277,22 +6279,13 @@
     }
     document.body.appendChild(ov);
   }
-  /* Kan Sözleşmesi: iki imza */
+  /* Kan Sözleşmesi: iki imza (VIP pencereleriyle aynı kart kalıbı) */
   function showPactPick(index, def) {
-    const ov = document.createElement('div');
-    ov.id = 'pactOv';
-    ov.className = 'pk-ov tone-violet altar-ov';
-    ov.innerHTML = `<div class="pk-box"><div class="pk-title">${T.consumName(def.key, def.name)}</div>`
-      + `<div class="pk-sub-title">${t('pactSub')}</div><div class="pk-body pk-choice">`
-      + `<button class="pk-card altar-card" data-c="easy"><div class="ac-tag">${t('pactEasy')}</div><div class="ac-cost">${t('pactEasyDesc')}</div></button>`
-      + `<button class="pk-card altar-card ac-perm" data-c="hard"><div class="ac-tag">${t('pactHard')}</div><div class="ac-cost">${t('pactHardDesc')}</div></button>`
-      + `</div><div class="pk-foot"><button class="ep-btn ep-blue altar-close">${t('cancel')}</button></div></div>`;
-    ov.querySelectorAll('[data-c]').forEach((c) => c.addEventListener('click', () => {
-      ov.remove();
-      finishConsum(Game.useConsumable(index, { choice: c.dataset.c }));
-    }));
-    ov.querySelector('.altar-close').addEventListener('click', () => ov.remove());
-    document.body.appendChild(ov);
+    const sign = (choice) => () => finishConsum(Game.useConsumable(index, { choice }));
+    vipDialog(T.consumName(def.key, def.name), t('pactSub'), [
+      { tag: t('pactEasy'), cost: t('pactEasyDesc'), fn: sign('easy') },
+      { tag: t('pactHard'), cost: t('pactHardDesc'), fn: sign('hard') },
+    ]);
   }
   /* 2026-11-28 (kullanıcı: "joker seçen pencerelerde jokerleri çizimleriyle görelim") — joker hedefli seçimler
      (Zaman Kumu, Klon Şişesi, Ruh Aynası, Kukla Ustası) Füzyon seçicisinin kalıbında: seçenek jokerin KENDİSİ
@@ -14250,7 +14243,7 @@
   else { showScreen('menu'); bootSplash(); }
 
   /* test kancaları (Playwright otomasyonu) — prototip aşamasında açık */
-  if (!BETA) window.__test = { PFX,   // P126 — efekt katmanı (testler)
+  if (!BETA) window.__test = { showPactPick, showVipMenu, showGmSketch, showGmProjects, showAtelier, PFX,   // P126 — efekt katmanı (testler)
     disc: Disc, pickBuyDest, fuzyonMenu, showUseChooser, render, renderStore, openStore, showUpgradeScene, showScreen, startNewRun, LStats, showSettings, showBeltPicker, TUT,
     showRoundEnd, showRunComplete, showPilePopup, fitLabels: fitActionLabels,
     pickOkeySlot,   // okey yerleşim penceresi (görsel test)

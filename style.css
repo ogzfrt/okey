@@ -13056,8 +13056,8 @@ html[data-theme="boss"][data-boss-ui="corporates"] #gameScreen #corpScreen:not([
 .vip-card.off:hover { transform: none; box-shadow: none; }
 .vip-card.vip-kd { border-top-color: #C0392B; }
 .vip-why { color: #8E2B2B; }
-.vip-sk-colors, .vip-sk-nums, .vip-at-pick { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 8px 0; }
-.vip-sk-c, .vip-sk-n, .vip-tabs button, .vip-at-pick select { font-family: inherit; font-size: 14px; padding: 6px 10px; border-radius: 6px;
+.vip-sk-colors, .vip-sk-nums { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 8px 0; }
+.vip-sk-c, .vip-sk-n, .vip-tabs button { font-family: inherit; font-size: 14px; padding: 6px 10px; border-radius: 6px;
   border: 2px solid #C9BFA8; background: #FFF8E8; cursor: pointer; }
 .vip-sk-c.on, .vip-sk-n.on, .vip-tabs button.on { border-color: #73458D; background: #EADCF2; }
 .vip-sk-c.red { color: #C0392B; } .vip-sk-c.blue { color: #2471A3; } .vip-sk-c.yellow { color: #B7950B; } .vip-sk-c.black { color: #222; }
@@ -13065,6 +13065,7 @@ html[data-theme="boss"][data-boss-ui="corporates"] #gameScreen #corpScreen:not([
 .vip-arrow { font-size: 22px; }
 .vip-tabs { display: flex; gap: 8px; justify-content: center; margin: 6px 0 10px; }
 .vip-at-body { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; max-height: 52vh; overflow-y: auto; padding: 4px; }
+.vip-at-body :is(.vip-sk-colors, .vip-sk-nums) { width: 100%; margin: 0; }
 .vip-at-note { width: 100%; text-align: center; font-size: 13px; opacity: .8; }
 .vip-at-item { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 96px; padding: 6px;
   font-family: inherit; border: 2px solid #C9BFA8; border-radius: 8px; background: #FFF8E8; cursor: pointer; }
