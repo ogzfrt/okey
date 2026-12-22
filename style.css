@@ -2982,7 +2982,6 @@ body.menu-open #app {
    içinde jenerik bir sembol değil TAŞIN KENDİSİ durur — oyuncu neyi
    alacağını ıstakada göreceği hâliyle görür. */
 .pk-box.yildiz-box { border-color: #C9B36A; }
-.pk-box.yildiz-box h3 { color: #8A6D1F; }
 .pk-card.yildiz-opt {
   border-top-color: #E4B70A;
   display: flex;
@@ -2995,7 +2994,7 @@ body.menu-open #app {
 /* P54 · Grup A — Üç Kağıtçı: kapalı taş + "Bak" düğmesi aynı kartta, alt alta */
 .pk-card.uc-opt { flex-direction: column; gap: 10px; }
 .yildiz-tile.uc-tile { background: none; border: 0; padding: 0; cursor: pointer; }
-.uc-opt .uc-peek { font-size: 14px; padding: 4px 10px; }
+.uc-opt .uc-peek { font: 700 14px/1 var(--gm-font); letter-spacing: -.5px; padding: 6px 10px; }   /* düğme öğesi sistem fontuna düşmesin */
 .uc-opt .uc-peeked { font: 700 13px/1 var(--gm-font); color: #8A6D1F; letter-spacing: -.5px; }
 
 .pk-ico.sp-art-sm {
@@ -4128,8 +4127,8 @@ body.menu-open #app {
   animation: fadeIn .2s ease;
 }
 #pandoraOv.closing { opacity: 0; transition: opacity .25s ease; }
-#pandoraOv .pd-box { position: relative; text-align: center; width: 340px; }
-#pandoraOv .pd-lid {
+#pandoraOv .pd-box { position: relative; text-align: center; width: 340px; padding-bottom: 8px; top: 4px; }
+#pandoraOv .pd-lid { margin: 0 auto;
   width: 112px; height: 92px; position: relative; box-sizing: border-box;
   background: #8E5A2E; border: 6px solid #3A2414; box-shadow: inset 0 -10px 0 #6E4422;
   animation: pdShake .62s ease-in-out;

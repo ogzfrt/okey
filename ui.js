@@ -8348,7 +8348,7 @@
     ov.id = 'ucKagitPop';
     ov.className = 'pk-ov tone-gold';
     ov.innerHTML =
-      `<div class="pk-box yildiz-box uc-box"><h3>${t('ucTitle')}</h3>` +
+      `<div class="pk-box yildiz-box uc-box"><div class="pk-title">${t('ucTitle')}</div>` +
       `<div class="pk-body pk-choice"></div>` +
       `<div class="pk-foot"><span class="pk-hint">${t('ucHint', cost)}</span></div></div>`;
     const body = ov.querySelector('.pk-body');
@@ -8415,7 +8415,7 @@
     ov.id = 'yildizPop';
     ov.className = 'pk-ov tone-gold';   /* paket sahnesiyle aynı kabuk */
     ov.innerHTML =
-      `<div class="pk-box yildiz-box"><h3>${t('yildizTitle')}</h3>` +
+      `<div class="pk-box yildiz-box"><div class="pk-title">${t('yildizTitle')}</div>` +
       `<div class="pk-body pk-choice"></div>` +
       `<div class="pk-foot"><span class="pk-hint">${t('yildizHint')}</span></div></div>`;
     const body = ov.querySelector('.pk-body');
@@ -14228,6 +14228,7 @@
     KB_ICO_TOP,   // rozet katman sırası (Unity kesim aracı)
     // Playtest 17 — Grup A/F doğrulaması için
     notify, showCoinFlip, pickFuzyon, flushRoundStart,
+    showGodPick, showUcKagit, showYildizPick, showPandoraReveal, showSeytanPop, showVoidPop, showOpeningReel,   // Unity kesim aracı
     // Playtest 19 — Grup E: Füzyon kullanım menüsü
     fuzyonMenu,
     stealFlash, goNextRound, showNodeScene,   // Lanetli Run durak sayfası
