@@ -45,6 +45,15 @@
   ].forEach(id => el[id] = $(id));
 
   const t = (key, ...args) => T.t(key, ...args);
+  /* $ kutusu (170 px): dört ve daha çok haneli coin kutudan taşıyordu — sığmayınca $ ve sayı birlikte küçülür */
+  for (const v of ['coinVal', 'mapCoinVal', 'storeCoinVal'].map($)) {
+    const cur = v.previousElementSibling;
+    const fit = () => {
+      const k = Math.min(1, 146 / (30 + 36 * v.textContent.trim().length));
+      v.style.fontSize = k < 1 ? `${36 * k}px` : ''; cur.style.fontSize = k < 1 ? `${48 * k}px` : '';
+    };
+    new MutationObserver(fit).observe(v, { childList: true, characterData: true, subtree: true }); fit();
+  }
   /* PLAYTEST 22 — BU TABLO MOTORDAN KOPMUŞTU (bug).
      Elle yazılmış sabitlerdi ve Playtest 17 · Grup I'de Legendary 11→9,
      Mythic 17→15 olunca güncellenmedi: buton "Sat +11" yazıyor, kasaya 9
