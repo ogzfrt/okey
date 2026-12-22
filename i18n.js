@@ -1181,6 +1181,7 @@
       tutFinishPlay: 'Oyuna Başla',
       tutFinishMenu: 'Ana Menü',
       tutLostBtn: 'Tekrar Dene',
+      tutResume: 'Devam Et', tutRestart: 'Baştan Başla',
       tut: {
         welcome: `Merhaba! Ben <b>Mühür</b>, sana oynamayı göstereceğim. Her stage 3 raunddur, sonuncusu <b>BOSS</b>.<br>Başlamak için <b>SEÇ</b>'e bas!`,
         goal: `Amacın: <b>4 turda</b> bu puana ulaşmak. Kaç tur kaldığını sağ üstteki <b>TUR</b> kutularından takip et.`,
@@ -1209,6 +1210,7 @@
         bossBanner: `Boss'un kuralı hep burada yazar.`,
         badges: `TUR'un altındaki küçük simgeler raundun <b>canlı bilgileridir</b>: boss'un durumu, jokerlerin görevleri, bahisler. Köşedeki sayı değişince simge parlar. Üstüne gel ya da dokun, ne yazdığını oku. Bol şans!`,
         finish: `Harika, artık hazırsın! Gerçek run'da hedefler daha yüksek ve <b>kaybettiğin raund run'ı bitirir</b>. Bol şans!`,
+        resume: `Tekrar merhaba! Öğreticiyi yarım bırakmıştın. <b>Kaldığın yerden</b> devam edelim mi?`,
         lost: `Bu raundu kaçırdık, sorun değil! Raund baştan başlıyor. Bu kez bir turda daha çok grup açmayı dene.`,
       },
     },
@@ -2269,6 +2271,7 @@
       tutFinishPlay: 'Start Playing',
       tutFinishMenu: 'Main Menu',
       tutLostBtn: 'Try Again',
+      tutResume: 'Continue', tutRestart: 'Start Over',
       tut: {
         welcome: `Hi! I'm <b>Seal</b>, and I'll show you how to play. Every stage has 3 rounds, and the last one is the <b>BOSS</b>.<br>Press <b>PLAY</b> to start!`,
         goal: `Your goal: reach this score <b>in 4 turns</b>. Track the turns left in the <b>TURN</b> boxes at the top right.`,
@@ -2297,6 +2300,7 @@
         bossBanner: `The boss rule is always written here.`,
         badges: `The small icons under TURN are the round's <b>live info</b>: the boss's state, joker tasks, bets. An icon glows when its corner number changes. Hover or tap one to read it. Good luck!`,
         finish: `Great, you're ready! In a real run targets are higher and <b>losing a round ends the run</b>. Good luck!`,
+        resume: `Welcome back! You left the tutorial halfway. Shall we continue <b>where you left off</b>?`,
         lost: `We missed this round, no problem! The round starts over. This time try opening more groups in one turn.`,
       },
     },

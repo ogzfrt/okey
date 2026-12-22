@@ -210,7 +210,8 @@
      where: 'inRound' (raund oynanıyor) | 'between' (harita/store arası). */
   const SAVE_KEY = 'okeySave';
   function saveGame(where) {
-    if (TUT.active || Game.tutorialMode || Game.trainerMode) return; // trainer: kayıt yok
+    if (TUT.active) { TUT.save(); return; }   // öğreticinin kendi kaydı var
+    if ( Game.tutorialMode || Game.trainerMode) return; // trainer: kayıt yok
     const s = Game.state;
     if (!s || s.status === 'lost' || s.status === 'runComplete') return;
     try {
@@ -239,7 +240,8 @@
   let roundSaveTimer = null;
   function saveRoundNow() {
     if (roundSaveTimer) { clearTimeout(roundSaveTimer); roundSaveTimer = null; }
-    if (TUT.active || Game.tutorialMode || Game.trainerMode) return;
+    if (TUT.active) { TUT.save(); return; }
+    if ( Game.tutorialMode || Game.trainerMode) return;
     const s = Game.state;
     if (!s) return;
     if (s.status === 'lost') { if (loadSave()) clearSave(); return; }
@@ -8796,14 +8798,55 @@
       s.boss = aht;
     },
 
+    /* ÖĞRETİCİ KAYDI (kullanıcı 2026-12-22: "yanlışlıkla çıkarsan sıfırdan başlıyor") — gerçek run'ın kaydından
+       ayrı anahtar. Sekme kapansa da ⏸ menüsünden çıkılsa da kalır; açılışta Mühür kaldığı yeri sorar.
+       Öğretici sonuna kadar oynanınca silinir. */
+    KEY: 'okeyTut',
+    save() {
+      if (!this.active || this.asking || !Game.state) return;
+      try {
+        localStorage.setItem(this.KEY, JSON.stringify({ mid: curScreen() === 'game', seen: [...this.seen], flags: this.flags, data: Game.serialize() }));
+      } catch (e) { /* depolama dolu vb. — kayıt sessizce atlanır */ }
+    },
+
     start() { withSplash(() => this._begin()); },   // P118 — giriş splash'i
     _begin() {
+      const real = Game.state;
+      let sv = null;
+      try { sv = JSON.parse(localStorage.getItem(this.KEY)); if (sv) Game.restore(sv.data); }
+      catch (e) { sv = null; Game.state = real; }   // bozuk ya da eski sürümlü kayıt: baştan
+      if (!sv) { localStorage.removeItem(this.KEY); this._fresh(real); return; }
+      this._enter(real);
+      this.seen = new Set(sv.seen);
+      this.flags = sv.flags || {};
+      this.asking = true;
+      showScreen(sv.mid ? 'game' : 'map');
+      if (sv.mid) render();
+      this._track();
+      this.say(T.tut('resume'), [
+        { label: t('tutResume'), fn: () => { this.unsay(); this.asking = false; this._resume(sv.mid); } },
+        { label: t('tutRestart'), ghost: true, fn: () => { this.unsay(); this.asking = false; localStorage.removeItem(this.KEY); this._fresh(real); } },
+      ]);
+    },
+    /* kayıttaki yerden sürdür: raundun ortası / harita / raund sonu / store / ödül çarkı / son konuşma */
+    _resume(mid) {
+      const s = Game.state;
+      if (s.status === 'lost') { this.lost(); return; }
+      if (s.status === 'won') {
+        if (s.roundInStage === 3 && !s.upgradeOffer) { this.finish(); return; }
+        el.modalBtn.click();   // raund sonu penceresinin "Devam"ı: store ya da ödül çarkı
+        return;
+      }
+      if (mid) { render(); flushRoundStart(); }
+      this.update();
+    },
+    /* yeni ve süren öğreticinin ortak girişi; real = öğretici öncesi gerçek run */
+    _enter(real) {
       this._seenEntry = false;   // P120 — Mühür'ün düşüşü her öğretici başında bir kez
       this._dom();
-      this.saved = { state: Game.state };
+      this.saved = { state: real };
+      Game.trainerMode = false;
       Game.tutorialMode = true;
-      Game.newRun();
-      this.seedRound1();
       this.active = true;
       this.seen.clear();
       this.tmp.clear();
@@ -8815,8 +8858,13 @@
       setShoulder('totem', false);
       selection.clear();
       newTileIds.clear();
-      showScreen('map');
       this._spotKey = null;
+    },
+    _fresh(real) {
+      this._enter(real);
+      Game.newRun();
+      this.seedRound1();
+      showScreen('map');
       this._track();
       this.update();
     },
@@ -8837,6 +8885,7 @@
 
     update() {
       if (!this.active || !this.panel || this.saying) return;
+      scheduleRoundSave();   // görülen adımlar da kayda girer
       const scr = curScreen();
       const inStore = storeOpen();
       const inUp = upgradeOpen();
@@ -9231,8 +9280,8 @@
     /* boss geçildi + ödül çarkları → Mühür son kez konuşur (P92) */
     finish() {
       this.say(T.tut('finish'), [
-        { label: t('tutFinishPlay'), fn: () => { this.unsay(); this.end('play'); } },
-        { label: t('tutFinishMenu'), ghost: true, fn: () => { this.unsay(); this.end('menu'); } },
+        { label: t('tutFinishPlay'), fn: () => { this.unsay(); localStorage.removeItem(this.KEY); this.end('play'); } },
+        { label: t('tutFinishMenu'), ghost: true, fn: () => { this.unsay(); localStorage.removeItem(this.KEY); this.end('menu'); } },
       ]);
     },
 
@@ -9246,7 +9295,7 @@
     end(mode) {
       if (!this.active) return;
       this.unsay();
-      this.active = false;
+      this.active = this.asking = false;
       cancelAnimationFrame(this._raf);
       this._hideBalloon();
       if (this.spotEl) this.spotEl.style.opacity = '0';
