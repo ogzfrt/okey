@@ -4091,6 +4091,7 @@
   let sfxOn = localStorage.getItem('okeySfx') !== '0';
   /* P67 — efekt sesi ayarlarda (aç/kapa + seviye); duraklat menüsündeki
      "Ses" düğmesi kaldırıldı. Seviye %100 = eski ses düzeyi. */
+  let uiSfxOn = localStorage.getItem('okeyUiSfx') !== '0';   // Ayarlar › Ses › Buton sesleri (kullanıcı 2026-12-22)
   let sfxVol = parseInt(localStorage.getItem('okeySfxVol'), 10);
   if (isNaN(sfxVol)) sfxVol = 100;
   let actx = null;
@@ -4208,15 +4209,18 @@
     'islek', 'dev_carpan', 'paket', 'joker_kullan', 'kirilma', 'degnek', 'tas_donus', 'zombi', 'yanma', 'dugum', 'boss_kural',
     'guclendirme', 'run_kazan', 'boss', 'cark']);
   const SFX_MISSING = new Set(['sat_kozmik', 'yazi_tura']);
+  /* arayüz tıklamaları: "Buton sesleri" kapalıyken yalnız bunlar susar; taş, puan, coin, ödül sesleri sürer */
+  const SFX_UI = new Set(['dugme', 'sekme', 'pencere_ac', 'pencere_kapa', 'ac_kapa', 'sayfa']);
   const SFX_MASTER = 0.45;
   const sfxBank = {};
   const sfxTheme = () => {
     const m = Game.state && Game.state.runMode;
     return m === 'hizli' ? 'kumarhane' : m === 'lanetli' ? 'lanetli' : 'kozmik';
   };
-  function playSfx(ev, rate = 1) {
+  function playSfx(ev, rate = 1, always = false) {
     lastSfxAt = performance.now();
     if (!sfxOn || sfxVol <= 0) return true;          // kapalıyken yedek bip de çalmasın
+    if (!uiSfxOn && !always && SFX_UI.has(ev)) return true;
     const name = SFX_THEMED.has(ev) ? `${ev}_${sfxTheme()}` : ev;
     if (SFX_MISSING.has(name)) return null;
     let base = sfxBank[name];
@@ -4278,7 +4282,7 @@
     jackpot: () => playSfx('jackpot'),
     chips: () => playSfx('fis'),
     dice: () => playSfx('zar'),
-    coinFlip: () => playSfx('yazi_tura') || playSfx('dugme'),
+    coinFlip: () => playSfx('yazi_tura') || playSfx('dugme', 1, true),
     card: () => playSfx('kart'),
     beat: () => playSfx('ritim'),
     betWin: () => playSfx('bahis_kazan'),
@@ -10500,7 +10504,9 @@
         vol('setMusic', t('musicLabel'), Music.on, Music.vol) +
         vol('setSfx', t('sfxSetLabel'), sfxOn, sfxVol) +
         vol('setVoice', t('voiceSetLabel'), voiceOn, voiceVol) +
-        cyc('mset', t('musicSetLabel'), [1, 2, 3].map((n) => ({ v: n, text: '♪ ' + t('musicSet' + n), cls: 'set-mset', attr: 'data-mset' })), Music.set),
+        `<div class="set-two set-cyc-pair">` +
+        cyc('mset', t('musicSetLabel'), [1, 2, 3].map((n) => ({ v: n, text: '♪ ' + t('musicSet' + n), cls: 'set-mset', attr: 'data-mset' })), Music.set) +
+        chk('set-uisfx', t('uiSfxLabel'), uiSfxOn) + `</div>`,
       stats: statsPane(),
       extra:
         go('setHintsReset', t('hintsLabel'), t('hintsResetDesc')) +
@@ -10591,7 +10597,14 @@
       sfxOn = !sfxOn;
       localStorage.setItem('okeySfx', sfxOn ? '1' : '0');
       setChk(sOn, sfxOn);
-      if (sfxOn) SFX.toggle();
+      if (sfxOn) playSfx('ac_kapa', 1, true);
+    });
+    const uOn = ov.querySelector('.set-uisfx');
+    uOn.addEventListener('click', () => {
+      uiSfxOn = !uiSfxOn;
+      localStorage.setItem('okeyUiSfx', uiSfxOn ? '1' : '0');
+      setChk(uOn, uiSfxOn);
+      SFX.toggle();   // açılınca duyulur, kapalıyken susar
     });
     sVol.addEventListener('input', () => {
       sfxVol = Math.max(0, Math.min(100, +sVol.value || 0));
@@ -10599,7 +10612,7 @@
       ov.querySelector('#setSfxPct').textContent = sfxVol + '%';
       if (!sfxOn && sfxVol > 0) { sfxOn = true; localStorage.setItem('okeySfx', '1'); setChk(sOn, true); }
     });
-    sVol.addEventListener('change', () => SFX.tick());   // bırakınca örnek ses
+    sVol.addEventListener('change', () => playSfx('dugme', 1, true));   // bırakınca örnek ses
     const vOn = ov.querySelector('#setVoiceOn'), vVol = ov.querySelector('#setVoiceVol');
     const voiceSample = () => MaskotVoice.play(t('voiceSample'));
     vOn.addEventListener('click', () => {
