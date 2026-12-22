@@ -15,6 +15,15 @@
   /* her madde: [etiket, TR başlık, TR açıklama, EN başlık, EN açıklama, ('proto' → betada gizli)] */
   const TUM_NOTLAR = [
     {
+      id: '2026-12-22', date: { tr: '22 Aralık', en: 'December 22' },
+      items: [
+        ['degisti', 'Eski sesler geri döndü', 'Geri bildirimleriniz üzerine oyunun önceki ses efektleri geri geldi. Maskotun sesi aynı kaldı.',
+          'The old sounds are back', 'Following your feedback, the game\'s earlier sound effects have returned. The mascot\'s voice stays the same.'],
+        ['yeni', 'Buton sesleri ayarı', 'Ayarlar\'daki SES sekmesinden yalnız düğme tıklama seslerini kapatabilirsin; taş, puan ve coin sesleri sürer.',
+          'Button sounds setting', 'You can turn off just the button click sounds in the Sound tab of Settings; tile, score and coin sounds keep playing.'],
+      ],
+    },
+    {
       id: '2026-12-17b', date: { tr: '17 Aralık', en: 'December 17' },
       items: [
         ['yeni', 'VIP Grup', 'Dört gizli boss geldi: Baron, Game Master, Lion Chef ve Master Artist. Stage boss\'unun yerine çok nadir çıkarlar ve oyunun en zor raundlarıdır. Yenersen boss\'un adını taşıyan güçlü bir VIP jokeri senin olur. Çizimleri yolda; şimdilik yer tutucu görünümdeler.',

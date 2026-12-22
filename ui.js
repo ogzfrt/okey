@@ -815,7 +815,7 @@
           { transform: `translate(calc(-50% + ${Math.cos(ang) * dist}px), calc(-50% + ${Math.sin(ang) * dist}px)) scale(.4)`, opacity: 0 }],
           { duration: 460 * K, easing: 'cubic-bezier(.2,.7,.4,1)' }).onfinish = () => p.remove();
       }
-      if (i === 0) (src === 'zombie' ? SFX.zombie : SFX.transform)();
+      if (i < 4) { beep(1320, .05, 'triangle', .04); beep(1760, .07, 'triangle', .035, .05); }
       // dönüştüren joker kartı panelde bir kez sıçrar
       const card = src && document.querySelector(`#jokerSlots .joker-tile.jk-${src}`);
       if (card && !card.dataset.xfBump) {
@@ -851,7 +851,7 @@
       const step = Math.min(85, 1650 / Math.max(1, tiles.length)) * k;
       tiles.forEach((d, i) => dealFx.set(d.dataset.id, { t0: now, delay: i * step, dur: TILE_FLY * k }));
       /* her taş oturduğunda kısa bir "tık" — beep'in `when` parametresiyle tek seferde planlanır */
-      tiles.forEach((_, i) => setTimeout(() => SFX.deal(), i * step + TILE_FLY * k * .85));
+      tiles.forEach((_, i) => beep(1500 + (i % 5) * 90, .018, 'square', .022, (i * step + TILE_FLY * k * .85) / 1000));
     }
     // çekilen taşlar (atış, joker, değnek …) — newTileIds render'dan ~600 ms sonra temizlenir
     let n = 0;
@@ -1012,6 +1012,7 @@
         { transform: 'translateY(0) rotate(-1.2deg)' },
       ], { duration: 1700 * k, delay: 520 * k, iterations: Infinity, easing: 'ease-in-out' });
       SFX.draw();
+      beep(110, .18, 'triangle', .09, .32 * k); beep(220, .08, 'square', .03, .32 * k);   // iniş vuruşu
       setTimeout(() => {
         try { mid(); } catch (e) { console.error('splash: ekran geçişi', e); }
         setTimeout(() => {
@@ -1020,9 +1021,10 @@
           const wipe = { duration: 720 * k, easing: 'cubic-bezier(.6,0,.35,1)', fill: 'forwards' };
           cover.animate([{ clipPath: poly(0) }, { clipPath: poly(130) }], wipe);
           band.animate([{ clipPath: poly(-4) }, { clipPath: poly(126) }], wipe);
-          SFX.burn();
+          beep(330, .2, 'triangle', .05); beep(495, .18, 'triangle', .04, .09);
           setTimeout(() => {   // yanma, silme kenarı taşın üstünden geçerken başlar
             const t0 = performance.now(), dur = 860 * k;
+            beep(180, .3, 'sawtooth', .025);
             const tick = () => {
               burn = Math.min(1.1, ((performance.now() - t0) / dur) * 1.1);
               if (burn < 1.1) requestAnimationFrame(tick);
@@ -1280,7 +1282,7 @@
       PFX.play('collectBurst', target);   // P126 · B — slota iniş
       target.animate([{ transform: 'scale(1.18)' }, { transform: 'scale(.95)', offset: .6 }, { transform: 'scale(1)' }],
         { duration: 240 * fxK(), easing: 'ease-out' });
-      SFX.slotIn();
+      beep(990, .04, 'square', .05); beep(1320, .05, 'triangle', .04, .04);
     };
     a.onfinish = land;
     setTimeout(land, ms + 400);   // sekme arka plandayken bile kopya takılı kalmasın
@@ -1557,7 +1559,7 @@
       a.onfinish = () => {
         c.remove();
         if (i === n - 1) PFX.play('collectBurst', toEl, { dy: 92 });   // P126 · B — $ kutusunun altında, koyu zeminde (krem kutu üstünde kayboluyordu)
-        SFX.coinFlow();
+        beep(1245 + (i % 4) * 80, .035, 'square', .04);
         toEl.animate([{ transform: 'scale(1.12)' }, { transform: 'scale(1)' }], { duration: 140 * K });
       };
     }
@@ -1604,7 +1606,7 @@
           const t0 = performance.now(), dur = 240 * K;
           const step = (now) => { const p = Math.min(1, (now - t0) / dur); b.textContent = pre + Math.round(n * p); if (p < 1) requestAnimationFrame(step); };
           requestAnimationFrame(step);
-          SFX.coinFlow();
+          beep(880 + i * 90, .05, 'square', .05);
         }, at);
       }
       at += 170 * K;
@@ -2605,7 +2607,7 @@
     hideTip();
     pmFocus = null;
     if (res.type === 'raund' || res.type === 'elit' || res.type === 'boss') {
-      if (res.type === 'boss') SFX.boss(); else if (res.type === 'elit') SFX.bossRule(); else SFX.mapPlay();
+      if (res.type === 'boss') SFX.boss(); else if (res.type === 'elit') SFX.crack(); else SFX.mapPlay();
       slideMapOut(() => {
         markInRound();
         dealHand();
@@ -2614,7 +2616,7 @@
       });
       return;
     }
-    SFX.stop();
+    SFX.chips();
     if (res.type === 'store') { renderMap(); openStore(); return; }
     renderMap();
     showNodeScene();
@@ -3358,7 +3360,7 @@
     if (!res.ok) { toast(T.ev(res.error)); return; }
     const st = Game.jarState();
     toast(res.armed ? t('jarArmed', st ? st.coins : 0) : t('jarUnarmed'), true);
-    if (res.armed) SFX.select();
+    if (res.armed) SFX.crack();
     render();
   }
 
@@ -3664,7 +3666,7 @@
     cocukFogKey = key;
     document.body.classList.remove('cocuk-fog');
     clearTimeout(cocukFogTimer);
-    cocukFogTimer = setTimeout(() => { if (cocukFogKey === key) { document.body.classList.add('cocuk-fog'); SFX.glitch(); } }, st.showMs);
+    cocukFogTimer = setTimeout(() => { if (cocukFogKey === key) { document.body.classList.add('cocuk-fog'); SFX.crack(); } }, st.showMs);
   }
   /* Faz geçiş yazısı (Dolunay sahnesi kalıbı) */
   function showCocukBanner(title, sub) {
@@ -3673,7 +3675,7 @@
     fx.id = 'cocukFx';
     fx.innerHTML = `<div class="ck-text"><b>${title}</b><span>${sub}</span></div>`;
     document.body.appendChild(fx);
-    try { SFX.glitch(); } catch (e) { /* sessiz */ }
+    try { SFX.crack(); } catch (e) { /* sessiz */ }
     const close = () => { fx.classList.add('out'); setTimeout(() => fx.remove(), 450); };
     fx.addEventListener('pointerdown', close);
     setTimeout(close, 2400);
@@ -3695,7 +3697,7 @@
       + (f.extra ? `<div class="fd-extra">${t('fedaExtra')}</div>` : '')
       + `<div class="pk-foot"><button class="ep-btn ep-blue">${t('takasGo')}</button></div></div>`;
     document.body.appendChild(ov);
-    try { SFX.bossRule(); } catch (e) { /* sessiz */ }
+    try { SFX.crack(); setTimeout(() => SFX.crack(), 260); } catch (e) { /* sessiz */ }
     Music.freeze(true);   // zaman durdu: müzik kesilir, tek müzik kutusu notası
     ov.querySelector('.ep-btn').addEventListener('click', () => { ov.remove(); Music.freeze(false); render(); });
   }
@@ -4167,7 +4169,6 @@
      --autoplay-policy=no-user-gesture-required ile açılır. */
   const warmAudio = () => {
     if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { /* ses yok */ } }
-    loadSfx();
   };
   (window.requestIdleCallback || ((f) => setTimeout(f, 300)))(warmAudio, { timeout: 2000 });
   const resumeAudio = () => {
@@ -4240,152 +4241,45 @@
     const tEl = e.target && e.target.closest && e.target.closest(UI_CLICKABLE);
     if (!tEl || tEl.disabled || tEl.closest('#rack')) return;   // ıstaka taşlarının kendi sesi var
     const before = (e.detail > 0 && performance.now() - downAt < 1500) ? downSfxMark : lastSfxAt;
-    setTimeout(() => { if (lastSfxAt === before) (tEl.matches('.set-tab, .gm-sh-tab, .st-sh-tab, .col-cat') ? SFX.tab : SFX.ui)(); }, 0);
+    setTimeout(() => { if (lastSfxAt === before) SFX.ui(); }, 0);
   }, true);
 
-  /* SES DOSYALARI (kullanıcı seçimi 2026-12-17, tools/ses/lisansli_secim.json → tools/ses/oyuna_al.py) — ücretli ElevenLabs
-     planıyla üretilmiş lisanslı sesler. Temalı olaylar her run modunda kendi sürümünü çalar (<olay>_<kozmik|kumarhane|lanetli>.wav),
-     Kumarhane / Lanetli oyunlarına özgü olaylar ve jackpot, lanet +1, açılış tek sürüm (<olay>.wav). Dosyası olmayan olay
-     (kullanıcı ikisini de beğenmedi: Kozmik satma, yazı tura) eski bip sesine düşer. <audio> ile çalınır: index.html doğrudan
-     (file://) açıldığında da çalışır. Dosya ilk çalışta yüklenir (163 dosyanın hepsi açılışta inmesin). Üst üste binebilsin diye
-     her çalışta kopyası çalar; perde ±%2 oynar (tekrarda makineleşmesin). */
-  const SFX_THEMED = new Set(['tas_cek', 'tas_otur', 'grup_ac', 'carpan', 'hedef', 'coin', 'raund_kazan', 'kaybet',
-    'tas_dagit', 'tas_tut', 'tas_at', 'olmaz', 'skor_tas', 'tetik', 'coin_akis', 'sat', 'yenile', 'raf_dol', 'sec', 'kilit',
-    'slot_in', 'glitch', 'durak', 'dugme', 'sekme', 'pencere_ac', 'pencere_kapa', 'ac_kapa', 'ipucu', 'sayfa', 'gosterge',
-    'islek', 'dev_carpan', 'paket', 'joker_kullan', 'kirilma', 'degnek', 'tas_donus', 'zombi', 'yanma', 'dugum', 'boss_kural',
-    'guclendirme', 'run_kazan', 'boss', 'cark']);
-  const SFX_MISSING = new Set(['sat_kozmik', 'yazi_tura']);
-  /* arayüz tıklamaları: "Buton sesleri" kapalıyken yalnız bunlar susar; taş, puan, coin, ödül sesleri sürer */
-  const SFX_UI = new Set(['dugme', 'sekme', 'pencere_ac', 'pencere_kapa', 'ac_kapa', 'sayfa']);
-  const SFX_MASTER = 0.45;
-  const sfxBank = {};
-  const sfxTheme = () => {
-    const m = Game.state && Game.state.runMode;
-    return m === 'hizli' ? 'kumarhane' : m === 'lanetli' ? 'lanetli' : 'kozmik';
-  };
-  function playSfx(ev, rate = 1, always = false) {
-    lastSfxAt = performance.now();
-    if (!sfxOn || sfxVol <= 0) return true;          // kapalıyken yedek bip de çalmasın
-    if (!uiSfxOn && !always && SFX_UI.has(ev)) return true;
-    const name = SFX_THEMED.has(ev) ? `${ev}_${sfxTheme()}` : ev;
-    if (SFX_MISSING.has(name)) return null;
-    let base = sfxBank[name];
-    if (!base) { base = sfxBank[name] = new Audio(`assets/sfx/${name}.wav`); base.preload = 'auto'; }
-    const a = base.cloneNode();
-    a.preservesPitch = false;
-    a.playbackRate = rate * (0.98 + Math.random() * 0.04);
-    a.volume = Math.min(1, SFX_MASTER * sfxVol / 100);
-    a.play().catch(() => {});
-    return a;
-  }
-  /* sık tekrarlanan olaylar (her taş, her coin, makara tıkı) için en az aralık: üst üste yığılıp gürültüye dönmesin */
-  /* oyun içi sık olaylar boşta önceden yüklenir (ilk çalışta gecikmesin); gerisi ilk çalışta */
-  function loadSfx() {
-    if (loadSfx.done) return; loadSfx.done = true;
-    ['tas_cek', 'tas_otur', 'grup_ac', 'carpan', 'hedef', 'coin', 'dugme', 'skor_tas', 'tetik', 'coin_akis', 'tas_dagit', 'olmaz']
-      .forEach((e) => ['kozmik', 'kumarhane', 'lanetli'].forEach((th) => {
-        const n = `${e}_${th}`; if (sfxBank[n]) return;
-        const a = new Audio(`assets/sfx/${n}.wav`); a.preload = 'auto'; sfxBank[n] = a;
-      }));
-  }
-  const sfxLast = {};
-  function playSfxGap(ev, ms, rate = 1) {
-    const now = performance.now();
-    if (sfxLast[ev] && now - sfxLast[ev] < ms) return true;
-    sfxLast[ev] = now; return playSfx(ev, rate);
-  }
-
   const SFX = {
-    tick: () => playSfx('dugme'),
-    reel: () => playSfxGap('skor_tas', 45),                  // makara / çark her sembol geçişi
-    ui: () => playSfx('dugme'),
-    click: () => playSfx('dugme'),
-    tap: () => playSfx('tas_otur'),
-    sell: () => playSfx('sat') || (beep(1568, .05, 'square', .07), beep(1175, .07, 'square', .07, .05), beep(880, .1, 'square', .06, .11)),
-    reroll: () => playSfx('yenile'),
-    wand: () => playSfx('degnek'),
-    jokerUse: () => playSfx('joker_kullan'),
-    mapPlay: () => playSfx('dugum'),
-    shoulder: () => playSfx('ac_kapa'),
-    toggle: () => playSfx('ac_kapa'),
-    lock: () => playSfx('kilit'),
-    draw: () => playSfx('tas_cek'),
-    meld: () => playSfx('grup_ac'),
-    carpan: () => playSfx('carpan'),
-    devCarpan: () => playSfx('dev_carpan'),
-    hedef: () => playSfx('hedef'),
-    lanetArt: () => playSfx('lanet_art'),
-    islek: () => playSfx('islek'),
-    win: () => playSfx('raund_kazan'),
-    runWin: () => playSfx('run_kazan'),
-    lose: () => playSfx('kaybet'),
-    boss: () => playSfx('boss'),
-    bossRule: () => playSfx('boss_kural'),
-    coin: () => playSfx('coin'),
-    coinFlow: () => playSfxGap('coin_akis', 60),
-    crack: () => playSfx('kirilma'),
-    nope: () => playSfx('olmaz'),
-    jackpot: () => playSfx('jackpot'),
-    chips: () => playSfx('fis'),
-    dice: () => playSfx('zar'),
-    coinFlip: () => playSfx('yazi_tura') || playSfx('dugme', 1, true),
-    card: () => playSfx('kart'),
-    beat: () => playSfx('ritim'),
-    betWin: () => playSfx('bahis_kazan'),
-    betLose: () => playSfx('bahis_kaybet'),
-    slot: () => playSfx('slot'),
-    roulette: () => playSfx('rulet'),
-    wheel: () => playSfx('cark'),
-    deal: () => playSfxGap('tas_dagit', 40),
-    pick: () => playSfx('tas_tut'),
-    discard: () => playSfx('tas_at'),
-    score: (i = 0) => playSfxGap('skor_tas', 50, Math.pow(2, Math.min(i, 12) / 24)),   // taş taş yarım tonla yükselir
-    trigger: () => playSfxGap('tetik', 70),
-    shelf: () => playSfxGap('raf_dol', 60),
-    select: () => playSfx('sec'),
-    slotIn: () => playSfx('slot_in'),
-    glitch: () => playSfx('glitch'),
-    stop: () => playSfx('durak'),
-    tab: () => playSfx('sekme'),
-    open: () => playSfx('pencere_ac'),
-    close: () => playSfx('pencere_kapa'),
-    hint: () => playSfx('ipucu'),
-    page: () => playSfx('sayfa'),
-    indicator: () => playSfx('gosterge'),
-    pack: () => playSfx('paket'),
-    transform: () => playSfx('tas_donus'),
-    zombie: () => playSfx('zombi'),
-    burn: () => playSfx('yanma'),
-    upgrade: () => playSfx('guclendirme'),
-    logo: () => playSfx('acilis'),
-    /* Lanetli oyunları (Lanetli run durakları) */
-    lFlip: () => playSfx('cevir'),
-    lGrab: () => playSfx('kavra'),
-    lSlide: () => playSfx('kay'),
-    lDrop: () => playSfx('birak'),
-    lStep: () => playSfxGap('basamak', 80),
-    lNoMatch: () => playSfx('es_degil'),
-    lHand: () => playSfx('el_gelir'),
-    lRight: () => playSfx('dogru'),
-    lWrong: () => playSfx('yanlis'),
-    lBurn: () => playSfx('yanar'),
-    lReward: () => playSfx('odul_al'),
-    lPair: () => playSfx('es'),
-    lLift: () => playSfx('lanet_dus'),
-    lBargain: () => playSfx('pazarlik'),
-    lAltar: () => playSfx('sunak'),
+    tick: () => beep(880, .04, 'square', .05),
+    /* arayüz tıkları (düğme, pencere, sekme): Ayarlar › Ses › Buton sesleri kapalıyken yalnız bunlar susar;
+       taş, puan, coin, ödül sesleri sürer */
+    click: () => { if (uiSfxOn) SFX.tick(); },
+    /* P113 (kullanıcı onayı: ses örnekleri videosu) — sessiz kalan eylemler */
+    ui: () => { if (!uiSfxOn) return; beep(520, .035, 'triangle', .07); beep(780, .03, 'triangle', .045, .022); },
+    tap: () => { beep(700, .03, 'square', .05); beep(950, .025, 'square', .03, .02); },
+    sell: () => { beep(1568, .05, 'square', .07); beep(1175, .07, 'square', .07, .05); beep(880, .1, 'square', .06, .11); },
+    reroll: () => [660, 880, 740, 990].forEach((f, i) => beep(f, .04, 'square', .05, i * .045)),
+    wand: () => [1320, 1760, 2093, 2637].forEach((f, i) => beep(f, .07, 'triangle', .06, i * .055)),
+    jokerUse: () => { beep(440, .05, 'sawtooth', .05); beep(880, .06, 'square', .05, .04); beep(1320, .08, 'triangle', .05, .09); },
+    mapPlay: () => [392, 523, 659, 784].forEach((f, i) => beep(f, .09, 'triangle', .08, i * .06)),
+    shoulder: () => { if (uiSfxOn) beep(980, .03, 'triangle', .05); },
+    lock: () => { beep(1200, .03, 'square', .06); beep(600, .05, 'square', .05, .03); },
+    draw: () => { beep(660, .05); beep(880, .05, 'triangle', .08, .06); },
+    meld: (n) => { for (let i = 0; i < Math.min(n || 1, 5); i++) beep(520 + i * 110, .09, 'triangle', .1, i * .07); },
+    islek: () => { beep(220, .18, 'sawtooth', .12); beep(160, .22, 'sawtooth', .12, .12); },
+    win: () => [523, 659, 784, 1047].forEach((f, i) => beep(f, .16, 'triangle', .12, i * .11)),
+    lose: () => [330, 262, 196].forEach((f, i) => beep(f, .25, 'sawtooth', .1, i * .18)),
+    boss: () => { beep(98, .4, 'sawtooth', .15); beep(65, .5, 'sawtooth', .15, .2); },
+    coin: () => { beep(1245, .05, 'square', .08); beep(1568, .09, 'square', .08, .05); },
+    crack: () => { beep(140, .2, 'sawtooth', .13); beep(90, .25, 'sawtooth', .1, .08); },
+    nope: () => { beep(220, .06, 'square', .07); beep(165, .09, 'square', .07, .07); },   // denetim3 #8 — kural ihlali
+    /* PLAYTEST 26 · MADDE B — Kumarbaz'ın dik duran parası. Coin'in iki
+       nota'lık "tin-tin"i bu anı taşımıyordu: burada yükselen 6 notalık
+       bir arpej + üstüne binen parlak bir kuyruk var, yani ses de olayın
+       ×35'lik ağırlığını duyuruyor. */
+    jackpot: () => {
+      [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => beep(f, .14, 'square', .09, i * .07));
+      beep(2093, .5, 'triangle', .07, .42);
+    },
+    /* P61 · Kumarhane — fiş şıkırtısı ve zar */
+    chips: () => { for (let i = 0; i < 5; i++) beep(1800 + (i % 2) * 400, .03, 'square', .05, i * .045); },
+    dice: () => { for (let i = 0; i < 7; i++) beep(300 + Math.random() * 500, .03, 'square', .07, i * .06); beep(180, .12, 'triangle', .1, .45); },
   };
-
-  /* lanet +1 sesi: lanet her arttığında (bedel, lanet çifti, yanlış örtü, elit durak…) — motorun tek giriş noktası _curseAdd */
-  {
-    const curseAdd = Game._curseAdd;
-    Game._curseAdd = function (n) {
-      const before = this.curseLevel();
-      const r = curseAdd.call(this, n);
-      if (this.curseLevel() > before) SFX.lanetArt();
-      return r;
-    };
-  }
 
   /* ---------- Müzik (P66) — döngülü fon müziği ----------
      Parça ekrana göre seçilir: menü, harita ve oyun → seçili TEMA (Müzik
@@ -5387,7 +5281,7 @@
       { transform: `translate(${dx * 0.55}px, ${dy * 0.55 - 70}px) scale(.8) rotate(10deg)`, opacity: 1, offset: 0.62 },
       { transform: `translate(${dx}px, ${dy}px) scale(.16) rotate(24deg)`, opacity: 0.2, offset: 1 },
     ], { duration: 1500, easing: 'cubic-bezier(.45,.05,.4,1)', fill: 'forwards' });
-    SFX.discard();
+    SFX.tick?.();
     anim.onfinish = () => {
       fly.remove();
       SFX.crack();
@@ -5429,7 +5323,7 @@
         const o = { duration: 620 * K, delay: 280 * K, fill: 'backwards', easing: 'ease-in-out' };
         ot.animate([{ transform: 'scale(1)' }, { transform: 'scaleX(.04) scaleY(1.08)', offset: .5 }, { transform: 'scale(1.12)', offset: .78 }, { transform: 'none' }], o);
         bk.animate([{ opacity: 1 }, { opacity: 1, offset: .5 }, { opacity: 0, offset: .5 }, { opacity: 0 }], o).onfinish = () => bk.remove();
-        setTimeout(() => SFX.indicator(), 590 * K);
+        setTimeout(() => { beep(880, .06, 'triangle', .06); beep(1320, .1, 'triangle', .05, .06); }, 590 * K);
       }
     }
     updateMascotItems();
@@ -5479,8 +5373,8 @@
     });
     return { hits, success: hits.every(h => h.ok) };
   }
-  const ritimDrum = (accent) => playSfx('ritim', accent ? 0.9 : 1);
-  const ritimTap = () => playSfx('ritim', 1.25);   // oyuncunun vuruşu biraz daha ince: davuldan ayırt edilsin
+  const ritimDrum = (accent) => { beep(accent ? 150 : 120, .16, 'sine', .3); beep(1900, .025, 'square', .05); };
+  const ritimTap = () => { beep(240, .1, 'triangle', .22); beep(2600, .02, 'square', .04); };
 
   function showRitim(level, cb, isBoss) {
     level = Math.max(1, Math.min(3, level || 1));
@@ -5652,7 +5546,7 @@
        başlıyordu) — böylece yüz ile yazı aynı anı işaret eder. */
     const tLand = setTimeout(() => {
       ov.classList.add('landed');
-      if (edge) SFX.jackpot(); else SFX.coinFlip();
+      if (edge) SFX.jackpot(); else SFX.tick();
     }, spin);
     let closed = false;
     const close = () => {
@@ -5671,7 +5565,7 @@
   function maybeCoinFlip(after) {
     if (!Game.takeKumarbazFlip) { if (after) after(); return false; }
     const f = Game.takeKumarbazFlip();
-    if (f) { SFX.open(); showCoinFlip(f.roll, after || null, !!f.edge); return true; }
+    if (f) { SFX.click(); showCoinFlip(f.roll, after || null, !!f.edge); return true; }
     if (after) after();
     return false;
   }
@@ -5699,7 +5593,7 @@
       `<div class="pd-tag">${t('pandoraOpened')}</div>` +
       `</div>`;
     document.body.appendChild(ov);
-    SFX.pack();
+    SFX.tick();
     setTimeout(() => { ov.classList.add('bursting'); SFX.crack(); }, 620);
     setTimeout(() => { ov.classList.add('revealed'); SFX.win(); }, 900);
     const close = () => {
@@ -7532,7 +7426,7 @@
       else selection.add(id);
     }
     selFx = { id, on: selection.has(id), at: performance.now() };   // P118
-    SFX.pick();
+    SFX.tick();
     render();
   }
 
@@ -7845,7 +7739,7 @@
         const num = (te.querySelector('.num') || {}).textContent;
         if (num && /^\d+$/.test(num.trim())) popText(te, '+' + num.trim(), 'pt-chip', SEQ_TILE_STEP * .95);
         PFX.play('hitSpark', te, { aim: -Math.PI / 2 + (i % 2 ? .5 : -.5), height: 0, dy: -72 });   // P126 · A — taşın üstünde (krem taş üstünde beyaz kıvılcım görünmüyordu)
-        SFX.score(i);
+        beep(392 * Math.pow(2, Math.min(i, 18) / 12), .05, 'square', .05);
       }, at));
       at += SEQ_TILE_STEP * k;
     });
@@ -7865,10 +7759,9 @@
         b.style.left = `${p.x}px`; b.style.top = `${p.y}px`;
         stage.appendChild(b);
         timers.push(setTimeout(() => { b.remove(); card && card.classList.remove('jk-seq-pop'); }, (st.big ? SEQ_STEP_BIG : SEQ_STEP) * .92 * k));
-        if (st.kind === 'boss') SFX.bossRule();
-        else if (st.kind === 'mul' && !st.big) SFX.carpan();
-        else if (!st.big) SFX.trigger();
-        if (st.big) { stageFlash(.42, stage); screenShake(.55, stage); SFX.devCarpan(); PFX.play('zapHit', card || box); }   // P122 — dev çarpan · P126 · A yıldırım
+        if (st.kind === 'boss') beep(220, .16, 'sawtooth', .07);
+        else beep(560 + Math.min(i, 10) * 70, .09, 'square', .08);
+        if (st.big) { stageFlash(.42, stage); screenShake(.55, stage); beep(98, .22, 'triangle', .1); PFX.play('zapHit', card || box); }   // P122 — dev çarpan · P126 · A yıldırım
       }, at));
       /* P122 — ×3 ve üstü bir kat: an bir nefes uzar ("donma"), ardından sahne devam eder */
       const xm = /×\s*(\d+(?:[.,]\d+)?)/.exec(`${(st.tr && st.tr.text) || ''} ${st.label || ''}`);   // balon farkı yazar (+360), kat jokerin metninde
@@ -7894,7 +7787,7 @@
             PFX.play('confetti', sp);   // P126 · A — hedef geçildi
           }
           stageFlash(.3, stage);
-          SFX.hedef();
+          [523, 659, 784, 1047].forEach((f, i) => beep(f, .12, 'triangle', .07, i * .07));
         }, 700 * k));
       }
       const from = oldScore, to = Game.state.score, t0 = performance.now(), dur = 1100 * k;
@@ -8110,7 +8003,7 @@
     ov.querySelectorAll('.rl-card').forEach(b => b.addEventListener('click', () => {
       const r = Game.ruletPick(b.dataset.c);
       if (!r.ok) { toast(T.ev(r.error)); return; }
-      SFX.roulette();
+      SFX.chips();
       ov.remove();
       render();
       setTimeout(kumarStartPanels, 150);
@@ -8223,13 +8116,13 @@
     };
     const after = () => {
       const h = Game.bjState();
-      if (h && h.phase === 'done') { if (h.net > 0) { SFX.betWin(); if (h.result === 'bj') SFX.jackpot(); } else if (h.net < 0) SFX.betLose(); }
+      if (h && h.phase === 'done') { if (h.net > 0) { SFX.coin(); if (h.result === 'bj') SFX.jackpot(); } else if (h.net < 0) SFX.lose(); }
       draw();
     };
     const act = (a) => {
-      if (a === 'accept') { Game.bjAccept(); SFX.card(); after(); return; }
+      if (a === 'accept') { Game.bjAccept(); SFX.chips(); after(); return; }
       if (a === 'skip') { Game.bjSkip(); finish(); return; }
-      if (a === 'hit') { Game.bjHit(); SFX.card(); after(); return; }
+      if (a === 'hit') { Game.bjHit(); SFX.tick?.(); after(); return; }
       if (a === 'stand') { Game.bjStand(); after(); return; }
       if (a === 'double') { Game.bjDouble(); SFX.chips(); after(); return; }
       if (a === 'close') { finish(); return; }
@@ -8529,7 +8422,7 @@
            açılım OTOMATİK onaylanır. */
         try {
           const rr = Game.setRitimResult(success);
-          if (!success) { toast(t('ritimLose' + (rr.boss ? 'Boss' : '')), true); SFX.betLose(); }
+          if (!success) { toast(t('ritimLose' + (rr.boss ? 'Boss' : '')), true); SFX.crack(); }
           else if (rr.boss) { toast(t('ritimWinBoss'), true); SFX.meld(3); }
           else { toast(t('ritimWin', (rr.bonus || 0).toFixed(1)), true); SFX.meld(3); }
         } catch (e) {
@@ -8553,7 +8446,7 @@
   el.btnDiscard.addEventListener('click', () => {
     // Grup J: son turda sonuç kesinse taş atmadan raundu bitir
     const ids = finalSkip ? null : [...selection];
-    if (!finalSkip) { for (const tid of ids) flyTileToDiscard(tid); if (ids.length) SFX.discard(); }
+    if (!finalSkip) for (const tid of ids) flyTileToDiscard(tid);
     const res = Game.discard(ids);
     if (!res.ok) { if (res.error) nope(res.error, el.btnDiscard); return; }   // denetim3 #8
     selection.clear();
@@ -9008,7 +8901,7 @@
       this.panel.querySelector('.tm-bub').addEventListener('click', () => this._typeDone());   // P120 — yazıyı tamamla
       this.panel.querySelector('.tp-next').addEventListener('click', () => {
         if (this._typing) { this._typeDone(); return; }   // P120 — ilk tık yazıyı tamamlar
-        if (this.cur) { this.seen.add(this.cur); this.cur = null; SFX.page(); this.update(); }
+        if (this.cur) { this.seen.add(this.cur); this.cur = null; SFX.click(); this.update(); }
       });
     },
 
@@ -9130,7 +9023,7 @@
         const x = document.createElement('button');
         x.className = 'tm-btn' + (b.ghost ? ' ghost' : '');
         x.textContent = b.label;
-        x.addEventListener('click', () => { SFX.tick(); b.fn(); });
+        x.addEventListener('click', () => { SFX.click(); b.fn(); });
         ex.appendChild(x);
       }
       this.dimEl.classList.remove('hidden');
@@ -9468,7 +9361,6 @@
   const hintQueue = [];
   function showHintCard(key, opts = {}) {
     if (document.getElementById('hintOv')) { if (!hintQueue.some(q => q.key === key)) hintQueue.push({ key, opts }); return; }
-    SFX.hint();
     const ov = document.createElement('div');
     ov.id = 'hintOv';
     ov.className = 'pk-ov hint-ov mh-hint' + (opts.spot ? ' mh-spot' : '');
@@ -9496,7 +9388,7 @@
       if (next) setTimeout(() => showHintCard(next.key, next.opts), 120);
       else if (curScreen() === 'game') setTimeout(() => { maybeManualHint(); maybeFeatureHint(); }, 150);
     };
-    ov.querySelector('#hintOk').addEventListener('click', () => { SFX.close(); close(); });
+    ov.querySelector('#hintOk').addEventListener('click', () => { SFX.click(); close(); });
     document.body.appendChild(ov);
     MaskotVoice.play(ov.querySelector('.hint-body').innerHTML);   // maskot ipucunu söyler
   }
@@ -9838,7 +9730,7 @@
       const hitIdx = Math.round(mod(r.p, r.n)) + r.mid;
       if (cells[hitIdx]) cells[hitIdx].classList.add('hit');
       r.strip.parentElement.classList.add('landed');
-      SFX.slotIn();
+      SFX.coin();
       if (onLand) onLand(r.i, r.landed);
       if (--left === 0 && !done) { done = true; if (onDone) onDone(); }
     };
@@ -9856,13 +9748,13 @@
         if (r.mode === 'spin') {
           const before = Math.floor(r.p);
           r.p += r.v * dt;
-          if (Math.floor(r.p) !== before && r.i === 0) SFX.reel();
+          if (Math.floor(r.p) !== before && r.i === 0) SFX.tick();
         } else if (r.mode === 'brake') {
           const k = Math.min(1, (now - r.t0) / r.dur);
           const e = 1 - Math.pow(1 - k, 3);
           const before = Math.floor(r.p);
           r.p = r.from + (r.to - r.from) * e;
-          if (Math.floor(r.p) !== before) SFX.reel();
+          if (Math.floor(r.p) !== before) SFX.tick();
           if (k >= 1) { r.p = r.to; draw(r); land(r); continue; }
         }
         if (r.mode !== 'landed') draw(r);
@@ -10712,14 +10604,14 @@
       sfxOn = !sfxOn;
       localStorage.setItem('okeySfx', sfxOn ? '1' : '0');
       setChk(sOn, sfxOn);
-      if (sfxOn) playSfx('ac_kapa', 1, true);
+      if (sfxOn) SFX.tick();
     });
     const uOn = ov.querySelector('.set-uisfx');
     uOn.addEventListener('click', () => {
       uiSfxOn = !uiSfxOn;
       localStorage.setItem('okeyUiSfx', uiSfxOn ? '1' : '0');
       setChk(uOn, uiSfxOn);
-      SFX.toggle();   // açılınca duyulur, kapalıyken susar
+      SFX.click();   // açılınca duyulur, kapalıyken susar
     });
     sVol.addEventListener('input', () => {
       sfxVol = Math.max(0, Math.min(100, +sVol.value || 0));
@@ -10727,7 +10619,7 @@
       ov.querySelector('#setSfxPct').textContent = sfxVol + '%';
       if (!sfxOn && sfxVol > 0) { sfxOn = true; localStorage.setItem('okeySfx', '1'); setChk(sOn, true); }
     });
-    sVol.addEventListener('change', () => playSfx('dugme', 1, true));   // bırakınca örnek ses
+    sVol.addEventListener('change', () => SFX.tick());   // bırakınca örnek ses
     const vOn = ov.querySelector('#setVoiceOn'), vVol = ov.querySelector('#setVoiceVol');
     const voiceSample = () => MaskotVoice.play(t('voiceSample'));
     vOn.addEventListener('click', () => {
@@ -11355,7 +11247,7 @@
       btn.addEventListener('click', () => {
         const r = Game.curseBuy();
         if (!r.ok) { toast(r.error, false); return; }
-        SFX.lBargain();
+        SFX.coin && SFX.coin();
         toast(t('curseBought', r.price, r.curse), true);
         render(); renderStore();
       });
@@ -11428,7 +11320,7 @@
       const b = document.createElement('button');
       b.className = 'ep-btn ep-blue ln-back';
       b.textContent = label || t('lnBack');
-      b.addEventListener('click', () => { SFX.click(); leaveNodeScene(); });
+      b.addEventListener('click', () => leaveNodeScene());
       foot.appendChild(b);
       return b;
     };
@@ -11478,7 +11370,7 @@
       c.addEventListener('click', () => {
         const r = Game.pinarUpgrade(k);
         if (!r.ok) { toast(r.error, false); return; }
-        SFX.upgrade(); drawNodeScene();
+        SFX.chips(); drawNodeScene();
         ov.querySelector('.ln-sub').innerHTML = `<b class="ev-em">${T.upName(k, d.name || k)}</b>`;
       });
       ups.appendChild(c);
@@ -11486,7 +11378,7 @@
     body.querySelectorAll('.pn-cl').forEach((b) => b.addEventListener('click', () => {
       const r = Game.pinarCleanse(+b.dataset.n);
       if (!r.ok) { toast(r.error, false); return; }
-      SFX.lLift(); drawNodeScene();
+      SFX.coin && SFX.coin(); drawNodeScene();
       ov.querySelector('.ln-sub').innerHTML = lnHtml(t('pinarDone', r.n, r.price));
     }));
     if (p.done) body.classList.add('done');
@@ -11513,7 +11405,7 @@
       c.querySelector('.ac-take').addEventListener('click', () => {
         const res = Game.acceptAltar(i);
         if (!res.ok) { toast(res.error, false); return; }
-        SFX.lAltar();
+        SFX.crack();
         const redraw = () => { render(); drawNodeScene(); };
         if ((Game.state.betPicks || []).length) showBetPicks(redraw); else redraw();
       });
@@ -11561,7 +11453,7 @@
       b.className = 'ln-opt md-in';
       b.disabled = !o.ok;
       b.innerHTML = lnOptHtml(o.txt, !o.ok && o.why);
-      b.addEventListener('click', () => { const r = o.run(); if (r && r.ok === false) { toast(r.error || '', false); return; } SFX.select(); render(); drawNodeScene(); });
+      b.addEventListener('click', () => { const r = o.run(); if (r && r.ok === false) { toast(r.error || '', false); return; } SFX.chips(); render(); drawNodeScene(); });
       row.appendChild(b);
     }
   }
@@ -11585,7 +11477,7 @@
       const give = (opt) => {
         const r = Game.levChoose(opt, j.id);
         if (!r.ok) { toast(r.error || '', false); return; }
-        hideTip(); SFX.lBargain(); render(); drawNodeScene();
+        hideTip(); SFX.crack(); render(); drawNodeScene();
       };
       if (lock.ok) {
         c.querySelector('.pz-coin').addEventListener('click', () => give('coin'));
@@ -11662,13 +11554,13 @@
       face.classList.add(r.crashed ? 'bad' : 'ok');
       if (r.crashed) body.querySelectorAll('.md-rung.got, .md-rung.next').forEach((x) => x.classList.add('burn'));
       else { const nx = body.querySelector('.md-rung.next'); if (nx) { nx.classList.remove('next'); nx.classList.add('got', 'pop'); } }
-      (r.crashed ? SFX.lBurn : SFX.lStep)();
+      (r.crashed ? SFX.crack : SFX.chips)();
       body.querySelectorAll('button').forEach((b) => { b.disabled = true; });
       setTimeout(() => { render(); drawNodeScene(); }, r.crashed ? 1200 : 700);
     };
     body.querySelector('.md-hi').addEventListener('click', () => guess('hi'));
     body.querySelector('.md-lo').addEventListener('click', () => guess('lo'));
-    body.querySelector('.md-stop').addEventListener('click', () => { Game.levStop(); SFX.lReward(); render(); drawNodeScene(); });
+    body.querySelector('.md-stop').addEventListener('click', () => { Game.levStop(); SFX.coin && SFX.coin(); render(); drawNodeScene(); });
   }
 
   /* ÇEVRİLEN TAŞ: arkası kapalı taş (deste arkası), çevrilince yüzü; flip 3B döner */
@@ -11718,12 +11610,11 @@
         if (grid.classList.contains('busy')) return;
         const r = Game.hafizaFlip(i);
         if (!r.ok) return;
-        SFX.lFlip();
         fl.querySelector('.fl-f').appendChild(hafizaFace(r.face));
         fl.querySelector('.fl-in').classList.remove('down');      // taş döner
         if (r.moves === undefined) return;                          // ilk taş: ikinciyi bekle
         grid.classList.add('busy');
-        if (r.pair) SFX.lPair(); else if (r.moves !== undefined) SFX.lNoMatch();
+        if (r.pair) SFX.chips();
         setTimeout(() => { render(); drawNodeScene(); }, r.pair ? 650 : 1000);   // eş değil: taşlar geri döner
       });
       grid.appendChild(b);
@@ -11799,10 +11690,10 @@
     const swap = async (a, b) => {
       const ta = bySlot(a), tb = bySlot(b);
       handTo(a); frame(2); await sleep(ms * 0.45); if (!alive()) return;
-      frame(4); hand.classList.add('grab'); ta.el.classList.add('up'); tb.el.classList.add('dip'); SFX.lGrab();
+      frame(4); hand.classList.add('grab'); ta.el.classList.add('up'); tb.el.classList.add('dip');
       await sleep(ms * 0.35);
       ta.slot = b; tb.slot = a;
-      ta.el.style.left = xOf(b) + 'px'; tb.el.style.left = xOf(a) + 'px'; handTo(b); SFX.lSlide();
+      ta.el.style.left = xOf(b) + 'px'; tb.el.style.left = xOf(a) + 'px'; handTo(b);
       await sleep(ms * 0.75);
       ta.el.classList.remove('up'); tb.el.classList.remove('dip'); hand.classList.remove('grab'); frame(5);
       await sleep(ms * 0.35);
@@ -11810,11 +11701,11 @@
     const run = async () => {
       await sleep(1100); if (!alive()) return;
       /* el iner, her taşı soldan sağa hızlıca kapatır */
-      handTo(0); frame(1); hand.classList.add('in'); SFX.lHand(); await sleep(320);
+      handTo(0); frame(1); hand.classList.add('in'); await sleep(320);
       for (let i = 0; i < n; i++) {
         if (!alive()) return;
         handTo(i); frame(3); await sleep(Math.round(190 / speed));
-        frame(4); bySlot(i).el.querySelector('.fl-in').classList.add('down'); SFX.lFlip();
+        frame(4); bySlot(i).el.querySelector('.fl-in').classList.add('down');
         await sleep(Math.round(170 / speed));
       }
       await sleep(250);
@@ -11833,7 +11724,7 @@
       if (!r.right) { x.el.classList.add('wrong'); setTimeout(() => bySlot(r.answer).el.querySelector('.fl-in').classList.remove('down'), 450); }
       else x.el.classList.add('right');
       msg.textContent = r.right ? t('kyRight') : t('kyWrong');
-      (r.right ? SFX.lRight : SFX.lWrong)();
+      (r.right ? SFX.chips : SFX.crack)();
       stopBtn.disabled = true;
       setTimeout(() => { render(); drawNodeScene(); }, 1600);
     }));
@@ -11849,7 +11740,6 @@
   }
 
   function packOverlay(kind, titleKey) {
-    SFX.pack();
     const ov = document.createElement('div');
     ov.id = 'packOv';
     ov.className = `pk-ov tone-${(PACK_DEFS[kind] || PACK_DEFS.special).tone}`;
@@ -11885,7 +11775,7 @@
         ov.dataset.done = '1';
         const r = Game.choosePackOption(res.index, oi);
         if (!r.ok) { toast(r.error); delete ov.dataset.done; return; }
-        SFX.select();
+        SFX.coin();
         // seçilmeyenler soluklaşıp düşer, seçilen büyür
         [...body.children].forEach((el2, i) => el2.classList.add(i === oi ? 'pk-won' : 'pk-lost'));
         notify([packOutLine(r.got)], true, { quiet: true });   // çark zaten gösterdi
@@ -12340,7 +12230,7 @@
       c.animate([{ transform: 'scaleX(0) translateY(-10px)' }, { transform: 'scaleX(0) translateY(-10px)', offset: .01 },
         { transform: 'scaleX(1.08) translateY(-6px)', offset: .7 }, { transform: 'none' }],
         { duration: 340 * fxK(), delay: i * 90 * fxK(), easing: 'ease-out', fill: 'backwards' });
-      setTimeout(() => SFX.shelf(), i * 90 * fxK());
+      setTimeout(() => beep(700 + i * 120, .04, 'triangle', .05), i * 90 * fxK());
     });
   });
 
@@ -12579,7 +12469,7 @@
     const res = Game.completeRun();
     const st0 = res.stats || Game.runStats();
     clearSave();
-    SFX.runWin();
+    SFX.win();
     /* GRUP R (P20) — İLK TEMEL RUN TAMAMLANDI: kilitler açılır.
        Trainer run'ı kayıt yazmaz, bu yüzden kilidi de açmaz. */
     let openedModes = [];
@@ -12755,7 +12645,7 @@
   function grantUpgrades() {
     const r = Game.rollStageUpgrades();
     if (!r.ok || r.already) return;
-    SFX.upgrade();
+    SFX.win();
     notify(r.notes);
     el.btnUpContinue.disabled = false;
     el.upCoins.innerHTML = `${COIN}${Game.state.coins}`;   // Coin Kasası anında yansısın
@@ -12970,7 +12860,7 @@
     ov.addEventListener('click', (e) => { if (e.target === ov) close(); });
     document.addEventListener('keydown', onKey, true);
     document.body.appendChild(ov);
-    SFX.open();
+    SFX.click();
   }
   function colConsumCard(def) {
     const tile2 = document.createElement('div');
@@ -14360,8 +14250,7 @@
   else { showScreen('menu'); bootSplash(); }
 
   /* test kancaları (Playwright otomasyonu) — prototip aşamasında açık */
-  if (!BETA) window.__test = { PFX, SFX, sfxTheme, sfxBank,   // ses dosyaları (testler)
-      // P126 — efekt katmanı (testler)
+  if (!BETA) window.__test = { PFX,   // P126 — efekt katmanı (testler)
     disc: Disc, pickBuyDest, fuzyonMenu, showUseChooser, render, renderStore, openStore, showUpgradeScene, showScreen, startNewRun, LStats, showSettings, showBeltPicker, TUT,
     showRoundEnd, showRunComplete, showPilePopup, fitLabels: fitActionLabels,
     pickOkeySlot,   // okey yerleşim penceresi (görsel test)
