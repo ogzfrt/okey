@@ -7506,6 +7506,7 @@
     [/Deste jokeri (gruba|işlemeye)/, 'nopeJokerTile'],
     [/dikti|dikili/, 'nopeSewn'],
     [/Hayalet taş atılamaz/, 'nopeNoDiscard'],
+    [/^Önce taşları seç/, 'nopePick'],
     [/Per'de okey geri alınamaz/, 'nopeNotInPer'],
     [/en fazla \d+ taş atabilirsin|at most \d+ tiles/, 'nopeMax3'],
   ];
@@ -7530,7 +7531,14 @@
     pop.textContent = label;
     pop.style.left = `${(ar.left + ar.width / 2 - sr.left) / sc}px`;
     pop.style.top = `${(ar.top - sr.top) / sc - 24}px`;   // P142 (kullanıcı): düğmeye çok yakındı
-    stage.appendChild(pop);
+    if (TUT.active) {   // öğretici karartmasının (#tutSpot) üstünde dursun: ekrana sabit, sahne ölçeğinde
+      document.querySelectorAll('body > .nope-pop').forEach((x) => x.remove());
+      pop.classList.add('tut');
+      pop.style.left = `${ar.left + ar.width / 2}px`;
+      pop.style.top = `${ar.top - 24 * sc}px`;
+      pop.style.scale = String(sc);
+      document.body.appendChild(pop);
+    } else stage.appendChild(pop);
     setTimeout(() => pop.remove(), 1600);
   }
 
@@ -7632,7 +7640,7 @@
   const seqLabel = (tr, ops) => {
     const sgn = (v) => (v < 0 ? '−' : '+') + Math.abs(v);
     const d = ops.find((o) => o.k === 'd');
-    if (d) { const pm = String(tr.text || '').match(/-%(\d+)/); return { kind: 'boss', label: pm ? `−%${pm[1]}` : sgn(d.v) }; }
+    if (d) { const pm = String(tr.text || '').match(/-%(\d+)/); return { kind: 'boss', label: pm ? (T.lang === 'en' ? `−${pm[1]}%` : `−%${pm[1]}`) : sgn(d.v) }; }
     const parts = [];
     let kind = '';
     for (const o of ops) {
@@ -8656,6 +8664,9 @@
         for (const a of free) { const b = free.find((x) => x !== a && x.color === a.color && x.number === a.number); if (b) return [a, b]; }
         return [];
       };
+      /* kullanıcı 2026-12-22 (beta: iki telefon oyuncusu pasif Aç'a art arda bastı) — taş seçtiren adımda
+         önce YALNIZ taşlar parlar; hepsi seçilince çerçeve düğmeye geçer (düğme o ana kadar pasif). */
+      const pickThen = (list, btn) => (list.length && list.every((x) => selection.has(x.id)) ? [btn] : tilesOf(list));
       const t1 = () => s().roundInStage === 1 && s().turn === 1;
       /* P92 (kullanıcı onayı 2026-10-13) — MÜHÜR ANLATIR. 23 ipucu 18'e indi,
          her balon bir-iki cümle. `gate` olan adım EYLEMDİR: İLERİ yok, oyuncu
@@ -8674,11 +8685,11 @@
            (çoklu grup çarpanı), 2. tur işleme, 3. tur Çift; atışta en çok 3 taş + işlek şansı. */
         { id: 'selectPer', screen: 'game',
           when: () => t1() && s().staged.length === 0 && sevens().length >= 3,
-          spot: () => [...tilesOf(sevens()), el.btnAddCombo],
+          spot: () => pickThen(sevens(), el.btnAddCombo),
           gate: () => s().staged.length > 0 || s().openedThisTurn },
         { id: 'selectSirali', screen: 'game',
           when: () => t1() && s().staged.length === 1 && sirali().length === 3,
-          spot: () => [...tilesOf(sirali()), el.btnAddCombo],
+          spot: () => pickThen(sirali(), el.btnAddCombo),
           gate: () => s().staged.length >= 2 || s().openedThisTurn },
         { id: 'multiGroup', screen: 'game',
           when: () => t1() && s().staged.length >= 2,
@@ -8695,7 +8706,7 @@
           spot: () => [el.btnDiscard] },
         { id: 'discard1', screen: 'game',
           when: () => s().phase === 'discard' && t1(),
-          spot: () => [...tilesOf(handOf('blue', 2)), el.btnDiscard],
+          spot: () => pickThen(handOf('blue', 2), el.btnDiscard),
           gate: () => s().turn >= 2 },
         { id: 'isleme', screen: 'game',
           when: () => s().roundInStage === 1 && s().turn === 2 && s().prevOpen.length > 0 &&
@@ -8717,7 +8728,7 @@
           gate: () => s().turn >= 3 },
         { id: 'ciftTurn', screen: 'game',
           when: () => s().roundInStage === 1 && s().turn === 3 && s().phase !== 'discard' && s().staged.length === 0 && pair().length === 2,
-          spot: () => [...tilesOf(pair()), el.btnAddCombo],
+          spot: () => pickThen(pair(), el.btnAddCombo),
           gate: () => s().staged.length > 0 || s().openedThisTurn },
         { id: 'ciftConfirm', screen: 'game',
           when: () => s().staged.length > 0 && s().turnMode === 'cift',
@@ -9324,6 +9335,17 @@
   };
 
   el.btnTutorial.addEventListener('click', () => TUT.start());
+
+  /* Öğreticide pasif Aç / At'a basınca sessiz kalmaz: pasif düğme click üretmediği için basış belgeden yakalanır */
+  document.addEventListener('pointerdown', (e) => {
+    if (!TUT.active || TUT.saying) return;
+    const at = document.elementFromPoint(e.clientX, e.clientY) || e.target;
+    const b = at && at.closest && at.closest('#btnAddCombo, #btnDiscard');
+    if (b && b.disabled) nope('Önce taşları seç', b);
+  }, true);
+
+  /* Dik telefon: "yan çevir" ekranı (görünürlüğü style.css #rotateOv medya sorgusu verir) */
+  $('btnRotateSkip').addEventListener('click', () => document.documentElement.classList.add('rot-skip'));
 
   /* ---------- Menüler / pause (Grup D) ---------- */
 
@@ -10831,6 +10853,9 @@
     el.btnMapGoMenu.textContent = t('pauseMainMenu');
     el.btnMapSettings.textContent = t('pauseSettings');
     $('lblJokers').textContent = t('jokersTitle');
+    $('rotTitle').textContent = t('rotTitle');
+    $('rotBody').innerHTML = t('rotBody');
+    $('btnRotateSkip').textContent = t('rotSkip');
     $('lblBackup').textContent = t('backupTitle').toLowerCase();
     // Figma: ıstakanın sağ omzu "Değnek" (oyun içi tüketilebilir alanı)
     $('lblConsum').textContent = t('totemTitle');

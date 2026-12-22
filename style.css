@@ -11791,6 +11791,7 @@ html[data-theme="kozmik"] .gm-stage .gm-meld-h { color: var(--kz-neon); text-sha
 .nope-pop { position: absolute; z-index: 1400; transform: translate(-50%, -100%); pointer-events: none; white-space: nowrap;
   padding: 7px 12px 5px; border-radius: 8px; border: 3px solid var(--gm-dark); background: #E5484D; color: #FFFFFF;
   font: 700 22px/1 var(--gm-font, monospace); box-shadow: 0 4px 0 rgba(0, 0, 0, .4); animation: nopePop 1.6s ease-out forwards; }
+.nope-pop.tut { position: fixed; transform-origin: 0 0; }
 @keyframes nopePop { 0% { opacity: 0; transform: translate(-50%, -70%) scale(.7); } 15% { opacity: 1; transform: translate(-50%, -105%) scale(1.05); }
   25% { transform: translate(-50%, -100%) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -120%); } }
 
@@ -13068,3 +13069,25 @@ html[data-theme="boss"][data-boss-ui="corporates"] #gameScreen #corpScreen:not([
 .vip-at-art { width: 61px; height: 83px; display: block; background: var(--jk-art) no-repeat center / 100% 100%; }
 .vip-inv-lv { font-size: 12px; text-align: center; margin-top: 4px; font-weight: bold; }
 .fz-opt.off { opacity: .45; }
+
+/* ============================================================
+   DİK TELEFON (kullanıcı 2026-12-22): 1920×1080 tuval dik ekranda ince bir şeride düşüyordu
+   (Aç düğmesi 19×11 px). Yalnız dokunmatik + dar + dik ekranda görünür; tablet ve masaüstü etkilenmez.
+   Beta isim penceresi açıkken bekler (klavye dik ekranda rahat).
+   ============================================================ */
+#rotateOv { display: none; }
+@media (orientation: portrait) and (pointer: coarse) and (max-width: 600px) {
+  html:not(.rot-skip) body:not(:has(#betaNickOv)) #rotateOv { display: flex; }
+}
+#rotateOv { position: fixed; inset: 0; z-index: 5000; flex-direction: column; align-items: center; justify-content: center;
+  padding: 24px; box-sizing: border-box; text-align: center; background: #0B0A18; color: #FBECC4; font-family: var(--gm-font); }
+#rotateOv .rot-phone { position: relative; width: 60px; height: 104px; margin-bottom: 40px; box-sizing: border-box;
+  border: 6px solid #FBECC4; border-radius: 12px; background: #3A3358; animation: rotPhone 2.4s steps(6) infinite; }
+#rotateOv .rot-phone::after { content: ''; position: absolute; left: 50%; bottom: 5px; width: 14px; height: 4px; margin-left: -7px; background: #FBECC4; }
+@keyframes rotPhone { 0%, 25% { transform: none; } 55%, 100% { transform: rotate(90deg); } }
+@media (prefers-reduced-motion: reduce) { #rotateOv .rot-phone { animation: none; transform: rotate(90deg); } }
+#rotTitle { text-wrap: balance; font-size: 24px; font-weight: 700; line-height: 1.25; margin-bottom: 16px; }
+#rotBody { font-size: 17px; line-height: 1.5; max-width: 320px; }
+#rotBody b { color: #FEA727; }
+#btnRotateSkip { margin-top: 32px; min-height: 44px; padding: 0 16px; background: none; border: 0; color: #FBECC4; opacity: .75;
+  font: 400 15px/1 var(--gm-font); text-decoration: underline; cursor: pointer; }

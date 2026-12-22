@@ -89,9 +89,9 @@
       id: '2026-11-17', date: { tr: '17 Kasım', en: 'November 17' },
       items: [
         ['yeni', 'Lanetli Çocuk ödülü', 'Lanetli Boyut finalini kazanınca ana menüde Mühür’ün yanında Lanetli Çocuk’un oyuncak ayısı belirir.',
-          'Cursed Child reward', 'Win the Cursed Dimension finale and the Cursed Child’s teddy bear appears next to Mühür on the main menu.'],
+          'Cursed Child reward', 'Win the Cursed Dimension finale and the Cursed Child’s teddy bear appears next to the Seal on the main menu.'],
         ['degisti', 'Orion’un şapkası', 'Orion’u yenince Mühür’ün taktığı şapka yeniden çizildi.',
-          'Orion’s hat', 'The hat Mühür wears after beating Orion has been redrawn.'],
+          'Orion’s hat', 'The hat the Seal wears after beating Orion has been redrawn.'],
       ],
     },
     {
@@ -107,7 +107,7 @@
       id: '2026-11-16d', date: { tr: '16 Kasım', en: 'November 16' },
       items: [
         ['yeni', 'Lanetli Boyut ipuçları', 'Mühür artık Lanetli Boyut’un her yeniliğini ilk karşılaştığında anlatıyor: Lanet Seviyesi, yol seçimi, raund atlama, Çürük Taş, Sessiz Raund, Adak Sunağı, mini oyunlar ve final.',
-          'Cursed Dimension hints', 'Mühür now explains each Cursed Dimension feature the first time you meet it: Curse Level, paths, skipping rounds, Rotten Tiles, Silent Rounds, the Offering Altar, the mini games and the finale.'],
+          'Cursed Dimension hints', 'The Seal now explains each Cursed Dimension feature the first time you meet it: Curse Level, paths, skipping rounds, Rotten Tiles, Silent Rounds, the Offering Altar, the mini games and the finale.'],
         ['yeni', 'Değnek ve backup ipuçları', 'İlk değneğini aldığında ve joker slotların ilk dolduğunda nasıl kullanılacakları anlatılıyor.',
           'Wand and backup hints', 'When you get your first wand and when your joker slots first fill up, you are shown how to use them.'],
       ],
