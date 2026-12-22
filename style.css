@@ -12483,6 +12483,22 @@ html[data-crt="2"] #crtOv { background: repeating-linear-gradient(to bottom, rgb
 html[data-crt="2"] #crtOv .crt-frame { background: radial-gradient(ellipse 88% 84% at 50% 50%, rgba(0, 0, 0, 0) 62%, rgba(0, 0, 0, .32) 100%),
   radial-gradient(ellipse 60% 40% at 30% 18%, rgba(255, 255, 255, .03), rgba(255, 255, 255, 0) 70%); }
 
+/* P144 — Pixie kademeleri (NewPixie CRT; ui.js pixieFilter). --ps: tarama koyuluğu, --pm: dikey maske, --pv: kenar kararması. */
+html[data-crt="3"] { --ps: .16; --pm: .05; --pv: .34; }
+html[data-crt="4"] { --ps: .27; --pm: .08; --pv: .52; }
+html[data-crt="5"] { --ps: .36; --pm: .12; --pv: .72; }
+html:is([data-crt="3"], [data-crt="4"], [data-crt="5"]) #crtOv { background: none; }
+#crtOv .px-wrap { position: absolute; inset: 0; }
+#crtOv .px-wrap svg { width: 0; height: 0; }
+#crtOv .px-glass { backdrop-filter: url(#pixieF) !important; }
+#crtOv .px-scan { inset: -4px 0; height: auto; background: repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0) 0, rgba(0, 0, 0, var(--ps)) 2px, rgba(0, 0, 0, 0) 4px); }
+#crtOv .px-mask { background: repeating-linear-gradient(to right, rgba(0, 0, 0, 0) 0 1px, rgba(0, 0, 0, calc(var(--pm) / 2)) 1px 2px, rgba(0, 0, 0, var(--pm)) 2px 3px); }
+html:is([data-crt="3"], [data-crt="4"], [data-crt="5"]) #crtOv .crt-frame { background: radial-gradient(ellipse 78% 76% at 50% 50%, rgba(0, 0, 0, 0) 42%, rgba(0, 0, 0, calc(var(--pv) * .35)) 78%, rgba(0, 0, 0, var(--pv)) 100%); }
+/* yalnız Tam: özgün gölgelendiricideki gibi çizgiler ağır ağır aşağı akar */
+html[data-crt="5"] #crtOv .px-scan { animation: pxRoll .36s linear infinite; }
+@keyframes pxRoll { to { transform: translateY(4px); } }
+@media (prefers-reduced-motion: reduce) { html[data-crt="5"] #crtOv .px-scan { animation: none; } }
+
 /* P130 (kullanıcının iPad fotoğrafı, 2026-11-14: The Corporates kural kutusunda "harfler karışıyor") —
    boss kural metninin satır aralığı 1.2-1.35 idi; bu piksel yazıda Ş/Ğ/İ gibi harflerin işaretleri
    satır kutusundan taşıyor, iPad Safari'de alt satır üst satırın üstüne biniyordu. Bütün sığdırma

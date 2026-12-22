@@ -1405,8 +1405,45 @@
      uyguluyordu (bükülme + renk kayması + ışık taşması). Tarayıcı bu filtreyi ekrandaki her hareket
      için BÜTÜN sayfada yeniden hesaplıyordu: sahnede bir animasyon varken 60 → 3 kare/sn. Filtre
      kaldırıldı; renk kayması yalnız yazıda (text-shadow, ucuz), bükülme yok. */
+  /* P144 (kullanıcı 2026-12-22, Can'ın önerisi: "retroarch newpixie gibi olsun, kademe olarak ekle ki deneyebileyim") —
+     kademe 3-5 "Pixie": NewPixie CRT (Mattias Gustavsson, MIT / kamu malı) görünümü. Unity'de gölgelendiricinin aslı
+     çalışır; tarayıcı sayfanın üstünde gölgelendirici çalıştıramadığı için aynı formülden türetilen parçalar kullanılır:
+       · .px-glass: ekran üstü TEK cam katmanında backdrop-filter (bükülme + renk kayması + hayalet görüntü + ton eğrisi).
+         P129f'deki kasma, filtrenin sayfanın kendisine verilmesindendi; cam katmanında 60 kare/sn (tools/crt_hiz.js).
+       · .px-scan (4 px sinüs tarama çizgisi; yalnız Tam'da yavaşça kayar) ve .px-mask (3 px dikey maske): sabit doku.
+     Bükülme web'de özgününden azdır: tıklama yeri kaymaz (köşede en çok `warp` px). Filtreyi desteklemeyen tarayıcıda
+     (Safari) çizgi, maske ve kararma kalır. */
+  const CRT_LEVELS = [0, 1, 2, 3, 4, 5];
+  const PIXIE = {
+    3: { warp: 5, chroma: .45, ghost: 0, tone: .35 },
+    4: { warp: 10, chroma: .75, ghost: .08, tone: .6 },
+    5: { warp: 18, chroma: 1, ghost: .13, tone: .85 },
+  };
+  /* NewPixie ton eğrisi (parlak çizgi tepesi, 9 örnek; kırmızı-mavi / yeşil) — tools hesabı: 1.25·c^2.2 → seviye → filmic */
+  const PIXIE_RB = [.085, .143, .287, .452, .6, .72, .818, .897, .954], PIXIE_G = [.095, .157, .311, .481, .63, .748, .842, .917, .964];
+  function pixieFilter(lv) {
+    const P = PIXIE[lv], W = innerWidth, H = innerHeight, k = W / 1920, n = 64;
+    const c = document.createElement('canvas'); c.width = n * 2; c.height = n;
+    const x = c.getContext('2d'), d = x.createImageData(c.width, n);
+    for (let j = 0; j < n; j++) for (let i = 0; i < c.width; i++) {
+      const u = i / (c.width - 1) - .5, v = j / (n - 1) - .5, o = (j * c.width + i) * 4;
+      d.data[o] = 127.5 + 1020 * u * v * v; d.data[o + 1] = 127.5 + 1020 * v * u * u; d.data[o + 2] = 128; d.data[o + 3] = 255;
+    }
+    x.putImageData(d, 0, 0);
+    const tab = (a) => a.map((y, i) => (y * P.tone + i / 8 * (1 - P.tone)).toFixed(3)).join(' ');
+    const ch = P.chroma, all = `x="0" y="0" width="${W}" height="${H}"`;
+    return `<svg width="0" height="0" aria-hidden="true"><filter id="pixieF" ${all} filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">` +
+      `<feImage href="${c.toDataURL()}" ${all} preserveAspectRatio="none" result="m"/>` +
+      `<feDisplacementMap in="SourceGraphic" in2="m" scale="${(P.warp * 2 * k).toFixed(1)}" xChannelSelector="R" yChannelSelector="G" result="w"/>` +
+      /* renk kayması: kırmızı ile mavi-yeşil, özgündeki toplam açıklık (4,6 px) ikiye bölünerek kayar — geçiş sayısı hız için az */
+      `<feColorMatrix in="w" values="1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0"/><feOffset dx="${(-2.3 * ch * k).toFixed(2)}" dy="${(-ch * k).toFixed(2)}" result="r"/>` +
+      `<feColorMatrix in="w" values="0 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 1 0"/><feBlend in2="r" mode="screen" result="c"/>` +
+      (P.ghost ? `<feGaussianBlur in="w" stdDeviation="${(7 * k).toFixed(1)}"/><feOffset dx="${(20 * k).toFixed(1)}" dy="${(14 * k).toFixed(1)}" result="gh"/>` +
+        `<feComposite in="c" in2="gh" operator="arithmetic" k1="${-P.ghost}" k2="1" k3="${P.ghost}" k4="0"/>` : '') +
+      `<feComponentTransfer><feFuncR type="table" tableValues="${tab(PIXIE_RB)}"/><feFuncG type="table" tableValues="${tab(PIXIE_G)}"/><feFuncB type="table" tableValues="${tab(PIXIE_RB)}"/></feComponentTransfer></filter></svg>`;
+  }
   const CRT_KEY = 'okeyCrt';
-  let crtLv = (() => { try { const v = +localStorage.getItem(CRT_KEY); return v === 1 || v === 2 ? v : 0; } catch (e) { return 0; } })();
+  let crtLv = (() => { try { const v = +localStorage.getItem(CRT_KEY); return CRT_LEVELS.includes(v) ? v : 0; } catch (e) { return 0; } })();
   function applyCrt() {
     let el = document.getElementById('crtOv');
     const root = document.documentElement;
@@ -1426,12 +1463,19 @@
         document.body.appendChild(el);
       }
       root.dataset.crt = String(crtLv);
+      let px = el.querySelector('.px-wrap');
+      if (!PIXIE[crtLv]) px?.remove();
+      else {
+        if (!px) { px = document.createElement('div'); px.className = 'px-wrap'; el.prepend(px); }
+        px.innerHTML = pixieFilter(crtLv) + '<i class="px-glass"></i><i class="px-scan"></i><i class="px-mask"></i>';
+      }
     } else {
       if (el) el.remove();
       delete root.dataset.crt;
     }
   }
   applyCrt();
+  { let to; addEventListener('resize', () => { if (PIXIE[crtLv]) { clearTimeout(to); to = setTimeout(applyCrt, 120); } }); }   // bükülme haritası ekran ölçüsüne göre
   /* pixelfx efektlerinin çıkış noktası (origin) altta: efekt yukarı doğru çizilir. Hedefin ORTASINA
      otursun diye çıkış noktası bu kadar efekt pikseli aşağı kaydırılır (çizilen alanın dikey
      ortası; node ile ölçüldü). Ekranın tepesindeki $ kutusunda efekt ekran dışına taşmıyordu. */
@@ -10585,7 +10629,7 @@
         `<div class="set-two set-cyc-pair${BETA ? '' : ' set-three'}">` +   // P129b — prototipte 3. kart: CRT kademesi (yeni satır açmaz)
         cyc('colrev', t('colRevealLabel'), DISC_MODES.map((k) => ({ v: k, text: t('colRev_' + k), cls: 'set-colrev', attr: 'data-colrev' })), Disc.mode()) +
         (BETA ? '' : cyc('modelock', t('modeLockLabel'), ['off', 'kozmik', 'kumarhane', 'hepsi'].map((k) => ({ v: k, text: t('modeLock_' + k), cls: 'set-modelock', attr: 'data-modelock' })), Modes.testStep())) +
-        (cyc('crt', t('crtLabel'), [0, 1, 2].map((v) => ({ v, text: t('crtLv' + v), cls: 'set-crtlv', attr: 'data-crtlv' })), crtLv)) +
+        (cyc('crt', t('crtLabel'), CRT_LEVELS.map((v) => ({ v, text: t('crtLv' + v), cls: 'set-crtlv', attr: 'data-crtlv' })), crtLv)) +
         `</div>` +
         go('setDiscReset', t('discResetLabel'), t('discResetDesc', Disc.stats())) +
         /* P90d (kullanıcı 2026-10-12) — yenmekle uğraşmadan test: her final için
