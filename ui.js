@@ -5238,11 +5238,11 @@
       get levelNow() { return level(); },   // denetim S-2 — test kancası (duraklatta yarıya iner)
       /* P71c — çevrimdışı ölçüm: parçayı OfflineAudioContext'e çizip RMS / tepe
          döndürür (ses seviyesi dengesi testi). Canlı çalımla aynı playStep. */
-      async analyze(name, secs = 12, raw = false) {   // raw: önizleme kaydı için örnekler de döner
+      async analyze(name, secs = 12, raw = false, sr = 22050) {   // raw: örnekler de döner (önizleme, Unity müzik kaydı: tools/unity_music.js)
         const T = TRACKS[name];
         const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
         if (!T || !OAC) return null;
-        const sr = 22050, off = new OAC(1, Math.round(sr * secs), sr);
+        const off = new OAC(1, Math.round(sr * secs), sr);
         const keepCtx = actx, keepNoise = noise;
         actx = off;
         noise = off.createBuffer(1, Math.round(sr * .3), sr);
@@ -5259,7 +5259,7 @@
         const d = buf.getChannelData(0);
         let sum = 0, peak = 0;
         for (let i = 0; i < d.length; i++) { sum += d[i] * d[i]; peak = Math.max(peak, Math.abs(d[i])); }
-        return { rms: Math.sqrt(sum / d.length), peak, data: raw ? Array.from(d) : undefined };
+        return { rms: Math.sqrt(sum / d.length), peak, data: raw ? d : undefined };
       },
       force(name) { force = hasTrack(name) ? name : null; unlock(); sync(); },   // denetim SA-12: dosyalı parça da
       get forced() { return force; },
@@ -12552,7 +12552,7 @@
       const card = document.createElement('div');
       card.className = 'up-card' + (willSpin ? ' spinning' : ' landed');
       /* PLAYTEST 26 (bug) — GÜÇLENDİRME ROZETLERİ ÇEVRİLMİYORDU.
-         `def.stats` motorda TAM TÜRKÇE yazılır ("🎴 1 değnek") ve burası
+         `def.stats` motorda TAM TÜRKÇE yazılır ("1 değnek") ve burası
          onu ham basıyordu. Kusur "Totem" adı yüzünden görünmüyordu: o kelime
          İngilizcede de aynı yazılıyor, dolayısıyla EN testinin Türkçe
          dedektörüne takılmıyordu. Ad Değnek olunca sızıntı ortaya çıktı.

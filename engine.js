@@ -3045,7 +3045,7 @@ const UPGRADE_DEFS = {
     stats: [`+${UP_VAL.carpan}x`],
     desc: `Tüm açılımlara kalıcı +${UP_VAL.carpan}x.` },
   cekis:   { key: 'cekis',   icon: '🎴', name: 'Bol Çekiş',   /* P38: eski ad Derin Nefes (değneğe geçti) */ cat: 'cap',
-    stats: [`+${UP_VAL.cekis} 🎴/tur`],
+    stats: [`+${UP_VAL.cekis} taş/tur`],
     desc: `Her tur kalıcı +${UP_VAL.cekis} fazla taş çekersin.` },
   /* 'el' (Geniş Istaka) KALDIRILDI — Grup H (2026-07-09): başlangıç el
      büyüklüğü artışı (15→17→19→21) seçilebilir bir yükseltme DEĞİL,
@@ -3053,16 +3053,16 @@ const UPGRADE_DEFS = {
      (handSizeFor). Oyuncu el büyümesi ile başka bonus arasında seçim
      yapmaya zorlanmaz. */
   zanaat:  { key: 'zanaat',  icon: '🔧', name: 'Zanaatkâr', cat: 'risk',
-    stats: [`⏳ +${UP_VAL.zanaat} raund`],
+    stats: [`+${UP_VAL.zanaat} raund`],
     desc: `Tüm jokerlerinin kalan süresi +${UP_VAL.zanaat} raund uzar.` },
   raf:     { key: 'raf',     icon: '🏪', name: 'Vitrin', cat: 'econ',
-    stats: [`🏪 +${UP_VAL.raf} raf`],
+    stats: [`+${UP_VAL.raf} raf`],
     desc: `Store’da kalıcı +${UP_VAL.raf} joker rafı açılır. Bu store dahil.` },
   kasa:    { key: 'kasa',    icon: '💰', name: 'Coin Kasası', cat: 'econ',
-    stats: [`+${UP_VAL.kasaNow} 💰`, `+${UP_VAL.kasaPer}/raund`],
+    stats: [`+${UP_VAL.kasaNow} coin`, `+${UP_VAL.kasaPer} coin/raund`],
     desc: `Anında +${UP_VAL.kasaNow} coin. Sonra her raund sonunda +${UP_VAL.kasaPer} coin.` },
   tilsimU: { key: 'tilsimU', icon: '🧵', name: 'Kırmızı İp', cat: 'risk',
-    stats: [`⚠ -%${UP_PCT(UP_VAL.tilsim)}`],
+    stats: [`-%${UP_PCT(UP_VAL.tilsim)} risk`],
     desc: `İşlek riski kalıcı %${UP_PCT(UP_VAL.tilsim)} düşer.` },
 
   /* --- YENİ (P20 · GRUP I) — kalıcı çarpan / puan --- */
@@ -3074,21 +3074,21 @@ const UPGRADE_DEFS = {
     desc: `2 ya da daha fazla grup açtığın her turda +${UP_VAL.bileme.toFixed(1)}x.` },
   /* --- YENİ — el / slot kapasitesi --- */
   uzunSoluk: { key: 'uzunSoluk', icon: '⏱', name: 'Cep Saati', cat: 'cap',
-    stats: [`⏱ +${UP_VAL.uzunSoluk} tur`],
+    stats: [`+${UP_VAL.uzunSoluk} tur`],
     desc: `Her raunda kalıcı +${UP_VAL.uzunSoluk} tur.` },
   /* --- YENİ — ekonomi --- */
   sigorta: { key: 'sigorta', icon: '🛡', name: 'Sigorta', cat: 'econ',
-    stats: ['🛡 %75 iade'],
+    stats: ['%75 iade'],
     desc: 'Sattığın jokerler alış fiyatının %75’ine gider.' },
   /* --- YENİ — nadir güçlü tek seferlik --- */
   ikinciSans: { key: 'ikinciSans', icon: '❤️‍🩹', name: 'İkinci Şans', cat: 'rare',
-    stats: ['❤️‍🩹 1 kez'],
+    stats: ['1 kez'],
     desc: 'Run boyunca bir kez: kaybettiğin raund baştan başlar.' },
   kayipSandik: { key: 'kayipSandik', icon: '🎁', name: 'Kayıp Sandık', cat: 'rare',
-    stats: ['🎴 1 değnek', `+${UP_VAL.kayipSandik} 💰`],
+    stats: ['1 değnek', `+${UP_VAL.kayipSandik} coin`],
     desc: `Anında güçlü bir değnek ve +${UP_VAL.kayipSandik} coin.` },
   ustaninMuhru: { key: 'ustaninMuhru', icon: '🔮', name: 'Ebedi Mühür', cat: 'rare',
-    stats: ['🔮 yaşlanmaz'],
+    stats: ['yaşlanmaz'],
     desc: 'En nadir jokerinin süresi hiç azalmaz.' },
   /* PLAYTEST 9 · GRUP E — YENİDEN TASARLANDI (kullanıcı seçimi "Çift Basamak").
      Eski hâli `carpanStep +1` idi: tek grupta +0.3x demekti, yani aynı
@@ -3098,7 +3098,7 @@ const UPGRADE_DEFS = {
      4→4.6x). Tek grupta hâlâ mütevazı (+0.3x), çok gruplu
      turlarda +1.5x'e kadar çıkar. Bir kez alınabilir (kümülatif değil). */
   usta:    { key: 'usta',    icon: '🀄', name: 'Usta Eli', cat: 'mult',
-    stats: ['🀄 ×2 basamak'],
+    stats: ['×2 basamak'],
     desc: `Bir turda açtığın grup sayısı çarpan tablosunda iki kat sayılır.` },
 };
 
