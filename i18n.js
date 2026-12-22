@@ -408,7 +408,7 @@
       /* denetim3 #12 — Kumarhane run'ının ilk girişindeki genel ipucu (bahis kuralları dahil) */
       hint_kumarhaneRun: '<b>KUMARHANE RUN</b>: 4 stage + final, kurallar farklı:\n'
         + 'Her raunddan önce elini görmeden <b>KÖR BAHİS</b>: Güvenli normal · Riskli hedef ×1.5, ödül büyük · Ölümcül hedef ×2, Legendary ödül.\n'
-        + 'Store yalnız <b>stage sonunda</b>açılır (2 ürün fazlasıyla).\n'
+        + 'Store yalnız <b>stage sonunda</b> açılır (2 ürün fazlasıyla).\n'
         + 'Raund içinde yan bahis ve mini oyunlar çıkar. Raundu kaybetmek <b>Game Over</b>.\n'
         + 'Önce başlangıç jokerlerin için çarklar dönecek. Bol şans!',
       hint_kumarhane: '<b>KUMARHANE</b>: her raunddan önce elini görmeden <b>KÖR BAHİS</b> koyarsın.\n'
@@ -423,7 +423,7 @@
       /* denetim3 #14 (kullanıcı: "çok uzun ve karışık") — kısa, madde madde */
       hint_ayKuyusu: '<b>AY KUYUSU</b>\n'
         + '• Attığın taşlar kuyuya düşer ve <b>Ay Taşı</b> olur (açılımda +3x).\n'
-        + '• Kuyu dolunca <b>DOLUNAY</b>: elindeki Ay Taşları o tur <b>okey</b>olur.\n'
+        + '• Kuyu dolunca <b>DOLUNAY</b>: elindeki Ay Taşları o tur <b>okey</b> olur.\n'
         + '• Çok taş atarsan kuyu çabuk dolar.',
       hint_catchUp: 'ACİL RAF: paran azaldığı için en ucuz kart indirime girdi ve bu '
         + 'store’da yenileme bedava. Stage başına bir kez olur.',
@@ -737,7 +737,7 @@
       kumarbazUp: '<b style="color:#2ecc71">Kumarbaz: bu tur çarpan ×2!</b>',
       kumarbazDown: '<b style="color:#E94560">Kumarbaz: bu tur çarpan ×0.5</b>',
       banHint: (t) => `Yasak tür: <b style="color:#E94560">${t}</b>(-%30)`,
-      fatalityHint: (n) => `Bu turun Fatality sınırı: <b>${n}</b>puan — aşarsan hedef %10 düşer`,
+      fatalityHint: (n) => `Bu turun Fatality sınırı: <b>${n}</b> puan — aşarsan hedef %10 düşer`,
       /* PLAYTEST 20 · GRUP B/1 — üst şeritteki kompakt çip + tooltip */
       fatalityChip: (n) => `Sınır: ${n}`,
       /* PLAYTEST 29 · GRUP H — Borsa göstergesi: piyasa + portföy */
@@ -797,7 +797,7 @@
       bossTaskFailed: 'GÖREV İHLAL EDİLDİ',
       bossFreedomExtra: (list, owed) =>
         `İşaretliler: ${list}${owed ? `— açılımda kullanman gereken ${owed} taş var!`: ''}`,
-      bossAlienExtra: (n) => `Bu turda elinde <b>${n}</b>gizli uzaylı var — hangileri olduğunu göremezsin`,
+      bossAlienExtra: (n) => `Bu turda elinde <b>${n}</b> gizli uzaylı var — hangileri olduğunu göremezsin`,
       bossAhtapotChip: (n) => `Her açılımında puanın %15'i emilir. Bu raund emilen: <b>${n}</b>puan`,
       bossLadyExtra: (j, face) => `Büyülü: ${j || '—'}${face ? '· Çalınan: '+ face : ''}`,
       ladyStealTitle: 'KALBİN ÇALINDI',
@@ -1608,7 +1608,7 @@
         + 'Worth it when your score is far above the target and you have at least 2 turns left.',
       hint_ayKuyusu: '<b>MOON WELL</b>\n'
         + '• Tiles you discard fall in and become <b>Moon Tiles</b> (+3x in melds).\n'
-        + '• When the well is full, <b>FULL MOON</b>: your Moon Tiles are <b>okeys</b>that turn.\n'
+        + '• When the well is full, <b>FULL MOON</b>: your Moon Tiles are <b>okeys</b> that turn.\n'
         + '• Discard more and the well fills faster.',
       hint_catchUp: 'RELIEF SHELF: you were low on coins, so the cheapest card is '
         + 'discounted and this shop\'s reroll is free. Once per stage.',
@@ -1878,7 +1878,7 @@
       kumarbazUp: '<b style="color:#2ecc71">Gambler: multiplier ×2 this turn!</b>',
       kumarbazDown: '<b style="color:#E94560">Gambler: multiplier ×0.5 this turn</b>',
       banHint: (t) => `Banned type: <b style="color:#E94560">${t}</b>(-30%)`,
-      fatalityHint: (n) => `This turn's Fatality limit: <b>${n}</b>pts — break it and the target drops 10%`,
+      fatalityHint: (n) => `This turn's Fatality limit: <b>${n}</b> pts — break it and the target drops 10%`,
       fatalityChip: (n) => `Limit: ${n}`,
       borsaUp: (ty) => `${ty}`,
       borsaDown: (ty) => `${ty}`,
@@ -1930,7 +1930,7 @@
       bossTaskFailed: 'TASK VIOLATED',
       bossFreedomExtra: (list, owed) =>
         `Marked: ${list}${owed ? `— ${owed} tile(s) you still must meld!`: ''}`,
-      bossAlienExtra: (n) => `<b>${n}</b>hidden aliens in your hand this turn — you cannot see which`,
+      bossAlienExtra: (n) => `<b>${n}</b> hidden aliens in your hand this turn — you cannot see which`,
       bossAhtapotChip: (n) => `Each meld loses 15% of its points. Absorbed this round: <b>${n}</b>points`,
       bossLadyExtra: (j, face) => `Charmed: ${j || '—'}${face ? '· Stolen: '+ face : ''}`,
       ladyStealTitle: 'LADY LUCK STOLE A TILE',
