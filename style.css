@@ -8709,7 +8709,7 @@ body.game-open .note-card.out { opacity: 0; transform: translateY(-14px); }
 #storeStage #storePileCol .deck-pile { position: absolute; left: 0; top: 0; }
 #storeStage #storePileCol .gm-deck-count {
   position: absolute; left: 0; top: 122px; width: 81px; margin: 0;
-  font: 700 24px/1 var(--gm-font); color: #FFFFFF; letter-spacing: -.96px; text-align: center;
+  font: 700 24px/1 'Pixel Operator Mono', 'Pixelify Sans', monospace; color: #FFFFFF; letter-spacing: -.96px; text-align: center;   /* oyundaki sayaçla aynı: destenin altına sığar */
 }
 #storeStage #storePileCol .discard-slot { position: absolute; left: 0; top: 158px; }
 
