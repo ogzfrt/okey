@@ -391,16 +391,6 @@ body::before {
 /* Grup C (P22) — değnek satış butonu: Kullan ile aynı kalıp, altın renk.
    Yalnız store açıkken çizilir (bkz. ui.js consumCard). */
 .store-item.r-consum { border-top-color: #2ecc71; }
-/* Grup K — hedefli tüketilebilir: taş seçme modu vurgusu */
-.consum-card.picking {
-  outline: 2px solid #2ecc71;
-  box-shadow: 0 0 10px rgba(46, 204, 113, .45);
-  animation: consumPulse 1.1s ease-in-out infinite;
-}
-@keyframes consumPulse {
-  0%, 100% { box-shadow: 0 0 6px rgba(46, 204, 113, .3); }
-  50% { box-shadow: 0 0 14px rgba(46, 204, 113, .6); }
-}
 
 /* Tekrar Çek — atılan yığını alınabilirken parıldar */
 .discard-slot.takeable {
@@ -6345,7 +6335,6 @@ body.game-open .note-card.out { opacity: 0; transform: translateY(-14px); }
   box-shadow: none; justify-content: center; align-items: center;
 }
 :is(#storeStage, #mapScreen) .st-sh-body .consum-card.art-only .c-icon.cs-art { width: 100%; height: 100%; margin: 0; }
-.consum-card.art-only.picking { outline: 3px solid #2ecc71; outline-offset: 2px; }
 
 /* P41 (kullanıcı isteği 2026-09-14) — EYLEM ROZETİ (#actBadge, ui.js attachActs).
    Balatro "Sell" kalıbı: kartı saran yeşil çizgili pano; "Kullan: Sol Tık" /
@@ -11564,7 +11553,6 @@ html[data-theme="kozmik"] .gm-stage .gm-meld-h { color: var(--kz-neon); text-sha
 /* P107 (kullanıcı: "aktifliği değnek assetinin şekli olsun", "daha belirgin") — taş seçen değnek:
    kare outline yerine çizimin KENARINI saran yeşil çizgi (alfa kenarına drop-shadow) + ışıma,
    değnek 6px yukarı kalkar. Statik (animasyonsuz) — P84 filtre kuralı. */
-.consum-card.art-only.picking { outline: none; }
 .consum-card.art-only.picking .c-icon.cs-art {
   filter: drop-shadow(4px 0 0 #2ecc71) drop-shadow(-4px 0 0 #2ecc71) drop-shadow(0 4px 0 #2ecc71) drop-shadow(0 -4px 0 #2ecc71) drop-shadow(0 0 10px rgba(46, 204, 113, .9));
   transform: translateY(-6px);
