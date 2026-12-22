@@ -3048,7 +3048,11 @@ body.menu-open #app {
   background: radial-gradient(circle at 35% 30%, #FFF9E8, #FBE8B8);
   box-shadow: inset 0 0 0 2px rgba(245,166,35,.45), 0 3px 10px rgba(201,138,12,.18);
 }
-.up-chips .s-chip { font-size: 13px; padding: 3px 10px; background: #FBF3DC; border-color: #EAD9A8; color: #8A6508; }
+/* değer rozeti: raund sonu fişindeki .rw-chip ile aynı dil (vurgu zemini, koyu yazı) */
+.up-chips .s-chip {
+  font: 700 13px/1 var(--gm-font); letter-spacing: 0; padding: 4px 9px;
+  background: var(--gm-turn-on); color: var(--gm-dark); border: 2px solid var(--gm-dark); border-radius: 6px;
+}
 .up-desc { font-size: 11px; opacity: .85; }
 .store-item.viz .s-rarity { text-align: center; }
 
@@ -4009,28 +4013,17 @@ body.menu-open #app {
    `.tip-num` ile vurgulanır (burada açık zemin, koyu altın). */
 #upOptions.up-duo .up-desc {
   font-size: 14px; line-height: 1.45; text-align: center;
-  color: #5A6B7E; flex: 0 0 auto; margin-top: 2px;
+  color: var(--gm-dark); opacity: 1; flex: 0 0 auto; margin-top: 2px;
 }
-#upOptions .up-desc .tip-num { font-weight: 900; font-size: 1.1em; color: #B8860B; }
+#upOptions .up-desc .tip-num { font-weight: 700; color: color-mix(in srgb, var(--gm-turn-on) 30%, var(--gm-dark)); }
 /* ödül şeridi — yalnız çark durunca görünür (up-info zaten gizli) */
 .up-won {
-  font-weight: 900;
-  font-size: 12px;
-  letter-spacing: 2px;
-  color: #B8860B;
-  background: linear-gradient(180deg, #FFF3D0, #FFE3A0);
-  border: 1px solid #E9C767;
-  border-radius: 999px;
-  padding: 3px 12px;
+  font: 700 13px/1 var(--gm-font); letter-spacing: 1px;
+  color: var(--gm-turn-on); background: var(--gm-dark);
+  border-radius: 6px; padding: 6px 12px;
 }
 /* ödül kartı artık tıklanabilir bir seçenek değil — hover kalkışı yok */
-#upOptions.up-duo .up-card:hover {
-  transform: none;
-  box-shadow: 0 8px 22px rgba(34,56,74,.12);
-}
-#upOptions.up-duo .up-card.landed {
-  box-shadow: 0 14px 34px rgba(201,138,12,.28);
-}
+#upOptions.up-duo .up-card:hover { transform: none; box-shadow: 0 4px 0 rgba(0, 0, 0, .4); }
 #btnUpContinue { min-width: 200px; letter-spacing: 3px; }
 
 /* Playtest 9 · Grup M — panel başlığı yanındaki kapasite sayacı */
@@ -8513,7 +8506,7 @@ body.game-open .note-card.out { opacity: 0; transform: translateY(-14px); }
 .jp-score { color: var(--gm-light); opacity: .9; font: 700 14px/1 var(--gm-font); margin-top: 0; }
 .jp-count { color: var(--gm-turn-on); font: 700 42px/1 var(--gm-font); }
 .jp-rows { background: rgba(0, 0, 0, .28); border-radius: 8px; padding: 10px; box-shadow: inset 0 3px 0 rgba(0, 0, 0, .35); }
-.jp-row { background: var(--gm-light); color: var(--gm-dark); border: 0; border-radius: 6px; font: 700 16px/1.2 var(--gm-font); box-shadow: 0 3px 0 rgba(0, 0, 0, .35); }
+.jp-row { background: var(--gm-light); color: var(--gm-dark); border: 2px solid var(--gm-dark); border-radius: 6px; font: 700 16px/1.2 var(--gm-font); box-shadow: 0 3px 0 rgba(0, 0, 0, .35); }
 .jp-more { color: var(--gm-light); }
 .jp-more > div { background: rgba(0, 0, 0, .28); }
 .jp-more b { color: var(--gm-turn-on); }
@@ -8616,7 +8609,7 @@ body.game-open .note-card.out { opacity: 0; transform: translateY(-14px); }
   min-width: 180px; text-align: center; background: var(--gm-light); color: var(--gm-dark);
   border-radius: 8px; padding: 10px 16px; font: 700 16px/1 var(--gm-font); box-shadow: 0 4px 0 rgba(0, 0, 0, .4);
 }
-#collectionScene .cm-row { background: var(--gm-light); color: var(--gm-dark); border: 0; border-radius: 6px; box-shadow: 0 3px 0 rgba(0, 0, 0, .35); }
+#collectionScene .cm-row { background: var(--gm-light); color: var(--gm-dark); border: 2px solid var(--gm-dark); border-radius: 6px; box-shadow: 0 3px 0 rgba(0, 0, 0, .35); }
 #collectionScene .cm-row .cm-note { color: var(--gm-dark); opacity: .75; }
 @media (max-width: 700px) {
   .col-hub { grid-template-columns: repeat(2, 1fr); }
@@ -10535,7 +10528,7 @@ html[data-theme="boss"][data-boss-ui="lanetliCocuk"] {
   padding: 5px 8px; font: 700 12px/1 var(--gm-font); letter-spacing: -.3px; box-shadow: 0 3px 0 rgba(0, 0, 0, .35);
 }
 #trainerMapBar .tmb-go {
-  cursor: pointer; background: var(--gm-turn-on); color: var(--gm-dark); border: 0; border-radius: 6px;
+  cursor: pointer; background: var(--gm-turn-on); color: var(--gm-dark); border: 2px solid var(--gm-dark); border-radius: 6px;
   padding: 7px 10px; font: 700 13px/1 var(--gm-font); letter-spacing: -.3px; box-shadow: 0 3px 0 rgba(0, 0, 0, .45);
   white-space: nowrap;
 }
