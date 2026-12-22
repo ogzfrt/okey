@@ -5915,14 +5915,16 @@
     }
     stealFlash();   // Grup G (P19) — raundun ilk turundaki hile de duyurulsun
     s.roundStartNotes = [];
-    if (s.seytanPending) { showSeytanPop(s.seytanPending); s.seytanPending = null; }
-    /* Grup F: Boşluk artık sessiz çalışmıyor — ne yuttuğunu ve ne
-       kazandırdığını gösteren bir pop-up açar. */
-    if (s.voidPending) { showVoidPop(s.voidPending); s.voidPending = null; }
+    /* Pencereler SIRAYLA: Şeytan'ın Teklifi → Boşluk → yazı-tura → Tüccar. Aynı anda açılınca yazı-tura arkada oynayıp
+       görülmeden kapanıyordu (Unity'deki akışla aynı). */
+    const dev = s.seytanPending, vo = s.voidPending;
+    s.seytanPending = null; s.voidPending = null;
     // Grup F/22 — raundun ilk turunun yazı-turası, teklif pop-up'ından ÖNCE
     /* denetim3 #19 (kullanıcı: "Tüccar + Kumarbaz elimdeyken pop-up'lar çakışıyor, yazı-turayı göremiyorum") —
        Tüccar teklifi yazı-tura KAPANINCA açılır (eskiden 620 ms sonra yazı-turanın üstüne biniyordu) */
-    maybeCoinFlip(() => { if (Game.state.tuccarOffer) setTimeout(() => { if (Game.state.tuccarOffer) showTuccarOffer(); }, 250); });
+    const flip = () => { if (Game.state === s) maybeCoinFlip(() => { if (Game.state.tuccarOffer) setTimeout(() => { if (Game.state.tuccarOffer) showTuccarOffer(); }, 250); }); };
+    const hole = () => { if (Game.state !== s) return; if (vo) showVoidPop(vo, flip); else flip(); };
+    if (dev) showSeytanPop(dev, hole); else hole();
   }
 
   /* Tüccar takas teklifi (GDD 10, Grup A5) — raund başında NET bir pop-up.
@@ -6004,7 +6006,7 @@
 
   /* Şeytan'ın Teklifi (GDD 12, Grup A4) — feda anı net bir pop-up olarak
      gösterilir; eskiden yalnız bir bildirim satırıydı ve fark edilmiyordu. */
-  function showSeytanPop(info) {
+  function showSeytanPop(info, done) {
     document.getElementById('seytanPop')?.remove();
     const ov = document.createElement('div');
     ov.id = 'seytanPop';
@@ -6013,13 +6015,13 @@
       `<div class="tp-box offer-box seytan-box"><h3>${t('seytanTitle')}</h3>` +
       `<p>${t('seytanBody', info.coins, info.score, info.mult.toFixed(1))}</p>` +
       `<div class="offer-foot"><button class="btn primary" id="syOk">${t('seytanBtn')}</button></div></div>`;
-    ov.querySelector('#syOk').addEventListener('click', () => ov.remove());
+    ov.querySelector('#syOk').addEventListener('click', () => { ov.remove(); if (done) done(); });
     document.body.appendChild(ov);
   }
 
   /* Boşluk (Void) — raund başında ne olduğunu gösteren pop-up (Grup F).
      Şeytan'ın Teklifi ile birebir aynı desen: aynı kabuk, aynı akış. */
-  function showVoidPop(info) {
+  function showVoidPop(info, done) {
     document.getElementById('voidPop')?.remove();
     const ov = document.createElement('div');
     ov.id = 'voidPop';
@@ -6028,7 +6030,7 @@
       `<div class="tp-box offer-box void-box"><h3>${t('voidTitle')}</h3>` +
       `<p>${t('voidBody', info.tiles, info.score, info.mult.toFixed(2), info.drew)}</p>` +
       `<div class="offer-foot"><button class="btn primary" id="vdOk">${t('voidBtn')}</button></div></div>`;
-    ov.querySelector('#vdOk').addEventListener('click', () => ov.remove());
+    ov.querySelector('#vdOk').addEventListener('click', () => { ov.remove(); if (done) done(); });
     document.body.appendChild(ov);
     SFX.coin?.();
   }
@@ -10877,7 +10879,7 @@
         /* denetim3 #13 — joker süresi ipucu kalktı (öğretici store adımında anlatıyor) */
       }, 60);
       const notes = [];
-      if (cr.savedBy && !cr.survived) notes.push(emphEv(t('savedBy', T.ev(cr.savedBy))));   // denetim3 #38 — sıyrılışta fiş satırı zaten adı yazıyor
+      if (cr.savedBy && !cr.survived) notes.push(t('savedBy', T.ev(cr.savedBy)));   // denetim3 #38 — sıyrılışta fiş satırı zaten adı yazıyor
       if (cr.epicReward) {
         const p = cr.epicReward.placed;
         notes.push(`<b>${t('epicReward', T.ev(cr.epicReward.name))}</b><br>` +   /* kullanıcı: yerleşim notu alt satırda */
